@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+@theme {
+  --color-whi-dark: #0f4624;
+  --color-whi-primary: #1b7e3c;
+  --color-whi-primary-deep: #00632a;
+  --color-whi-accent: #84d325;
+  --color-whi-light: #c8ffcb;
+  --color-whi-soft: #e8f4e8;
+  --color-whi-bg: #f6fbf6;
+  --color-whi-border: #d5e8d8;
+}
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #f6fbf6;
+    color: #171d1a;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3 {
+    letter-spacing: -0.015em;
+  }
+}
+
+/* Sistem Desain Modern Islamic Eco-Santri (Contemporary Soft-Islamic Glass) */
+.eco-card {
+  background: #ffffff;
+  border: 1px solid #d5e8d8;
+  box-shadow: 0 4px 16px -2px rgba(15, 70, 36, 0.06);
+}
+
+.eco-modal {
+  background: #ffffff;
+  border: 1px solid #d5e8d8;
+  box-shadow: 0 12px 32px -4px rgba(15, 70, 36, 0.12), 0 4px 8px -2px rgba(132, 211, 37, 0.08);
+}
+
+.eco-glass {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Animasi ringan GPU-friendly (opacity & transform saja, tidak memberatkan) */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scaleInSoft {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeSlideUp 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-scale-in {
+  animation: scaleInSoft 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-scale-in {
+    animation: none !important;
+  }
+}
+
+/* Scrollbar halus untuk sidebar & tabel */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(16, 185, 129, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(4, 120, 87, 0.5);
+}
+
+/* Print-Ready CSS (Blueprint §5.5) */
+.print-page-sheet {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-container {
+    position: static !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .print-page-sheet {
+    page-break-after: always;
+    break-after: page;
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .print-page-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .break-inside-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

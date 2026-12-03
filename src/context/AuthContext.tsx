@@ -1,0 +1,127 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { SESSION_STORAGE_KEY } from '../constants';
+import { dataRepository } from '../repositories';
+import type { User, UserRole } from '../types';
+import { hashPassword } from '../utils/crypto';
+
+interface AuthContextValue {
+  user: User | null;
+  role: UserRole | null;
+  assigned_class_ids: string[];
+  loading: boolean;
+  login: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  logout: () => Promise<void>;
+  canAccessClass: (classId: string) => boolean;
+}
+
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    const init = async () => {
+      try {
+        await dataRepository.ensureSeeded();
+        const savedUserId = sessionStorage.getItem(SESSION_STORAGE_KEY);
+        if (savedUserId) {
+          const found = await dataRepository.get('users', savedUserId);
+          if (found && found.is_active && mounted) {
+            dataRepository.setActor(found);
+            setUser(found);
+          } else {
+            sessionStorage.removeItem(SESSION_STORAGE_KEY);
+          }
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    init();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const login = useCallback(async (username: string, password: string) => {
+    await dataRepository.ensureSeeded();
+    const cleanUser = username.trim().toLowerCase();
+    // Temporarily clear actor to query users table during login
+    dataRepository.setActor(null);
+    const users = await dataRepository.list('users');
+    const matched = users.find((u) => u.username.toLowerCase() === cleanUser);
+
+    if (!matched) {
+      await dataRepository.logActivity('LOGIN_FAILED', `Percobaan login gagal untuk username "${username}".`, {
+        user_id: null,
+        actor_name: username.toUpperCase() || 'ANONIM',
+      });
+      return { ok: false, error: 'Username atau password tidak sesuai.' };
+    }
+
+    if (!matched.is_active) {
+      await dataRepository.logActivity('LOGIN_BLOCKED', `Akun nonaktif "${matched.username}" mencoba login.`, {
+        user_id: matched.id,
+        actor_name: matched.full_name,
+      });
+      return { ok: false, error: 'Akun Anda sedang dinonaktifkan. Hubungi Super Admin.' };
+    }
+
+    const passHash = await hashPassword(password);
+    if (matched.password_hash !== passHash) {
+      await dataRepository.logActivity('LOGIN_FAILED', `Password salah untuk akun "${matched.username}".`, {
+        user_id: matched.id,
+        actor_name: matched.full_name,
+      });
+      return { ok: false, error: 'Username atau password tidak sesuai.' };
+    }
+
+    dataRepository.setActor(matched);
+    sessionStorage.setItem(SESSION_STORAGE_KEY, matched.id);
+    setUser(matched);
+    await dataRepository.logActivity('LOGIN', `Berhasil login sebagai ${matched.role}.`);
+    return { ok: true };
+  }, []);
+
+  const logout = useCallback(async () => {
+    if (user) {
+      await dataRepository.logActivity('LOGOUT', `Logout dari sistem.`);
+    }
+    dataRepository.setActor(null);
+    sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    setUser(null);
+  }, [user]);
+
+  const canAccessClass = useCallback(
+    (classId: string) => {
+      if (!user) return false;
+      if (user.role === 'SUPER_ADMIN') return true;
+      return (user.assigned_class_ids ?? []).includes(classId);
+    },
+    [user]
+  );
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        role: user?.role ?? null,
+        assigned_class_ids: user?.assigned_class_ids ?? [],
+        loading,
+        login,
+        logout,
+        canAccessClass,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth harus digunakan di dalam AuthProvider.');
+  return ctx;
+}

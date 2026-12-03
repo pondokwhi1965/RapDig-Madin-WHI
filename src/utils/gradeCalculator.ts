@@ -1,0 +1,138 @@
+import type {
+  CalculationMode,
+  ExamComponentConfig,
+  PredicateRule,
+  Student,
+  Subject,
+  SubjectGrade,
+} from '../types';
+
+export function formatSubjectDisplayName(subject: Subject): string {
+  return subject.kitab_name
+    ? `${subject.subject_name} (${subject.kitab_name})`
+    : subject.subject_name;
+}
+
+export function calculateFinalScore(
+  componentScores: Record<string, number | null>,
+  components: ExamComponentConfig[],
+  mode: CalculationMode
+): number | null {
+  const activeComponents = components.filter((c) => c.active);
+  if (activeComponents.length === 0) return null;
+
+  const validPairs = activeComponents
+    .map((c) => ({ config: c, score: componentScores[c.code] }))
+    .filter(
+      (item): item is { config: ExamComponentConfig; score: number } =>
+        typeof item.score === 'number' &&
+        !Number.isNaN(item.score) &&
+        item.score >= 0 &&
+        item.score <= 100
+    );
+
+  if (validPairs.length === 0) return null;
+
+  if (mode === 'AVERAGE') {
+    const sum = validPairs.reduce((acc, item) => acc + item.score, 0);
+    return Math.round((sum / activeComponents.length) * 100) / 100;
+  }
+
+  const weighted = validPairs.reduce(
+    (acc, item) => acc + item.score * (item.config.weight / 100),
+    0
+  );
+  return Math.round(weighted * 100) / 100;
+}
+
+export function resolvePredicate(
+  score: number | null,
+  rules: PredicateRule[]
+): { predicate: string | null; description: string | null } {
+  if (score === null) return { predicate: null, description: null };
+  // Cocokkan nilai yang dibulatkan atau rentang min <= score <= max
+  // Jika ada skor desimal di antara batas (misal 89.5), cek apakah masuk rentang terdekat atau floor/round
+  const sorted = [...rules].sort((a, b) => b.min - a.min);
+  const exact = sorted.find((r) => score >= r.min && score <= r.max);
+  if (exact) return { predicate: exact.grade, description: exact.desc };
+
+  const rounded = Math.round(score);
+  const byRounded = sorted.find((r) => rounded >= r.min && rounded <= r.max);
+  if (byRounded) return { predicate: byRounded.grade, description: byRounded.desc };
+
+  return { predicate: null, description: null };
+}
+
+export interface ClassLedgerRow {
+  student: Student;
+  scoresBySubjectId: Record<string, number | null>;
+  total_score: number;
+  average_score: number;
+  filled_count: number;
+  rank: number;
+}
+
+/**
+ * Kalkulasi Leger Kelas (Blueprint §5.2.4):
+ * - Hitung total_score dan average_score per santri AKTIF
+ * - Urutkan menurun berdasarkan total_score untuk standard competition ranking (1, 2, 2, 4)
+ */
+export function computeClassLedger(
+  activeStudents: Student[],
+  classSubjects: Subject[],
+  grades: SubjectGrade[]
+): ClassLedgerRow[] {
+  const activeSubjectIds = classSubjects.filter((s) => s.is_active).map((s) => s.id);
+  const gradeMap = new Map<string, SubjectGrade>();
+  for (const g of grades) {
+    gradeMap.set(`${g.student_id}::${g.subject_id}`, g);
+  }
+
+  const rows: ClassLedgerRow[] = activeStudents.map((student) => {
+    const scoresBySubjectId: Record<string, number | null> = {};
+    let total = 0;
+    let filled = 0;
+
+    for (const subId of activeSubjectIds) {
+      const g = gradeMap.get(`${student.id}::${subId}`);
+      const val = g?.final_score ?? null;
+      scoresBySubjectId[subId] = val;
+      if (typeof val === 'number') {
+        total += val;
+        filled += 1;
+      }
+    }
+
+    const totalRounded = Math.round(total * 100) / 100;
+    const avg =
+      activeSubjectIds.length > 0
+        ? Math.round((total / activeSubjectIds.length) * 100) / 100
+        : 0;
+
+    return {
+      student,
+      scoresBySubjectId,
+      total_score: totalRounded,
+      average_score: avg,
+      filled_count: filled,
+      rank: 0,
+    };
+  });
+
+  rows.sort((a, b) => {
+    if (b.total_score !== a.total_score) return b.total_score - a.total_score;
+    return a.student.full_name.localeCompare(b.student.full_name);
+  });
+
+  let currentRank = 0;
+  let lastTotal: number | null = null;
+  for (let i = 0; i < rows.length; i++) {
+    if (lastTotal === null || rows[i].total_score !== lastTotal) {
+      currentRank = i + 1;
+      lastTotal = rows[i].total_score;
+    }
+    rows[i].rank = currentRank;
+  }
+
+  return rows;
+}

@@ -1,0 +1,300 @@
+import React, { useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import {
+  Award,
+  BookOpenCheck,
+  Building2,
+  CalendarRange,
+  ChevronDown,
+  ChevronRight,
+  ClipboardCheck,
+  ClipboardList,
+  DatabaseBackup,
+  FileSpreadsheet,
+  GraduationCap,
+  LayoutDashboard,
+  MessageSquareText,
+  Palette,
+  Printer,
+  Settings2,
+  ShieldCheck,
+  UserCheck,
+  UsersRound,
+  X,
+} from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useAppData } from '../../context/AppDataContext';
+
+interface AdminSidebarProps {
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+}
+
+export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseMobile }) => {
+  const { role, canAccessClass } = useAuth();
+  const { classes, logoDataUrl } = useAppData();
+  const location = useLocation();
+  const [masterMenuOpen, setMasterMenuOpen] = useState(true);
+  const [openMenus, setOpenMenus] = useState<{
+    ujian: boolean;
+    target: boolean;
+    catatan: boolean;
+    kenaikan: boolean;
+  }>(() => ({
+    ujian: location.pathname.includes('/admin/input-nilai') || !location.pathname.includes('/admin/input-'),
+    target: location.pathname.includes('/admin/input-target'),
+    catatan: location.pathname.includes('/admin/input-catatan'),
+    kenaikan: location.pathname.includes('/admin/input-kenaikan'),
+  }));
+
+  const toggleMenu = (key: keyof typeof openMenus) => {
+    setOpenMenus((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const isSuperAdmin = role === 'SUPER_ADMIN';
+  const activeClasses = [...classes]
+    .filter((c) => c.is_active && canAccessClass(c.id))
+    .sort((a, b) => a.sort_order - b.sort_order);
+
+  const linkClass = ({ isActive }: { isActive: boolean }) =>
+    `flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-all duration-200 ${
+      isActive
+        ? 'bg-gradient-to-r from-[#1b7e3c] to-[#00632a] text-white font-semibold shadow-sm shadow-[#002109]/40 translate-x-0.5 border border-[#84d325]/35'
+        : 'text-emerald-100/85 hover:bg-white/10 hover:text-white hover:translate-x-0.5'
+    }`;
+
+  const subLinkClass = ({ isActive }: { isActive: boolean }) =>
+    `flex items-center gap-2 pl-9 pr-3 py-1.5 rounded-xl text-xs transition-all duration-200 ${
+      isActive
+        ? 'bg-[#84d325]/20 text-[#c8ffcb] font-semibold border border-[#84d325]/35'
+        : 'text-emerald-100/75 hover:bg-white/10 hover:text-white hover:translate-x-0.5'
+    }`;
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-gradient-to-b from-[#0a361a] via-[#0f4624] to-[#005322] text-white w-[260px] select-none border-r border-[#1b7e3c]/30 shadow-xl">
+      <div className="px-4 py-4 border-b border-white/10 bg-[#072913]/50 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {logoDataUrl ? (
+            <img
+              src={logoDataUrl}
+              alt="Logo"
+              className="w-9 h-9 rounded-xl object-contain bg-white p-0.5 shrink-0 shadow-sm"
+            />
+          ) : (
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#1b7e3c] to-[#84d325] flex items-center justify-center shrink-0 shadow-md shadow-[#002109]/40">
+              <BookOpenCheck className="w-5 h-5 text-white" />
+            </div>
+          )}
+          <div className="min-w-0">
+            <p className="font-extrabold text-sm tracking-tight truncate">RAPDIG MyWHI</p>
+            <p className="text-[11px] text-[#98f7a7] truncate">Eco-Santri • PP. WHI</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onCloseMobile}
+          className="lg:hidden p-1 rounded text-emerald-200 hover:text-white"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
+        <NavLink to="/admin" end className={linkClass} onClick={onCloseMobile}>
+          <LayoutDashboard className="w-4 h-4 shrink-0" />
+          <span>Dashboard</span>
+        </NavLink>
+
+        {/* Master Data */}
+        <div className="pt-2">
+          <button
+            type="button"
+            onClick={() => setMasterMenuOpen((v) => !v)}
+            className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300/90 hover:text-white"
+          >
+            <span>Master Data</span>
+            {masterMenuOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+          </button>
+
+          {masterMenuOpen && (
+            <div className="mt-1 space-y-0.5 animate-scale-in">
+              {isSuperAdmin && (
+                <>
+                  <NavLink to="/admin/master/lembaga" className={subLinkClass} onClick={onCloseMobile}>
+                    <Building2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Identitas Lembaga</span>
+                  </NavLink>
+                  <NavLink to="/admin/master/periode" className={subLinkClass} onClick={onCloseMobile}>
+                    <CalendarRange className="w-3.5 h-3.5 shrink-0" />
+                    <span>Semester &amp; Tahun</span>
+                  </NavLink>
+                </>
+              )}
+              <NavLink to="/admin/master/kelas" className={subLinkClass} onClick={onCloseMobile}>
+                <UsersRound className="w-3.5 h-3.5 shrink-0" />
+                <span>Kelas &amp; Rombel</span>
+              </NavLink>
+              <NavLink to="/admin/master/mapel" className={subLinkClass} onClick={onCloseMobile}>
+                <BookOpenCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>Mapel &amp; Pengampu</span>
+              </NavLink>
+              <NavLink to="/admin/master/santri" className={subLinkClass} onClick={onCloseMobile}>
+                <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                <span>Data Santri</span>
+              </NavLink>
+              {isSuperAdmin && (
+                <NavLink to="/admin/master/wali-kelas" className={subLinkClass} onClick={onCloseMobile}>
+                  <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>Wali Kelas</span>
+                </NavLink>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Akademik & Penilaian */}
+        <div className="pt-2 space-y-0.5">
+          <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300/90">
+            Akademik &amp; Penilaian
+          </p>
+          <NavLink to="/admin/akademik/ujian" className={linkClass} onClick={onCloseMobile}>
+            <Settings2 className="w-4 h-4 shrink-0" />
+            <span>Pengaturan Ujian</span>
+          </NavLink>
+
+          {(
+            [
+              {
+                key: 'ujian' as const,
+                label: 'Input Nilai Ujian',
+                basePath: '/admin/input-nilai',
+                icon: FileSpreadsheet,
+              },
+              {
+                key: 'target' as const,
+                label: 'Input Aspek Target',
+                basePath: '/admin/input-target',
+                icon: ClipboardList,
+              },
+              {
+                key: 'catatan' as const,
+                label: 'Input Catatan Wali Kelas',
+                basePath: '/admin/input-catatan',
+                icon: MessageSquareText,
+              },
+              {
+                key: 'kenaikan' as const,
+                label: 'Input Kenaikan & Kelulusan',
+                basePath: '/admin/input-kenaikan',
+                icon: Award,
+              },
+            ] as const
+          ).map((section) => {
+            const Icon = section.icon;
+            const isOpen = openMenus[section.key];
+            return (
+              <div key={section.key}>
+                <button
+                  type="button"
+                  onClick={() => toggleMenu(section.key)}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm text-emerald-100/90 hover:bg-emerald-800/60 hover:text-white transition-all duration-200"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate text-left">{section.label}</span>
+                  </span>
+                  {isOpen ? (
+                    <ChevronDown className="w-4 h-4 shrink-0 transition-transform duration-200" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 shrink-0 transition-transform duration-200" />
+                  )}
+                </button>
+
+                {isOpen && (
+                  <div className="mt-0.5 space-y-0.5 animate-scale-in">
+                    {activeClasses.length === 0 ? (
+                      <p className="pl-9 pr-3 py-1.5 text-xs text-emerald-300/70 italic">
+                        Belum ada kelas aktif
+                      </p>
+                    ) : (
+                      activeClasses.map((cls) => (
+                        <NavLink
+                          key={`${section.key}-${cls.id}`}
+                          to={`${section.basePath}/${cls.id}`}
+                          className={subLinkClass}
+                          onClick={onCloseMobile}
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                          <span className="truncate">{cls.name}</span>
+                        </NavLink>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Pengolahan & Rilis */}
+        <div className="pt-2">
+          <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300/90">
+            Pengolahan & Publikasi
+          </p>
+          <NavLink to="/admin/pengolahan/rekap" className={linkClass} onClick={onCloseMobile}>
+            <FileSpreadsheet className="w-4 h-4 shrink-0" />
+            <span>Rekap & Progres</span>
+          </NavLink>
+          <NavLink to="/admin/pengolahan/validasi" className={linkClass} onClick={onCloseMobile}>
+            <ClipboardCheck className="w-4 h-4 shrink-0" />
+            <span>Validasi Rapor</span>
+          </NavLink>
+          <NavLink to="/admin/rilis-cetak" className={linkClass} onClick={onCloseMobile}>
+            <Printer className="w-4 h-4 shrink-0" />
+            <span>Rilis, WA & Cetak</span>
+          </NavLink>
+        </div>
+
+        {/* Pengaturan (Super Admin only) */}
+        {isSuperAdmin && (
+          <div className="pt-2">
+            <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300/90">
+              Pengaturan Sistem
+            </p>
+            <NavLink to="/admin/pengaturan/layout" className={linkClass} onClick={onCloseMobile}>
+              <Palette className="w-4 h-4 shrink-0" />
+              <span>Layout & QR Signer</span>
+            </NavLink>
+            <NavLink to="/admin/pengaturan/pengguna" className={linkClass} onClick={onCloseMobile}>
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>Pengguna & Log</span>
+            </NavLink>
+            <NavLink to="/admin/pengaturan/backup" className={linkClass} onClick={onCloseMobile}>
+              <DatabaseBackup className="w-4 h-4 shrink-0" />
+              <span>Backup & Restore</span>
+            </NavLink>
+          </div>
+        )}
+      </nav>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop sidebar */}
+      <aside className="hidden lg:block shrink-0">{sidebarContent}</aside>
+
+      {/* Mobile overlay */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden flex animate-fade-up">
+          <div
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
+            onClick={onCloseMobile}
+            aria-hidden="true"
+          />
+          <div className="relative z-50 flex">{sidebarContent}</div>
+        </div>
+      )}
+    </>
+  );
+};

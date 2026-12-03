@@ -1,0 +1,374 @@
+import React from 'react';
+import { DEFAULT_TARGET_ASPECTS_CONFIG } from '../../constants';
+import type {
+  AcademicPeriod,
+  ClassRoom,
+  Institution,
+  LayoutSettings,
+  QrSigner,
+  Student,
+  StudentReportRecord,
+  Subject,
+  SubjectGrade,
+} from '../../types';
+import { formatSubjectDisplayName } from '../../utils/gradeCalculator';
+import { QrSignerBlock } from './QrSignerBlock';
+
+interface PrintTranscriptProps {
+  student: Student;
+  classRoom: ClassRoom | null;
+  period: AcademicPeriod;
+  subjects: Subject[];
+  grades: SubjectGrade[];
+  record: StudentReportRecord | null;
+  institution: Institution | null;
+  layoutSettings: LayoutSettings | null;
+  qrSigners: QrSigner[];
+  kopDataUrl: string | null;
+  logoDataUrl: string | null;
+  footerDataUrl: string | null;
+  isPortalView?: boolean;
+}
+
+export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
+  student,
+  classRoom,
+  period,
+  subjects,
+  grades,
+  record,
+  institution,
+  layoutSettings,
+  qrSigners,
+  kopDataUrl,
+  logoDataUrl,
+  footerDataUrl,
+  isPortalView = false,
+}) => {
+  const orderedSubjects = [...subjects]
+    .filter((s) => s.is_active)
+    .sort((a, b) => a.sort_order - b.sort_order);
+
+  const gradeBySubject = new Map<string, SubjectGrade>();
+  for (const g of grades) {
+    if (g.period_id === period.id && g.student_id === student.id) {
+      gradeBySubject.set(g.subject_id, g);
+    }
+  }
+
+  let totalScore = 0;
+  let scoredCount = 0;
+  for (const sub of orderedSubjects) {
+    const g = gradeBySubject.get(sub.id);
+    if (g && typeof g.final_score === 'number') {
+      totalScore += g.final_score;
+      scoredCount += 1;
+    }
+  }
+  const totalRounded = Math.round(totalScore * 100) / 100;
+  const averageRounded =
+    orderedSubjects.length > 0
+      ? Math.round((totalScore / orderedSubjects.length) * 100) / 100
+      : 0;
+
+  const targetAspects = [
+    ...(layoutSettings?.target_aspects_config ?? DEFAULT_TARGET_ASPECTS_CONFIG),
+  ]
+    .filter((a) => a.visible)
+    .sort((a, b) => a.sort_order - b.sort_order);
+
+  const transcriptSigners = qrSigners
+    .filter((q) => q.is_active && q.show_on_transcript_page)
+    .sort((a, b) => a.sort_order - b.sort_order);
+
+  const showFooter = isPortalView
+    ? (layoutSettings?.footer_placement.portal ?? true)
+    : (layoutSettings?.footer_placement.transcript ?? true);
+
+  return (
+    <div className="print-page-sheet border border-emerald-200 rounded-xl p-6 sm:p-8 bg-white space-y-5">
+      {/* Kop Lembaga */}
+      {kopDataUrl ? (
+        <div className="border-b-2 border-whi-dark pb-3">
+          <img src={kopDataUrl} alt="Kop Lembaga" className="w-full max-h-28 object-contain" />
+        </div>
+      ) : (
+        <div className="flex items-center gap-4 border-b-2 border-whi-dark pb-3">
+          {logoDataUrl && (
+            <img src={logoDataUrl} alt="Logo" className="w-14 h-14 object-contain shrink-0" />
+          )}
+          <div className="text-center flex-1">
+            <p className="text-xs font-bold text-whi-primary uppercase">
+              {institution?.foundation_name ?? 'YAYASAN WAHYU HIDAYATUL ISLAM'}
+            </p>
+            <p className="text-sm sm:text-base font-extrabold text-slate-900 uppercase">
+              {institution?.school_name ??
+                'MADRASAH DINIYAH PONDOK PESANTREN WAHYU HIDAYATUL ISLAM'}
+            </p>
+            <p className="text-[11px] text-slate-600">{institution?.address}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Judul Rapor */}
+      <div className="text-center space-y-0.5">
+        <h2 className="text-base sm:text-lg font-extrabold text-whi-dark uppercase tracking-wide">
+          {period.exam_title_label}
+        </h2>
+        <p className="text-xs font-semibold text-slate-600">
+          LAPORAN CAPAIAN HASIL BELAJAR SANTRI — SEMESTER {period.semester}
+        </p>
+      </div>
+
+      {/* Biodata Ringkas Santri */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs bg-whi-soft/50 border border-emerald-200 rounded-lg p-3.5">
+        <div className="flex">
+          <span className="w-32 font-semibold text-slate-600">Nama Santri</span>
+          <span className="mr-2">:</span>
+          <span className="font-bold text-slate-900 uppercase">{student.full_name}</span>
+        </div>
+        <div className="flex">
+          <span className="w-32 font-semibold text-slate-600">Kelas</span>
+          <span className="mr-2">:</span>
+          <span className="font-bold text-slate-900">{classRoom?.name ?? '—'}</span>
+        </div>
+        <div className="flex">
+          <span className="w-32 font-semibold text-slate-600">NIS</span>
+          <span className="mr-2">:</span>
+          <span className="font-mono font-bold text-whi-dark">{student.nis}</span>
+        </div>
+        <div className="flex">
+          <span className="w-32 font-semibold text-slate-600">Semester</span>
+          <span className="mr-2">:</span>
+          <span className="font-semibold text-slate-800">
+            Semester {period.semester} ({period.semester === '1' ? 'Ganjil' : 'Genap'})
+          </span>
+        </div>
+        <div className="flex">
+          <span className="w-32 font-semibold text-slate-600">Jenis Kelamin</span>
+          <span className="mr-2">:</span>
+          <span className="text-slate-800">
+            {student.gender === 'L' ? 'Laki-laki' : 'Perempuan'}
+          </span>
+        </div>
+        <div className="flex">
+          <span className="w-32 font-semibold text-slate-600">Tahun Pelajaran</span>
+          <span className="mr-2">:</span>
+          <span className="font-semibold text-slate-800">{period.academic_year}</span>
+        </div>
+      </div>
+
+      {/* A. Tabel Nilai Mata Pelajaran / Kitab */}
+      <div>
+        <h3 className="text-xs font-extrabold uppercase tracking-wider text-whi-dark mb-1.5">
+          A. Nilai Mata Pelajaran / Kitab
+        </h3>
+        <div className="border border-slate-300 rounded-lg overflow-hidden">
+          <table className="w-full text-xs sm:text-sm text-left">
+            <thead className="bg-whi-dark text-white text-xs uppercase">
+              <tr>
+                <th className="py-2 px-3 w-10 text-center">No</th>
+                <th className="py-2 px-3">Mata Pelajaran / Kitab</th>
+                <th className="py-2 px-3 w-20 text-center">Nilai</th>
+                <th className="py-2 px-3 w-20 text-center">Predikat</th>
+                <th className="py-2 px-3">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {orderedSubjects.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-4 text-center text-slate-500">
+                    Belum ada mata pelajaran aktif.
+                  </td>
+                </tr>
+              ) : (
+                orderedSubjects.map((sub, idx) => {
+                  const g = gradeBySubject.get(sub.id);
+                  return (
+                    <tr key={sub.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}>
+                      <td className="py-2 px-3 text-center text-slate-600">{idx + 1}</td>
+                      <td className="py-2 px-3 font-medium text-slate-900">
+                        {formatSubjectDisplayName(sub)}
+                      </td>
+                      <td className="py-2 px-3 text-center font-bold text-slate-900">
+                        {g?.final_score !== null && g?.final_score !== undefined
+                          ? g.final_score
+                          : '—'}
+                      </td>
+                      <td className="py-2 px-3 text-center font-bold text-whi-primary">
+                        {g?.predicate ?? '—'}
+                      </td>
+                      <td className="py-2 px-3 text-slate-700">{g?.description ?? '—'}</td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+            <tfoot className="bg-whi-soft border-t-2 border-whi-dark/30 font-bold text-xs sm:text-sm">
+              <tr>
+                <td colSpan={2} className="py-2 px-3 text-right text-whi-dark">
+                  Total Jumlah Nilai
+                </td>
+                <td className="py-2 px-3 text-center text-whi-dark">
+                  {scoredCount > 0 ? totalRounded : '—'}
+                </td>
+                <td colSpan={2} className="py-2 px-3 text-xs font-medium text-slate-600">
+                  ({scoredCount} dari {orderedSubjects.length} mapel terisi)
+                </td>
+              </tr>
+              <tr>
+                <td colSpan={2} className="py-2 px-3 text-right text-whi-dark">
+                  Rata-Rata Nilai
+                </td>
+                <td className="py-2 px-3 text-center text-whi-primary">
+                  {scoredCount > 0 ? averageRounded : '—'}
+                </td>
+                <td colSpan={2} />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      {/* B. Aspek Nilai Target */}
+      <div className="break-inside-avoid">
+        <h3 className="text-xs font-extrabold uppercase tracking-wider text-whi-dark mb-1.5">
+          B. Aspek Nilai Target
+        </h3>
+        <div className="border border-slate-300 rounded-lg overflow-hidden">
+          <table className="w-full text-xs">
+            <tbody className="divide-y divide-slate-200">
+              {targetAspects.map((aspect) => {
+                if (aspect.key === 'kitab') {
+                  return (
+                    <tr key={aspect.key}>
+                      <td className="py-2 px-3 w-56 font-semibold bg-slate-50 text-slate-700">
+                        {aspect.label}
+                      </td>
+                      <td className="py-2 px-3 text-slate-800">
+                        <span className="font-bold">
+                          {record?.target_kitab_status ?? 'Belum dicatat'}
+                        </span>
+                        {record?.target_kitab_note && (
+                          <span className="text-slate-600"> — {record.target_kitab_note}</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                }
+
+                if (aspect.key === 'hafalan') {
+                  return (
+                    <tr key={aspect.key}>
+                      <td className="py-2 px-3 w-56 font-semibold bg-slate-50 text-slate-700">
+                        {aspect.label}
+                      </td>
+                      <td className="py-2 px-3 text-slate-800">
+                        <span className="font-semibold">
+                          {record?.target_hafalan_progress || '—'}
+                        </span>
+                        {record?.target_hafalan_note && (
+                          <span className="text-slate-600"> ({record.target_hafalan_note})</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                }
+
+                if (aspect.key === 'keamanan') {
+                  const statusLabel = record?.target_security_has_violation
+                    ? record.target_security_resolved
+                      ? 'Ada Pelanggaran (Sudah Diselesaikan)'
+                      : 'Ada Pelanggaran (Belum Diselesaikan)'
+                    : 'Tidak Ada Pelanggaran / Tertib';
+                  return (
+                    <tr key={aspect.key}>
+                      <td className="py-2 px-3 w-56 font-semibold bg-slate-50 text-slate-700">
+                        {aspect.label}
+                      </td>
+                      <td className="py-2 px-3 text-slate-800">
+                        <span className="font-semibold">{statusLabel}</span>
+                        {record?.target_security_note && (
+                          <span className="text-slate-600"> — {record.target_security_note}</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                }
+
+                if (aspect.key === 'kehadiran') {
+                  return (
+                    <tr key={aspect.key}>
+                      <td className="py-2 px-3 w-56 font-semibold bg-slate-50 text-slate-700">
+                        {aspect.label}
+                      </td>
+                      <td className="py-2 px-3 text-slate-800">
+                        <span>
+                          Sakit: <strong>{record?.target_attendance_sakit ?? 0}</strong> | Izin:{' '}
+                          <strong>{record?.target_attendance_izin ?? 0}</strong> | Alpa:{' '}
+                          <strong>{record?.target_attendance_alpa ?? 0}</strong>
+                        </span>
+                        {record?.target_discipline_note && (
+                          <p className="text-slate-600 mt-0.5">{record.target_discipline_note}</p>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                }
+
+                return null;
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* C. Catatan Wali Kelas & Keputusan Semester 2 */}
+      <div className="grid grid-cols-1 gap-3 break-inside-avoid">
+        <div className="border border-slate-300 rounded-lg p-3 bg-slate-50/40">
+          <p className="text-xs font-extrabold uppercase text-whi-dark mb-1">
+            C. Catatan Wali Kelas
+          </p>
+          <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-line">
+            {record?.homeroom_note?.trim() || '—'}
+          </p>
+        </div>
+
+        {period.semester === '2' && (
+          <div className="border-2 border-whi-dark rounded-lg p-3 bg-whi-soft/50">
+            <p className="text-xs font-extrabold uppercase text-whi-dark mb-0.5">
+              D. Keputusan Akhir Tahun (Semester 2)
+            </p>
+            <p className="text-sm font-extrabold text-slate-900 uppercase">
+              {record?.promotion_decision?.trim() || 'BELUM DITETAPKAN'}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Blok Pengesahan QR Code Digital */}
+      {transcriptSigners.length > 0 && (
+        <div className="pt-2 break-inside-avoid">
+          <div className="flex flex-wrap justify-around gap-4">
+            {transcriptSigners.map((signer) => (
+              <QrSignerBlock key={signer.id} signer={signer} size={78} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Footer Resmi */}
+      {showFooter && (
+        <div className="border-t border-slate-200 pt-2.5 text-center space-y-1.5 break-inside-avoid">
+          {footerDataUrl && (
+            <img src={footerDataUrl} alt="Footer" className="max-h-12 mx-auto object-contain" />
+          )}
+          <p className="text-[10px] text-slate-500">
+            {institution?.footer_signature_text ??
+              'Dibuat oleh Rapdig (Rapor Digital) Madrasah Diniyah - Sekretariat Pondok Pesantren Wahyu Hidayatul Islam'}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+};

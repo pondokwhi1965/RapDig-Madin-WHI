@@ -1,0 +1,1632 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+  AlertCircle,
+  Check,
+  Download,
+  FileDown,
+  FileSpreadsheet,
+  FileUp,
+  X,
+} from 'lucide-react';
+import {
+  DEFAULT_EXAM_COMPONENTS,
+  DEFAULT_PREDICATE_RULES,
+  DEFAULT_TARGET_ASPECTS_CONFIG,
+} from '../../constants';
+import { useAuth } from '../../context/AuthContext';
+import { useAppData } from '../../context/AppDataContext';
+import { dataRepository } from '../../repositories';
+import { EcoModal } from '../../components/shared/EcoModal';
+import type { StudentReportRecord, SubjectGrade } from '../../types';
+import {
+  exportClassGradesToSpreadsheet,
+  exportSimpleStudentTextSpreadsheet,
+  exportTargetAspectsToSpreadsheet,
+  formatSubjectDisplayName,
+  parseClassGradesImportFile,
+  parseSimpleStudentTextImportFile,
+  parseTargetAspectsImportFile,
+  type GradeImportParseResult,
+  type SimpleTextImportPreviewRow,
+  type TargetImportPreviewRow,
+} from '../../utils/excelHelper';
+import { calculateFinalScore, resolvePredicate } from '../../utils/gradeCalculator';
+
+type GradeTab = 'grades' | 'targets' | 'homeroom' | 'decision';
+
+interface TargetDraft {
+  target_kitab_status: string;
+  target_kitab_note: string;
+  target_hafalan_progress: string;
+  target_hafalan_note: string;
+  target_security_has_violation: boolean;
+  target_security_resolved: boolean;
+  target_security_note: string;
+  target_attendance_sakit: number;
+  target_attendance_izin: number;
+  target_attendance_alpa: number;
+  target_discipline_note: string;
+}
+
+const DEFAULT_TARGET_DRAFT: TargetDraft = {
+  target_kitab_status: 'LENGKAP',
+  target_kitab_note: '',
+  target_hafalan_progress: '',
+  target_hafalan_note: '',
+  target_security_has_violation: false,
+  target_security_resolved: true,
+  target_security_note: '',
+  target_attendance_sakit: 0,
+  target_attendance_izin: 0,
+  target_attendance_alpa: 0,
+  target_discipline_note: '',
+};
+
+export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => {
+  const { classId } = useParams<{ classId: string }>();
+  const { user } = useAuth();
+  const {
+    activePeriod,
+    classes,
+    students,
+    subjects,
+    examSettings,
+    subjectGrades,
+    reportRecords,
+    layoutSettings,
+    refresh,
+  } = useAppData();
+
+  const currentClass = classes.find((c) => c.id === classId) ?? null;
+  const isSemester2 = activePeriod?.semester === '2';
+
+  const activeStudents = useMemo(
+    () =>
+      students
+        .filter((s) => s.class_id === classId && s.active_status === 'AKTIF')
+        .sort((a, b) => a.full_name.localeCompare(b.full_name)),
+    [students, classId]
+  );
+
+  const classSubjects = useMemo(
+    () =>
+      subjects
+        .filter((s) => s.class_id === classId && s.is_active)
+        .sort((a, b) => a.sort_order - b.sort_order),
+    [subjects, classId]
+  );
+
+  const effectiveExamSettings = useMemo(
+    () =>
+      examSettings ?? {
+        id: 'fallback',
+        period_id: activePeriod?.id ?? '',
+        calculation_mode: 'AVERAGE' as const,
+        components: DEFAULT_EXAM_COMPONENTS,
+        predicate_rules: DEFAULT_PREDICATE_RULES,
+        created_at: '',
+        updated_at: '',
+      },
+    [examSettings, activePeriod?.id]
+  );
+
+  const activeComponents = useMemo(
+    () =>
+      [...effectiveExamSettings.components]
+        .filter((c) => c.active)
+        .sort((a, b) => a.sort_order - b.sort_order),
+    [effectiveExamSettings]
+  );
+
+  const targetAspectOrder = useMemo(
+    () =>
+      [...(layoutSettings?.target_aspects_config ?? DEFAULT_TARGET_ASPECTS_CONFIG)].sort(
+        (a, b) => a.sort_order - b.sort_order
+      ),
+    [layoutSettings]
+  );
+
+  const [activeTab, setActiveTab] = useState<GradeTab>(mode ?? 'grades');
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
+
+  // Draft Tab 1: studentId -> { componentCode: number | null }
+  const [scoreDrafts, setScoreDrafts] = useState<Record<string, Record<string, number | null>>>({});
+
+  // Multi-subject export selection & import preview
+  const [exportSubjectIds, setExportSubjectIds] = useState<string[]>([]);
+  const [showExportPanel, setShowExportPanel] = useState(false);
+  const gradeFileInputRef = useRef<HTMLInputElement>(null);
+  const [gradeImportPreview, setGradeImportPreview] = useState<GradeImportParseResult | null>(null);
+
+  // Draft Tab 2: studentId -> TargetDraft
+  const [targetDrafts, setTargetDrafts] = useState<Record<string, TargetDraft>>({});
+
+  // Draft Tab 3: studentId -> string
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+
+  // Draft Tab 4: studentId -> string
+  const [decisionDrafts, setDecisionDrafts] = useState<Record<string, string>>({});
+
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Pop-up Import / Ekspor untuk Aspek Target, Catatan Wali Kelas, & Kenaikan/Kelulusan
+  const recordIoInputRef = useRef<HTMLInputElement>(null);
+  const [showRecordIoModal, setShowRecordIoModal] = useState(false);
+  const [targetImportPreview, setTargetImportPreview] = useState<TargetImportPreviewRow[] | null>(null);
+  const [textImportPreview, setTextImportPreview] = useState<SimpleTextImportPreviewRow[] | null>(null);
+
+  // Sinkronkan tab ketika berpindah rute menu akademik
+  useEffect(() => {
+    if (mode) {
+      setActiveTab(mode);
+    }
+  }, [mode]);
+
+  // Set default selected subject ketika ganti kelas
+  useEffect(() => {
+    if (classSubjects.length > 0) {
+      if (!classSubjects.some((s) => s.id === selectedSubjectId)) {
+        setSelectedSubjectId(classSubjects[0].id);
+      }
+      setExportSubjectIds(classSubjects.map((s) => s.id));
+    } else {
+      setSelectedSubjectId('');
+      setExportSubjectIds([]);
+    }
+    setGradeImportPreview(null);
+    setError(null);
+    setSuccessMsg(null);
+  }, [classId, classSubjects]);
+
+  // Sinkronkan draft nilai mapel terpilih
+  useEffect(() => {
+    if (!activePeriod || !selectedSubjectId) return;
+    const next: Record<string, Record<string, number | null>> = {};
+    for (const st of activeStudents) {
+      const existing = subjectGrades.find(
+        (g) =>
+          g.period_id === activePeriod.id &&
+          g.student_id === st.id &&
+          g.subject_id === selectedSubjectId
+      );
+      const compMap: Record<string, number | null> = {};
+      for (const comp of activeComponents) {
+        const val = existing?.component_scores[comp.code];
+        compMap[comp.code] = typeof val === 'number' ? val : null;
+      }
+      next[st.id] = compMap;
+    }
+    setScoreDrafts(next);
+  }, [activePeriod?.id, selectedSubjectId, activeStudents, subjectGrades, activeComponents]);
+
+  // Sinkronkan draft Aspek Target, Catatan Wali Kelas, & Keputusan
+  useEffect(() => {
+    if (!activePeriod) return;
+    const nextTargets: Record<string, TargetDraft> = {};
+    const nextNotes: Record<string, string> = {};
+    const nextDecisions: Record<string, string> = {};
+
+    for (const st of activeStudents) {
+      const rec = reportRecords.find(
+        (r) => r.period_id === activePeriod.id && r.student_id === st.id
+      );
+      nextTargets[st.id] = {
+        target_kitab_status: rec?.target_kitab_status ?? 'LENGKAP',
+        target_kitab_note: rec?.target_kitab_note ?? '',
+        target_hafalan_progress: rec?.target_hafalan_progress ?? '',
+        target_hafalan_note: rec?.target_hafalan_note ?? '',
+        target_security_has_violation: rec?.target_security_has_violation ?? false,
+        target_security_resolved: rec?.target_security_resolved ?? true,
+        target_security_note: rec?.target_security_note ?? '',
+        target_attendance_sakit: rec?.target_attendance_sakit ?? 0,
+        target_attendance_izin: rec?.target_attendance_izin ?? 0,
+        target_attendance_alpa: rec?.target_attendance_alpa ?? 0,
+        target_discipline_note: rec?.target_discipline_note ?? '',
+      };
+      nextNotes[st.id] = rec?.homeroom_note ?? '';
+      nextDecisions[st.id] = rec?.promotion_decision ?? '';
+    }
+
+    setTargetDrafts(nextTargets);
+    setNoteDrafts(nextNotes);
+    setDecisionDrafts(nextDecisions);
+  }, [activePeriod?.id, activeStudents, reportRecords]);
+
+  if (!currentClass) {
+    return (
+      <div className="bg-white rounded-xl border border-rose-200 p-6 text-center max-w-lg mx-auto">
+        <p className="font-bold text-slate-900">Kelas tidak ditemukan</p>
+        <Link to="/admin" className="text-sm text-whi-primary hover:underline mt-2 inline-block">
+          Kembali ke Dashboard
+        </Link>
+      </div>
+    );
+  }
+
+  const periodClassGrades = subjectGrades.filter(
+    (g) => g.period_id === activePeriod?.id && g.class_id === currentClass.id
+  );
+
+  const handleScoreChange = (studentId: string, compCode: string, raw: string) => {
+    setError(null);
+    if (raw.trim() === '') {
+      setScoreDrafts((prev) => ({
+        ...prev,
+        [studentId]: { ...(prev[studentId] ?? {}), [compCode]: null },
+      }));
+      return;
+    }
+    const num = Number(raw);
+    if (Number.isNaN(num)) return;
+    const clamped = Math.max(0, Math.min(100, Math.round(num * 100) / 100));
+    setScoreDrafts((prev) => ({
+      ...prev,
+      [studentId]: { ...(prev[studentId] ?? {}), [compCode]: clamped },
+    }));
+  };
+
+  const handleSaveSubjectGrades = async () => {
+    if (!activePeriod || !selectedSubjectId) return;
+    setSaving(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const items: Array<Partial<SubjectGrade>> = activeStudents.map((st) => {
+        const scores = scoreDrafts[st.id] ?? {};
+        const finalScore = calculateFinalScore(
+          scores,
+          effectiveExamSettings.components,
+          effectiveExamSettings.calculation_mode
+        );
+        const { predicate, description } = resolvePredicate(
+          finalScore,
+          effectiveExamSettings.predicate_rules
+        );
+
+        return {
+          period_id: activePeriod.id,
+          class_id: currentClass.id,
+          student_id: st.id,
+          subject_id: selectedSubjectId,
+          component_scores: scores,
+          final_score: finalScore,
+          predicate,
+          description,
+          updated_by: user?.id ?? null,
+        };
+      });
+
+      const res = await dataRepository.batchUpsert(
+        'subject_grades',
+        items,
+        (ex, inc) =>
+          ex.period_id === inc.period_id &&
+          ex.student_id === inc.student_id &&
+          ex.subject_id === inc.subject_id
+      );
+
+      const subObj = classSubjects.find((s) => s.id === selectedSubjectId);
+      const subName = subObj ? formatSubjectDisplayName(subObj) : selectedSubjectId;
+      await dataRepository.logActivity(
+        'UPDATE_GRADE',
+        `Menyimpan nilai mapel ${subName} kelas ${currentClass.name} (${res.inserted} baru, ${res.updated} diperbarui).`
+      );
+      setSuccessMsg(`Nilai mapel "${subName}" berhasil disimpan untuk ${activeStudents.length} santri.`);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan nilai mapel.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleExportSubject = (subId: string) => {
+    setExportSubjectIds((prev) =>
+      prev.includes(subId) ? prev.filter((id) => id !== subId) : [...prev, subId]
+    );
+  };
+
+  const handleExportGrades = (format: 'xlsx' | 'csv') => {
+    const selected = classSubjects.filter((s) => exportSubjectIds.includes(s.id));
+    if (selected.length === 0) {
+      setError('Pilih minimal 1 mata pelajaran untuk diekspor.');
+      return;
+    }
+    exportClassGradesToSpreadsheet(
+      activeStudents,
+      selected,
+      activeComponents,
+      periodClassGrades,
+      currentClass.name,
+      format
+    );
+  };
+
+  const handleImportGradeFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const result = await parseClassGradesImportFile(
+        file,
+        activeStudents,
+        classSubjects,
+        periodClassGrades,
+        effectiveExamSettings
+      );
+      setGradeImportPreview(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal membaca file spreadsheet nilai.');
+    }
+    e.target.value = '';
+  };
+
+  const handleCommitGradeImport = async () => {
+    if (!gradeImportPreview || !activePeriod) return;
+    const validRows = gradeImportPreview.rows.filter((r) => r.validToImport && r.studentId);
+    if (validRows.length === 0) return;
+
+    setSaving(true);
+    setError(null);
+    try {
+      const items: Array<Partial<SubjectGrade>> = [];
+      for (const r of validRows) {
+        for (const p of r.gradePayloads) {
+          items.push({
+            period_id: activePeriod.id,
+            class_id: currentClass.id,
+            student_id: r.studentId!,
+            subject_id: p.subject_id,
+            component_scores: p.component_scores,
+            final_score: p.final_score,
+            predicate: p.predicate,
+            description: p.description,
+            updated_by: user?.id ?? null,
+          });
+        }
+      }
+
+      const res = await dataRepository.batchUpsert(
+        'subject_grades',
+        items,
+        (ex, inc) =>
+          ex.period_id === inc.period_id &&
+          ex.student_id === inc.student_id &&
+          ex.subject_id === inc.subject_id
+      );
+
+      await dataRepository.logActivity(
+        'IMPORT_GRADE',
+        `Impor nilai kelas ${currentClass.name}: ${res.inserted} entri baru, ${res.updated} diperbarui.`
+      );
+      setSuccessMsg(
+        `Impor nilai berhasil: ${res.inserted} entri mapel baru, ${res.updated} entri diperbarui.`
+      );
+      setGradeImportPreview(null);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan hasil impor nilai.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const upsertReportRecords = async (
+    builder: (studentId: string, existing?: StudentReportRecord) => Partial<StudentReportRecord>,
+    actionType: string,
+    description: string,
+    successText: string
+  ) => {
+    if (!activePeriod) return;
+    setSaving(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const items: Array<Partial<StudentReportRecord>> = activeStudents.map((st) => {
+        const existing = reportRecords.find(
+          (r) => r.period_id === activePeriod.id && r.student_id === st.id
+        );
+        return {
+          period_id: activePeriod.id,
+          class_id: currentClass.id,
+          student_id: st.id,
+          target_kitab_status: existing?.target_kitab_status ?? null,
+          target_kitab_note: existing?.target_kitab_note ?? null,
+          target_hafalan_progress: existing?.target_hafalan_progress ?? null,
+          target_hafalan_note: existing?.target_hafalan_note ?? null,
+          target_security_has_violation: existing?.target_security_has_violation ?? false,
+          target_security_resolved: existing?.target_security_resolved ?? true,
+          target_security_note: existing?.target_security_note ?? null,
+          target_attendance_sakit: existing?.target_attendance_sakit ?? 0,
+          target_attendance_izin: existing?.target_attendance_izin ?? 0,
+          target_attendance_alpa: existing?.target_attendance_alpa ?? 0,
+          target_discipline_note: existing?.target_discipline_note ?? null,
+          homeroom_note: existing?.homeroom_note ?? null,
+          promotion_decision: existing?.promotion_decision ?? null,
+          is_validated: existing?.is_validated ?? false,
+          release_status_code: existing?.release_status_code ?? 'TERBIT',
+          wa_sent_at: existing?.wa_sent_at ?? null,
+          ...builder(st.id, existing),
+        };
+      });
+
+      await dataRepository.batchUpsert(
+        'student_report_records',
+        items,
+        (ex, inc) => ex.period_id === inc.period_id && ex.student_id === inc.student_id
+      );
+
+      await dataRepository.logActivity(actionType, description);
+      setSuccessMsg(successText);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan data rapor.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveTargets = () =>
+    upsertReportRecords(
+      (studentId) => {
+        const d = targetDrafts[studentId] ?? DEFAULT_TARGET_DRAFT;
+        return {
+          target_kitab_status: d.target_kitab_status.trim() || null,
+          target_kitab_note: d.target_kitab_note.trim() || null,
+          target_hafalan_progress: d.target_hafalan_progress.trim() || null,
+          target_hafalan_note: d.target_hafalan_note.trim() || null,
+          target_security_has_violation: d.target_security_has_violation,
+          target_security_resolved: d.target_security_has_violation
+            ? d.target_security_resolved
+            : true,
+          target_security_note: d.target_security_note.trim() || null,
+          target_attendance_sakit: Math.max(0, Number(d.target_attendance_sakit) || 0),
+          target_attendance_izin: Math.max(0, Number(d.target_attendance_izin) || 0),
+          target_attendance_alpa: Math.max(0, Number(d.target_attendance_alpa) || 0),
+          target_discipline_note: d.target_discipline_note.trim() || null,
+        };
+      },
+      'UPDATE_TARGET_ASPECTS',
+      `Menyimpan Aspek Nilai Target kelas ${currentClass.name}.`,
+      `Aspek Nilai Target untuk ${activeStudents.length} santri berhasil disimpan.`
+    );
+
+  const handleSaveHomeroomNotes = () =>
+    upsertReportRecords(
+      (studentId) => ({
+        homeroom_note: noteDrafts[studentId]?.trim() || null,
+      }),
+      'UPDATE_HOMEROOM_NOTE',
+      `Menyimpan Catatan Wali Kelas ${currentClass.name}.`,
+      `Catatan Wali Kelas untuk ${activeStudents.length} santri berhasil disimpan.`
+    );
+
+  const handleSaveDecisions = () =>
+    upsertReportRecords(
+      (studentId) => ({
+        promotion_decision: decisionDrafts[studentId]?.trim().toUpperCase() || null,
+      }),
+      'UPDATE_PROMOTION_DECISION',
+      `Menyimpan Keputusan Kenaikan/Kelulusan kelas ${currentClass.name}.`,
+      `Keputusan Kenaikan/Kelulusan untuk ${activeStudents.length} santri berhasil disimpan.`
+    );
+
+  const suggestedPromotionText = (() => {
+    if (currentClass.is_final_grade) return 'LULUS';
+    const nextGrade = currentClass.grade_number + 1;
+    const suffix = currentClass.level_group === 'TSANAWIYAH' ? 'TSANAWIYAH' : 'ALIYAH';
+    return `NAIK KE KELAS ${nextGrade} ${suffix}`;
+  })();
+
+  const applyAllDecisions = (val: string) => {
+    const next: Record<string, string> = {};
+    for (const st of activeStudents) {
+      next[st.id] = val;
+    }
+    setDecisionDrafts(next);
+  };
+
+  const handleRecordIoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    try {
+      if (activeTab === 'targets') {
+        const rows = await parseTargetAspectsImportFile(file, activeStudents);
+        setTargetImportPreview(rows);
+        setTextImportPreview(null);
+      } else if (activeTab === 'homeroom') {
+        const rows = await parseSimpleStudentTextImportFile(file, activeStudents, false);
+        setTextImportPreview(rows);
+        setTargetImportPreview(null);
+      } else if (activeTab === 'decision') {
+        const rows = await parseSimpleStudentTextImportFile(file, activeStudents, true);
+        setTextImportPreview(rows);
+        setTargetImportPreview(null);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal membaca file spreadsheet.');
+    }
+    e.target.value = '';
+  };
+
+  const handleCommitRecordImport = async () => {
+    if (activeTab === 'targets' && targetImportPreview) {
+      const valid = targetImportPreview.filter((r) => r.validToImport && r.payload);
+      if (valid.length === 0) return;
+      const byId = new Map(valid.map((r) => [r.studentId, r.payload!]));
+      const merged = { ...targetDrafts };
+      for (const [sid, p] of byId.entries()) {
+        merged[sid] = p;
+      }
+      setTargetDrafts(merged);
+      await upsertReportRecords(
+        (sid) => {
+          const d = merged[sid] ?? DEFAULT_TARGET_DRAFT;
+          return {
+            target_kitab_status: d.target_kitab_status.trim() || null,
+            target_kitab_note: d.target_kitab_note.trim() || null,
+            target_hafalan_progress: d.target_hafalan_progress.trim() || null,
+            target_hafalan_note: d.target_hafalan_note.trim() || null,
+            target_security_has_violation: d.target_security_has_violation,
+            target_security_resolved: d.target_security_has_violation ? d.target_security_resolved : true,
+            target_security_note: d.target_security_note.trim() || null,
+            target_attendance_sakit: Math.max(0, Number(d.target_attendance_sakit) || 0),
+            target_attendance_izin: Math.max(0, Number(d.target_attendance_izin) || 0),
+            target_attendance_alpa: Math.max(0, Number(d.target_attendance_alpa) || 0),
+            target_discipline_note: d.target_discipline_note.trim() || null,
+          };
+        },
+        'IMPORT_TARGET_ASPECTS',
+        `Impor Aspek Target kelas ${currentClass.name} (${valid.length} santri).`,
+        `Impor Aspek Target untuk ${valid.length} santri berhasil disimpan.`
+      );
+      setTargetImportPreview(null);
+      setShowRecordIoModal(false);
+    } else if (activeTab === 'homeroom' && textImportPreview) {
+      const valid = textImportPreview.filter((r) => r.validToImport);
+      if (valid.length === 0) return;
+      const merged = { ...noteDrafts };
+      for (const r of valid) {
+        merged[r.studentId] = r.value;
+      }
+      setNoteDrafts(merged);
+      await upsertReportRecords(
+        (sid) => ({ homeroom_note: merged[sid]?.trim() || null }),
+        'IMPORT_HOMEROOM_NOTES',
+        `Impor Catatan Wali Kelas ${currentClass.name} (${valid.length} santri).`,
+        `Impor Catatan Wali Kelas untuk ${valid.length} santri berhasil disimpan.`
+      );
+      setTextImportPreview(null);
+      setShowRecordIoModal(false);
+    } else if (activeTab === 'decision' && textImportPreview) {
+      const valid = textImportPreview.filter((r) => r.validToImport);
+      if (valid.length === 0) return;
+      const merged = { ...decisionDrafts };
+      for (const r of valid) {
+        merged[r.studentId] = r.value;
+      }
+      setDecisionDrafts(merged);
+      await upsertReportRecords(
+        (sid) => ({ promotion_decision: merged[sid]?.trim().toUpperCase() || null }),
+        'IMPORT_PROMOTION_DECISIONS',
+        `Impor Keputusan Kenaikan/Kelulusan ${currentClass.name} (${valid.length} santri).`,
+        `Impor Keputusan Kenaikan/Kelulusan untuk ${valid.length} santri berhasil disimpan.`
+      );
+      setTextImportPreview(null);
+      setShowRecordIoModal(false);
+    }
+  };
+
+  const pageHeading =
+    activeTab === 'targets'
+      ? 'Input Aspek Target'
+      : activeTab === 'homeroom'
+        ? 'Input Catatan Wali Kelas'
+        : activeTab === 'decision'
+          ? 'Input Kenaikan & Kelulusan'
+          : 'Input Nilai Ujian';
+
+  return (
+    <div className="space-y-5">
+      {/* Header Halaman */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-extrabold text-[#0f2617] flex items-center gap-2">
+            <FileSpreadsheet className="w-6 h-6 text-[#1b7e3c]" />
+            <span>
+              {pageHeading} — {currentClass.name}
+            </span>
+          </h1>
+          <p className="text-sm text-[#4d6a55]">
+            TP {activePeriod?.academic_year} • Semester {activePeriod?.semester} •{' '}
+            <strong>{activeStudents.length}</strong> Santri Aktif •{' '}
+            <strong>{classSubjects.length}</strong> Mapel/Kitab
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {activeTab === 'grades' ? (
+            <div className="text-xs bg-[#e8f4e8] text-[#0f4624] border border-[#d5e8d8] px-3.5 py-2 rounded-xl font-medium">
+              Rumus Aktif:{' '}
+              <strong>
+                {effectiveExamSettings.calculation_mode === 'AVERAGE'
+                  ? 'Rata-Rata Komponen'
+                  : 'Bobot Persentase (%)'}
+              </strong>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setTargetImportPreview(null);
+                setTextImportPreview(null);
+                setShowRecordIoModal(true);
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#1b7e3c]/40 bg-white hover:bg-[#e8f4e8] text-[#0f4624] text-xs sm:text-sm font-semibold shadow-2xs transition-all duration-200 hover:-translate-y-0.5"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-[#1b7e3c]" />
+              <span>Import / Ekspor</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Pop-up Modal Import / Ekspor (Aspek Target, Catatan Wali Kelas, Kenaikan) */}
+      <EcoModal
+        open={showRecordIoModal && activeTab !== 'grades'}
+        onClose={() => setShowRecordIoModal(false)}
+        title={`Import & Ekspor — ${pageHeading}`}
+        subtitle={`Kelas ${currentClass.name} (${activeStudents.length} santri aktif)`}
+        icon={<FileSpreadsheet className="w-5 h-5 text-[#a6f94b] shrink-0" />}
+        maxWidthClass="max-w-2xl"
+      >
+              <div className="rounded-xl bg-[#f6fbf6] border border-[#d5e8d8] p-4 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#0f4624]">
+                  1. Ekspor Data &amp; Unduh Template
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {(['xlsx', 'csv'] as const).map((fmt) => (
+                    <button
+                      key={`exp-${fmt}`}
+                      type="button"
+                      onClick={() => {
+                        const slug = currentClass.name.replace(/\s+/g, '_').toLowerCase();
+                        if (activeTab === 'targets') {
+                          exportTargetAspectsToSpreadsheet(activeStudents, targetDrafts, currentClass.name, fmt, false);
+                        } else if (activeTab === 'homeroom') {
+                          exportSimpleStudentTextSpreadsheet(activeStudents, noteDrafts, 'Catatan Wali Kelas', `catatan_wali_${slug}`, fmt, false);
+                        } else {
+                          exportSimpleStudentTextSpreadsheet(activeStudents, decisionDrafts, 'Keputusan Kenaikan/Kelulusan', `keputusan_akhir_${slug}`, fmt, false);
+                        }
+                      }}
+                      className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-[#d5e8d8] hover:bg-[#e8f4e8] text-[#0f4624] text-xs font-semibold transition-colors"
+                    >
+                      <FileDown className="w-4 h-4 text-[#1b7e3c]" />
+                      <span>Ekspor Data (.{fmt.toUpperCase()})</span>
+                    </button>
+                  ))}
+                  {(['xlsx', 'csv'] as const).map((fmt) => (
+                    <button
+                      key={`tpl-${fmt}`}
+                      type="button"
+                      onClick={() => {
+                        const slug = currentClass.name.replace(/\s+/g, '_').toLowerCase();
+                        if (activeTab === 'targets') {
+                          exportTargetAspectsToSpreadsheet(activeStudents, targetDrafts, currentClass.name, fmt, true);
+                        } else if (activeTab === 'homeroom') {
+                          exportSimpleStudentTextSpreadsheet(activeStudents, noteDrafts, 'Catatan Wali Kelas', `template_catatan_wali_${slug}`, fmt, true);
+                        } else {
+                          exportSimpleStudentTextSpreadsheet(activeStudents, decisionDrafts, 'Keputusan Kenaikan/Kelulusan', `template_keputusan_${slug}`, fmt, true);
+                        }
+                      }}
+                      className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-[#d5e8d8] hover:bg-[#e8f4e8] text-[#3f493f] text-xs font-semibold transition-colors"
+                    >
+                      <Download className="w-4 h-4 text-[#1b7e3c]" />
+                      <span>Unduh Template (.{fmt.toUpperCase()})</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#f6fbf6] border border-[#d5e8d8] p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#0f4624]">
+                    2. Impor Massal (.XLSX / .CSV)
+                  </p>
+                  <input
+                    ref={recordIoInputRef}
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    onChange={handleRecordIoFileChange}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => recordIoInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs font-semibold shadow-xs"
+                  >
+                    <FileUp className="w-4 h-4" />
+                    <span>Pilih File Excel / CSV</span>
+                  </button>
+                </div>
+
+                {activeTab === 'targets' && targetImportPreview && (
+                  <div className="space-y-3">
+                    <div className="max-h-52 overflow-y-auto border border-[#d5e8d8] rounded-xl bg-white">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-[#f0f5f0] border-b border-[#d5e8d8] text-[#3f493f] sticky top-0">
+                          <tr>
+                            <th className="py-2 px-3">NIS</th>
+                            <th className="py-2 px-3">Nama Santri</th>
+                            <th className="py-2 px-3">Kitab</th>
+                            <th className="py-2 px-3">S / I / A</th>
+                            <th className="py-2 px-3">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {targetImportPreview.map((r) => (
+                            <tr key={r.rowNumber} className={r.validToImport ? '' : 'bg-rose-50/60'}>
+                              <td className="py-2 px-3 font-mono">{r.nis}</td>
+                              <td className="py-2 px-3 font-semibold">{r.studentName}</td>
+                              <td className="py-2 px-3">{r.payload?.target_kitab_status ?? '—'}</td>
+                              <td className="py-2 px-3">
+                                {r.payload
+                                  ? `${r.payload.target_attendance_sakit}/${r.payload.target_attendance_izin}/${r.payload.target_attendance_alpa}`
+                                  : '—'}
+                              </td>
+                              <td className="py-2 px-3">
+                                {r.validToImport ? (
+                                  <span className="text-[#1b7e3c] font-semibold">Siap</span>
+                                ) : (
+                                  <span className="text-[#ba1a1a]">{r.errors.join(' ')}</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={saving || targetImportPreview.filter((r) => r.validToImport).length === 0}
+                        onClick={handleCommitRecordImport}
+                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs font-semibold disabled:opacity-50"
+                      >
+                        {saving
+                          ? 'Menyimpan...'
+                          : `Simpan ${targetImportPreview.filter((r) => r.validToImport).length} Data Valid`}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {activeTab !== 'targets' && textImportPreview && (
+                  <div className="space-y-3">
+                    <div className="max-h-52 overflow-y-auto border border-[#d5e8d8] rounded-xl bg-white">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-[#f0f5f0] border-b border-[#d5e8d8] text-[#3f493f] sticky top-0">
+                          <tr>
+                            <th className="py-2 px-3">NIS</th>
+                            <th className="py-2 px-3">Nama Santri</th>
+                            <th className="py-2 px-3">Isi</th>
+                            <th className="py-2 px-3">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {textImportPreview.map((r) => (
+                            <tr key={r.rowNumber} className={r.validToImport ? '' : 'bg-rose-50/60'}>
+                              <td className="py-2 px-3 font-mono">{r.nis}</td>
+                              <td className="py-2 px-3 font-semibold">{r.studentName}</td>
+                              <td className="py-2 px-3">{r.value || '—'}</td>
+                              <td className="py-2 px-3">
+                                {r.validToImport ? (
+                                  <span className="text-[#1b7e3c] font-semibold">Siap</span>
+                                ) : (
+                                  <span className="text-[#ba1a1a]">{r.errors.join(' ')}</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={saving || textImportPreview.filter((r) => r.validToImport).length === 0}
+                        onClick={handleCommitRecordImport}
+                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs font-semibold disabled:opacity-50"
+                      >
+                        {saving
+                          ? 'Menyimpan...'
+                          : `Simpan ${textImportPreview.filter((r) => r.validToImport).length} Data Valid`}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+      </EcoModal>
+
+      {error && (
+        <div className="p-3.5 rounded-xl bg-[#ffdad6]/70 border border-[#ba1a1a]/30 text-[#93000a] text-sm flex items-start gap-2 animate-scale-in">
+          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+      {successMsg && (
+        <div className="p-3.5 rounded-xl bg-[#e4f7d3] border border-[#d5e8d8] text-[#0f4624] text-sm font-medium animate-scale-in">
+          {successMsg}
+        </div>
+      )}
+
+      {activeStudents.length === 0 ? (
+        <div className="bg-white rounded-xl border border-emerald-100 p-8 text-center text-slate-500 text-sm">
+          Belum ada santri berstatus <strong>AKTIF</strong> di kelas {currentClass.name}. Tambahkan atau impor santri melalui menu <strong>Master Data → Data Santri</strong>.
+        </div>
+      ) : (
+        <>
+          {/* TAB 1: NILAI MAPEL & UJIAN */}
+          {activeTab === 'grades' && (
+            <div className="space-y-4">
+              {classSubjects.length === 0 ? (
+                <div className="bg-white rounded-xl border border-emerald-100 p-8 text-center text-slate-500 text-sm">
+                  Belum ada mata pelajaran/kitab yang dipetakan untuk kelas {currentClass.name}. Tambahkan melalui menu <strong>Master Data → Mapel & Kitab</strong>.
+                </div>
+              ) : (
+                <>
+                  {/* Baris Pilih Mapel & Tombol Ekspor/Impor */}
+                  <div className="bg-white rounded-xl border border-emerald-100 p-4 shadow-xs space-y-3">
+                    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                      <div className="flex flex-wrap gap-2">
+                        {classSubjects.map((sub) => {
+                          const filledCount = activeStudents.filter((st) => {
+                            const g = periodClassGrades.find(
+                              (gr) => gr.student_id === st.id && gr.subject_id === sub.id
+                            );
+                            return g && g.final_score !== null;
+                          }).length;
+                          const selected = sub.id === selectedSubjectId;
+
+                          return (
+                            <button
+                              key={sub.id}
+                              type="button"
+                              onClick={() => setSelectedSubjectId(sub.id)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                                selected
+                                  ? 'bg-whi-dark text-white border-whi-dark'
+                                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-whi-soft'
+                              }`}
+                            >
+                              <span>{formatSubjectDisplayName(sub)}</span>
+                              <span
+                                className={`ml-1.5 px-1.5 py-0.5 rounded text-[10px] ${
+                                  selected
+                                    ? 'bg-emerald-700 text-emerald-100'
+                                    : 'bg-white text-slate-500'
+                                }`}
+                              >
+                                {filledCount}/{activeStudents.length}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setShowExportPanel((v) => !v)}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-200 bg-white hover:bg-whi-soft text-whi-dark text-xs font-semibold"
+                        >
+                          <FileDown className="w-4 h-4" />
+                          <span>Ekspor (1 / Multi-Mapel)</span>
+                        </button>
+
+                        <input
+                          ref={gradeFileInputRef}
+                          type="file"
+                          accept=".xlsx,.xls,.csv"
+                          onChange={handleImportGradeFile}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => gradeFileInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-300 bg-whi-soft hover:bg-emerald-100 text-whi-dark text-xs font-semibold"
+                        >
+                          <FileUp className="w-4 h-4" />
+                          <span>Impor Nilai XLSX/CSV</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {showExportPanel && (
+                      <div className="pt-3 border-t border-slate-100 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs font-semibold text-slate-700">
+                            Centang 1 atau beberapa mata pelajaran yang ingin diekspor:
+                          </p>
+                          <div className="flex gap-2 text-xs">
+                            <button
+                              type="button"
+                              onClick={() => setExportSubjectIds(classSubjects.map((s) => s.id))}
+                              className="text-whi-primary font-semibold hover:underline"
+                            >
+                              Pilih Semua
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExportSubjectIds(selectedSubjectId ? [selectedSubjectId] : [])
+                              }
+                              className="text-slate-600 hover:underline"
+                            >
+                              Mapel Aktif Saja
+                            </button>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {classSubjects.map((sub) => (
+                            <label
+                              key={sub.id}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs cursor-pointer"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={exportSubjectIds.includes(sub.id)}
+                                onChange={() => toggleExportSubject(sub.id)}
+                                className="accent-whi-primary"
+                              />
+                              <span>{formatSubjectDisplayName(sub)}</span>
+                            </label>
+                          ))}
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleExportGrades('xlsx')}
+                            className="px-3.5 py-1.5 rounded-lg bg-whi-primary text-white text-xs font-semibold"
+                          >
+                            Unduh XLSX ({exportSubjectIds.length} Mapel)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleExportGrades('csv')}
+                            className="px-3.5 py-1.5 rounded-lg border border-emerald-300 text-whi-dark text-xs font-semibold"
+                          >
+                            Unduh CSV ({exportSubjectIds.length} Mapel)
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Pratinjau Impor Nilai */}
+                  {gradeImportPreview && (
+                    <div className="bg-white rounded-xl border-2 border-whi-primary p-5 shadow-sm space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h2 className="font-bold text-slate-900">Pratinjau Impor Nilai</h2>
+                          <p className="text-xs text-slate-500">
+                            Kolom cocok: <strong>{gradeImportPreview.matchedColumnsCount}</strong> •
+                            Baris siap simpan:{' '}
+                            <strong className="text-emerald-700">
+                              {gradeImportPreview.rows.filter((r) => r.validToImport).length}
+                            </strong>{' '}
+                            • Bermasalah:{' '}
+                            <strong className="text-rose-700">
+                              {gradeImportPreview.rows.filter((r) => !r.validToImport).length}
+                            </strong>
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setGradeImportPreview(null)}
+                          className="p-1 text-slate-400 hover:text-slate-700"
+                        >
+                          <X className="w-5 h-5" />
+                        </button>
+                      </div>
+
+                      {gradeImportPreview.unrecognizedHeaders.length > 0 && (
+                        <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                          Kolom tidak dikenali (dilewati):{' '}
+                          {gradeImportPreview.unrecognizedHeaders.join(', ')}
+                        </div>
+                      )}
+
+                      <div className="max-h-64 overflow-y-auto border border-slate-200 rounded-lg">
+                        <table className="w-full text-xs text-left">
+                          <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                            <tr>
+                              <th className="py-2 px-3">Baris</th>
+                              <th className="py-2 px-3">NIS</th>
+                              <th className="py-2 px-3">Nama Santri</th>
+                              <th className="py-2 px-3">Mapel Terbaca</th>
+                              <th className="py-2 px-3">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {gradeImportPreview.rows.map((r) => (
+                              <tr key={r.rowNumber} className={r.validToImport ? '' : 'bg-rose-50/60'}>
+                                <td className="py-2 px-3">{r.rowNumber}</td>
+                                <td className="py-2 px-3 font-mono">{r.nis}</td>
+                                <td className="py-2 px-3 font-semibold">{r.studentName}</td>
+                                <td className="py-2 px-3">
+                                  {r.gradePayloads
+                                    .map((p) => `${p.subject_label}: ${p.final_score ?? '—'}`)
+                                    .join(' | ') || '—'}
+                                </td>
+                                <td className="py-2 px-3">
+                                  {r.validToImport ? (
+                                    <span className="text-emerald-700 font-semibold">Siap Impor</span>
+                                  ) : (
+                                    <span className="text-rose-700">{r.errors.join(' ')}</span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={
+                            saving ||
+                            gradeImportPreview.rows.filter((r) => r.validToImport).length === 0
+                          }
+                          onClick={handleCommitGradeImport}
+                          className="px-4 py-2 rounded-lg bg-whi-primary text-white text-sm font-semibold disabled:opacity-50"
+                        >
+                          {saving ? 'Menyimpan...' : 'Simpan Hasil Impor Nilai'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGradeImportPreview(null)}
+                          className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Tabel Input Manual Nilai */}
+                  <div className="bg-white rounded-xl border border-emerald-100 shadow-xs overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm text-left">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                          <tr>
+                            <th className="py-3 px-3 w-12">No</th>
+                            <th className="py-3 px-3 w-24">NIS</th>
+                            <th className="py-3 px-3 min-w-[180px]">Nama Santri</th>
+                            {activeComponents.map((comp) => (
+                              <th key={comp.code} className="py-3 px-3 text-center w-28">
+                                <div>{comp.label}</div>
+                                {effectiveExamSettings.calculation_mode === 'WEIGHTED' && (
+                                  <div className="text-[10px] font-normal text-whi-primary">
+                                    Bobot {comp.weight}%
+                                  </div>
+                                )}
+                              </th>
+                            ))}
+                            <th className="py-3 px-3 text-center w-24 bg-whi-soft/60">
+                              Nilai Akhir
+                            </th>
+                            <th className="py-3 px-3 text-center w-20 bg-whi-soft/60">Predikat</th>
+                            <th className="py-3 px-3 min-w-[150px] bg-whi-soft/60">Keterangan</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {activeStudents.map((st, idx) => {
+                            const draft = scoreDrafts[st.id] ?? {};
+                            const finalScore = calculateFinalScore(
+                              draft,
+                              effectiveExamSettings.components,
+                              effectiveExamSettings.calculation_mode
+                            );
+                            const { predicate, description } = resolvePredicate(
+                              finalScore,
+                              effectiveExamSettings.predicate_rules
+                            );
+
+                            return (
+                              <tr key={st.id} className="hover:bg-whi-soft/30">
+                                <td className="py-2.5 px-3 text-slate-500">{idx + 1}</td>
+                                <td className="py-2.5 px-3 font-mono text-xs text-slate-600">
+                                  {st.nis}
+                                </td>
+                                <td className="py-2.5 px-3 font-semibold text-slate-900">
+                                  {st.full_name}
+                                </td>
+                                {activeComponents.map((comp) => (
+                                  <td key={comp.code} className="py-2 px-3 text-center">
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={100}
+                                      step="0.5"
+                                      value={draft[comp.code] ?? ''}
+                                      onChange={(e) =>
+                                        handleScoreChange(st.id, comp.code, e.target.value)
+                                      }
+                                      placeholder="0-100"
+                                      className="w-20 text-center rounded-lg border border-slate-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary"
+                                    />
+                                  </td>
+                                ))}
+                                <td className="py-2.5 px-3 text-center font-bold text-whi-dark bg-whi-soft/30">
+                                  {finalScore !== null ? finalScore : '—'}
+                                </td>
+                                <td className="py-2.5 px-3 text-center font-bold text-whi-primary bg-whi-soft/30">
+                                  {predicate ?? '—'}
+                                </td>
+                                <td className="py-2.5 px-3 text-xs text-slate-600 bg-whi-soft/30">
+                                  {description ?? '—'}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="p-4 border-t border-slate-100 flex justify-end bg-slate-50/60">
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={handleSaveSubjectGrades}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold disabled:opacity-60"
+                      >
+                        <Check className="w-4 h-4" />
+                        <span>{saving ? 'Menyimpan...' : 'Simpan Nilai Mapel Ini'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: ASPEK NILAI TARGET (WAJIB SEMUA KELAS) */}
+          {activeTab === 'targets' && (
+            <div className="space-y-4">
+              <div className="bg-whi-soft border border-emerald-200 rounded-xl p-3.5 text-xs text-whi-dark">
+                <strong>Aspek Nilai Target</strong> wajib diisi seragam di seluruh kelas (mengikuti urutan susunan di Layout Setting).
+              </div>
+
+              <div className="space-y-4">
+                {activeStudents.map((st, idx) => {
+                  const d = targetDrafts[st.id] ?? DEFAULT_TARGET_DRAFT;
+                  const updateField = <K extends keyof TargetDraft>(key: K, val: TargetDraft[K]) =>
+                    setTargetDrafts((prev) => ({
+                      ...prev,
+                      [st.id]: { ...(prev[st.id] ?? DEFAULT_TARGET_DRAFT), [key]: val },
+                    }));
+
+                  return (
+                    <div
+                      key={st.id}
+                      className="bg-white rounded-xl border border-emerald-100 p-4 shadow-xs space-y-3"
+                    >
+                      <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-full bg-whi-soft text-whi-dark text-xs font-bold flex items-center justify-center">
+                            {idx + 1}
+                          </span>
+                          <span className="font-bold text-slate-900">{st.full_name}</span>
+                        </div>
+                        <span className="font-mono text-xs text-slate-500">NIS: {st.nis}</span>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {targetAspectOrder
+                          .filter((a) => a.visible)
+                          .map((aspect) => {
+                            if (aspect.key === 'kitab') {
+                              return (
+                                <div
+                                  key={aspect.key}
+                                  className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2"
+                                >
+                                  <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
+                                  <select
+                                    value={d.target_kitab_status}
+                                    onChange={(e) =>
+                                      updateField('target_kitab_status', e.target.value)
+                                    }
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                                  >
+                                    <option value="LENGKAP">LENGKAP</option>
+                                    <option value="SEBAGIAN LENGKAP">SEBAGIAN LENGKAP</option>
+                                    <option value="BELUM LENGKAP">BELUM LENGKAP</option>
+                                  </select>
+                                  <input
+                                    type="text"
+                                    value={d.target_kitab_note}
+                                    onChange={(e) =>
+                                      updateField('target_kitab_note', e.target.value)
+                                    }
+                                    placeholder="Rincian kitab yang sudah/belum lengkap..."
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                  />
+                                </div>
+                              );
+                            }
+
+                            if (aspect.key === 'hafalan') {
+                              return (
+                                <div
+                                  key={aspect.key}
+                                  className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2"
+                                >
+                                  <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
+                                  <input
+                                    type="text"
+                                    value={d.target_hafalan_progress}
+                                    onChange={(e) =>
+                                      updateField('target_hafalan_progress', e.target.value)
+                                    }
+                                    placeholder="Capaian hafalan (misal: Nadzom Imriti Bait 1-100)"
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={d.target_hafalan_note}
+                                    onChange={(e) =>
+                                      updateField('target_hafalan_note', e.target.value)
+                                    }
+                                    placeholder="Keterangan tambahan setoran hafalan..."
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                  />
+                                </div>
+                              );
+                            }
+
+                            if (aspect.key === 'keamanan') {
+                              return (
+                                <div
+                                  key={aspect.key}
+                                  className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2"
+                                >
+                                  <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
+                                  <div className="flex flex-wrap gap-3 text-xs">
+                                    <label className="inline-flex items-center gap-1.5">
+                                      <input
+                                        type="checkbox"
+                                        checked={d.target_security_has_violation}
+                                        onChange={(e) =>
+                                          updateField(
+                                            'target_security_has_violation',
+                                            e.target.checked
+                                          )
+                                        }
+                                        className="accent-whi-primary"
+                                      />
+                                      <span>Ada Catatan Pelanggaran</span>
+                                    </label>
+                                    {d.target_security_has_violation && (
+                                      <label className="inline-flex items-center gap-1.5">
+                                        <input
+                                          type="checkbox"
+                                          checked={d.target_security_resolved}
+                                          onChange={(e) =>
+                                            updateField(
+                                              'target_security_resolved',
+                                              e.target.checked
+                                            )
+                                          }
+                                          className="accent-whi-primary"
+                                        />
+                                        <span>Sudah Diselesaikan</span>
+                                      </label>
+                                    )}
+                                  </div>
+                                  <input
+                                    type="text"
+                                    value={d.target_security_note}
+                                    onChange={(e) =>
+                                      updateField('target_security_note', e.target.value)
+                                    }
+                                    placeholder="Catatan pelanggaran / status denda (jika ada)..."
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                  />
+                                </div>
+                              );
+                            }
+
+                            if (aspect.key === 'kehadiran') {
+                              return (
+                                <div
+                                  key={aspect.key}
+                                  className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2"
+                                >
+                                  <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
+                                  <div className="grid grid-cols-3 gap-2">
+                                    <div>
+                                      <label className="block text-[11px] text-slate-600 mb-0.5">
+                                        Sakit
+                                      </label>
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        value={d.target_attendance_sakit}
+                                        onChange={(e) =>
+                                          updateField(
+                                            'target_attendance_sakit',
+                                            Number(e.target.value)
+                                          )
+                                        }
+                                        className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="block text-[11px] text-slate-600 mb-0.5">
+                                        Izin
+                                      </label>
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        value={d.target_attendance_izin}
+                                        onChange={(e) =>
+                                          updateField(
+                                            'target_attendance_izin',
+                                            Number(e.target.value)
+                                          )
+                                        }
+                                        className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="block text-[11px] text-slate-600 mb-0.5">
+                                        Alpa
+                                      </label>
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        value={d.target_attendance_alpa}
+                                        onChange={(e) =>
+                                          updateField(
+                                            'target_attendance_alpa',
+                                            Number(e.target.value)
+                                          )
+                                        }
+                                        className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                                      />
+                                    </div>
+                                  </div>
+                                  <input
+                                    type="text"
+                                    value={d.target_discipline_note}
+                                    onChange={(e) =>
+                                      updateField('target_discipline_note', e.target.value)
+                                    }
+                                    placeholder="Catatan kedisiplinan & ketertiban..."
+                                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                  />
+                                </div>
+                              );
+                            }
+
+                            return null;
+                          })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleSaveTargets}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold disabled:opacity-60"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{saving ? 'Menyimpan...' : 'Simpan Aspek Nilai Target'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: CATATAN WALI KELAS */}
+          {activeTab === 'homeroom' && (
+            <div className="bg-white rounded-xl border border-emerald-100 shadow-xs overflow-hidden">
+              <div className="divide-y divide-slate-100">
+                {activeStudents.map((st, idx) => (
+                  <div key={st.id} className="p-4 flex flex-col md:flex-row md:items-start gap-3">
+                    <div className="md:w-64 shrink-0">
+                      <p className="text-xs text-slate-500 font-mono">
+                        #{idx + 1} • {st.nis}
+                      </p>
+                      <p className="font-bold text-slate-900 text-sm">{st.full_name}</p>
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={noteDrafts[st.id] ?? ''}
+                      onChange={(e) =>
+                        setNoteDrafts((prev) => ({ ...prev, [st.id]: e.target.value }))
+                      }
+                      placeholder="Tulis catatan pembinaan, motivasi, dan evaluasi sikap/belajar santri..."
+                      className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary"
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="p-4 border-t border-slate-100 flex justify-end bg-slate-50/60">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleSaveHomeroomNotes}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold disabled:opacity-60"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{saving ? 'Menyimpan...' : 'Simpan Catatan Wali Kelas'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: KENAIKAN KELAS / KELULUSAN */}
+          {activeTab === 'decision' && (
+            <div className="bg-white rounded-2xl border border-emerald-100/90 shadow-xs overflow-hidden">
+              {!isSemester2 && (
+                <div className="p-4 bg-amber-50 border-b border-amber-200 text-amber-800 text-xs sm:text-sm">
+                  <strong>Info Semester 1:</strong> Keputusan kenaikan kelas / kelulusan hanya diterbitkan pada <strong>Semester 2 (Genap)</strong>. Anda dapat mengaktifkan Semester 2 pada menu <em>Master Data → Semester &amp; Tahun</em>.
+                </div>
+              )}
+              <div className="p-4 bg-whi-soft border-b border-emerald-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="text-xs text-whi-dark">
+                  <p className="font-bold">
+                    Keputusan Akhir Tahun —{' '}
+                    {currentClass.is_final_grade ? 'Kelas Akhir (Kelulusan)' : 'Kenaikan Kelas'}
+                  </p>
+                  <p>Aktif khusus pada Semester 2 sesuai aturan Madin.</p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {currentClass.is_final_grade ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => applyAllDecisions('LULUS')}
+                        className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-whi-dark text-xs font-semibold hover:bg-emerald-50"
+                      >
+                        Set Semua: LULUS
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyAllDecisions('BELUM LULUS')}
+                        className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
+                      >
+                        Set Semua: BELUM LULUS
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => applyAllDecisions(suggestedPromotionText)}
+                        className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-whi-dark text-xs font-semibold hover:bg-emerald-50"
+                      >
+                        Set Semua: {suggestedPromotionText}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          applyAllDecisions(`TINGGAL DI KELAS ${currentClass.name.toUpperCase()}`)
+                        }
+                        className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
+                      >
+                        Set Semua: TINGGAL KELAS
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="divide-y divide-slate-100">
+                {activeStudents.map((st, idx) => (
+                  <div
+                    key={st.id}
+                    className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="text-xs text-slate-500 font-mono">
+                        #{idx + 1} • {st.nis}
+                      </p>
+                      <p className="font-bold text-slate-900 text-sm">{st.full_name}</p>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2 md:w-1/2">
+                      {currentClass.is_final_grade ? (
+                        <select
+                          value={decisionDrafts[st.id] ?? ''}
+                          onChange={(e) =>
+                            setDecisionDrafts((prev) => ({ ...prev, [st.id]: e.target.value }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold"
+                        >
+                          <option value="">-- Pilih Keputusan --</option>
+                          <option value="LULUS">LULUS</option>
+                          <option value="BELUM LULUS">BELUM LULUS</option>
+                        </select>
+                      ) : (
+                        <>
+                          <select
+                            value={
+                              decisionDrafts[st.id]?.startsWith('NAIK')
+                                ? 'NAIK'
+                                : decisionDrafts[st.id]?.startsWith('TINGGAL')
+                                  ? 'TINGGAL'
+                                  : ''
+                            }
+                            onChange={(e) => {
+                              const mode = e.target.value;
+                              if (mode === 'NAIK') {
+                                setDecisionDrafts((prev) => ({
+                                  ...prev,
+                                  [st.id]: suggestedPromotionText,
+                                }));
+                              } else if (mode === 'TINGGAL') {
+                                setDecisionDrafts((prev) => ({
+                                  ...prev,
+                                  [st.id]: `TINGGAL DI KELAS ${currentClass.name.toUpperCase()}`,
+                                }));
+                              } else {
+                                setDecisionDrafts((prev) => ({ ...prev, [st.id]: '' }));
+                              }
+                            }}
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                          >
+                            <option value="">-- Pilih --</option>
+                            <option value="NAIK">Naik Kelas</option>
+                            <option value="TINGGAL">Tinggal Kelas</option>
+                          </select>
+                          <input
+                            type="text"
+                            value={decisionDrafts[st.id] ?? ''}
+                            onChange={(e) =>
+                              setDecisionDrafts((prev) => ({
+                                ...prev,
+                                [st.id]: e.target.value.toUpperCase(),
+                              }))
+                            }
+                            placeholder="NAIK KE KELAS ..."
+                            className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase"
+                          />
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="p-4 border-t border-slate-100 flex justify-end bg-slate-50/60">
+                <button
+                  type="button"
+                  disabled={saving || !isSemester2}
+                  onClick={handleSaveDecisions}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] hover:from-[#0f4624] hover:to-[#229548] text-white text-sm font-semibold shadow-sm transition-all duration-200 disabled:opacity-60"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{saving ? 'Menyimpan...' : 'Simpan Keputusan Semester 2'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+};

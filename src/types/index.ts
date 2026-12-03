@@ -1,0 +1,292 @@
+export type UserRole = 'SUPER_ADMIN' | 'ADMIN_CLASS';
+export type Gender = 'L' | 'P';
+export type ClassGenderCategory = 'PUTRA' | 'PUTRI' | 'CAMPUR';
+export type ActiveStatus = 'AKTIF' | 'MUTASI' | 'LULUS';
+export type ValidationStatus = 'VALID' | 'RESIDU';
+export type Semester = '1' | '2';
+export type CalculationMode = 'AVERAGE' | 'WEIGHTED';
+export type PaperSize = 'A4' | 'F4';
+
+export interface BaseTimestamps {
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Institution extends BaseTimestamps {
+  id: string;
+  foundation_name: string;
+  foundation_sk: string;
+  school_name: string;
+  address: string;
+  footer_signature_text: string;
+}
+
+export interface AcademicPeriod extends BaseTimestamps {
+  id: string;
+  academic_year: string;
+  semester: Semester;
+  exam_title_label: string;
+  is_active: boolean;
+}
+
+export interface User extends BaseTimestamps {
+  id: string;
+  username: string;
+  password_hash: string;
+  full_name: string;
+  role: UserRole;
+  assigned_class_ids: string[] | null;
+  is_active: boolean;
+}
+
+export interface ClassRoom extends BaseTimestamps {
+  id: string;
+  name: string;
+  level_group: string;
+  grade_number: number;
+  gender_category: ClassGenderCategory;
+  is_final_grade: boolean;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface HomeroomTeacher extends BaseTimestamps {
+  id: string;
+  class_id: string;
+  teacher_name: string;
+  period_id: string;
+  is_active: boolean;
+}
+
+export interface Student extends BaseTimestamps {
+  id: string;
+  e_id: string | null;
+  nis: string;
+  nik: string | null;
+  kk_number: string | null;
+  nisn: string | null;
+  full_name: string;
+  gender: Gender;
+  birth_place: string | null;
+  birth_date: string | null;
+  child_order: number | null;
+  siblings_count: number | null;
+  entry_date: string | null;
+  asrama: string | null;
+  previous_school: string | null;
+  previous_school_npsn: string | null;
+  previous_school_address: string | null;
+  formal_education_level: string | null;
+  formal_class: string | null;
+  address_street: string | null;
+  address_rt: string | null;
+  address_rw: string | null;
+  address_village: string | null;
+  address_district: string | null;
+  address_city: string | null;
+  address_province: string | null;
+  address_postal_code: string | null;
+  father_name: string | null;
+  father_nik: string | null;
+  father_status: string | null;
+  father_birth_place: string | null;
+  father_birth_date: string | null;
+  father_education: string | null;
+  father_occupation: string | null;
+  father_income: string | null;
+  father_phone: string | null;
+  mother_name: string | null;
+  mother_nik: string | null;
+  mother_status: string | null;
+  mother_birth_place: string | null;
+  mother_birth_date: string | null;
+  mother_education: string | null;
+  mother_occupation: string | null;
+  mother_income: string | null;
+  mother_phone: string | null;
+  guardian_name: string | null;
+  guardian_nik: string | null;
+  guardian_birth_place: string | null;
+  guardian_birth_date: string | null;
+  guardian_education: string | null;
+  guardian_occupation: string | null;
+  guardian_income: string | null;
+  guardian_phone: string | null;
+  guardian_wa: string | null;
+  email: string | null;
+  class_id: string;
+  active_status: ActiveStatus;
+  validation_status: ValidationStatus;
+  document_verified: boolean;
+}
+
+export interface Subject extends BaseTimestamps {
+  id: string;
+  class_id: string;
+  subject_name: string;
+  kitab_name: string | null;
+  teacher_name: string | null;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface ExamComponentConfig {
+  code: string;
+  label: string;
+  weight: number;
+  active: boolean;
+  sort_order: number;
+}
+
+export interface PredicateRule {
+  min: number;
+  max: number;
+  grade: string;
+  desc: string;
+}
+
+export interface ExamSettings extends BaseTimestamps {
+  id: string;
+  period_id: string;
+  calculation_mode: CalculationMode;
+  components: ExamComponentConfig[];
+  predicate_rules: PredicateRule[];
+}
+
+export interface SubjectGrade extends BaseTimestamps {
+  id: string;
+  period_id: string;
+  class_id: string;
+  student_id: string;
+  subject_id: string;
+  component_scores: Record<string, number | null>;
+  final_score: number | null;
+  predicate: string | null;
+  description: string | null;
+  updated_by: string | null;
+}
+
+export interface StudentReportRecord extends BaseTimestamps {
+  id: string;
+  period_id: string;
+  class_id: string;
+  student_id: string;
+  target_kitab_status: string | null;
+  target_kitab_note: string | null;
+  target_hafalan_progress: string | null;
+  target_hafalan_note: string | null;
+  target_security_has_violation: boolean;
+  target_security_resolved: boolean;
+  target_security_note: string | null;
+  target_attendance_sakit: number;
+  target_attendance_izin: number;
+  target_attendance_alpa: number;
+  target_discipline_note: string | null;
+  homeroom_note: string | null;
+  promotion_decision: string | null;
+  is_validated: boolean;
+  release_status_code: string;
+  wa_sent_at: string | null;
+}
+
+export interface ReportStatusMaster extends BaseTimestamps {
+  id: string;
+  code: string;
+  title: string;
+  message_body: string;
+  action_instruction: string | null;
+  is_published: boolean;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface QrSigner extends BaseTimestamps {
+  id: string;
+  full_name: string;
+  position_title: string;
+  identity_number: string | null;
+  custom_slug: string;
+  show_on_identity_page: boolean;
+  show_on_transcript_page: boolean;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface FooterPlacement {
+  cover: boolean;
+  identity: boolean;
+  transcript: boolean;
+  portal: boolean;
+}
+
+export interface IdentityFieldConfig {
+  key: string;
+  label: string;
+  visible: boolean;
+  sort_order: number;
+}
+
+export interface TargetAspectConfig {
+  key: string;
+  label: string;
+  visible: boolean;
+  sort_order: number;
+}
+
+export interface LayoutSettings extends BaseTimestamps {
+  id: string;
+  kop_image_ref: string | null;
+  logo_image_ref: string | null;
+  footer_image_ref: string | null;
+  footer_placement: FooterPlacement;
+  paper_size: PaperSize;
+  print_margin_mm: number;
+  show_class_ledger_in_portal: boolean;
+  identity_fields_config: IdentityFieldConfig[];
+  target_aspects_config: TargetAspectConfig[];
+}
+
+export interface ActivityLog {
+  id: string;
+  user_id: string | null;
+  actor_name: string;
+  action_type: string;
+  description: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type EntityName =
+  | 'institutions'
+  | 'academic_periods'
+  | 'users'
+  | 'classes'
+  | 'homeroom_teachers'
+  | 'students'
+  | 'subjects'
+  | 'exam_settings'
+  | 'subject_grades'
+  | 'student_report_records'
+  | 'report_status_masters'
+  | 'qr_signers'
+  | 'layout_settings'
+  | 'activity_logs';
+
+export interface EntityMap {
+  institutions: Institution;
+  academic_periods: AcademicPeriod;
+  users: User;
+  classes: ClassRoom;
+  homeroom_teachers: HomeroomTeacher;
+  students: Student;
+  subjects: Subject;
+  exam_settings: ExamSettings;
+  subject_grades: SubjectGrade;
+  student_report_records: StudentReportRecord;
+  report_status_masters: ReportStatusMaster;
+  qr_signers: QrSigner;
+  layout_settings: LayoutSettings;
+  activity_logs: ActivityLog;
+}
+
+export type BackupCategory = 'MASTER_DATA' | 'GRADES_AND_TARGETS' | 'SYSTEM_SETTINGS';

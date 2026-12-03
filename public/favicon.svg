@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f4624" />
+      <stop offset="55%" stop-color="#1b7e3c" />
+      <stop offset="100%" stop-color="#00632a" />
+    </linearGradient>
+    <linearGradient id="limeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a6f94b" />
+      <stop offset="100%" stop-color="#84d325" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="#84d325" stroke-opacity="0.35" stroke-width="6" />
+  <!-- Open Book / Manuscript Emblem -->
+  <path d="M116 172 C116 154 130 142 148 142 L236 142 C248 142 256 150 256 162 L256 356 C244 344 226 338 204 338 L138 338 C126 338 116 328 116 316 Z" fill="#ffffff" fill-opacity="0.96" />
+  <path d="M396 172 C396 154 382 142 364 142 L276 142 C264 142 256 150 256 162 L256 356 C268 344 286 338 308 338 L374 338 C386 338 396 328 396 316 Z" fill="#e8f4e8" />
+  <!-- Lime Illumination Lines -->
+  <rect x="144" y="182" width="84" height="14" rx="7" fill="url(#limeGrad)" />
+  <rect x="144" y="216" width="72" height="10" rx="5" fill="#1b7e3c" fill-opacity="0.35" />
+  <rect x="144" y="244" width="80" height="10" rx="5" fill="#1b7e3c" fill-opacity="0.35" />
+  <rect x="284" y="182" width="84" height="14" rx="7" fill="url(#limeGrad)" />
+  <rect x="284" y="216" width="72" height="10" rx="5" fill="#1b7e3c" fill-opacity="0.35" />
+  <rect x="284" y="244" width="80" height="10" rx="5" fill="#1b7e3c" fill-opacity="0.35" />
+  <!-- Bottom Ribbon Badge -->
+  <rect x="156" y="376" width="200" height="44" rx="22" fill="url(#limeGrad)" />
+  <text x="256" y="405" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="800" fill="#0f2000">RAPDIG WHI</text>
+</svg>

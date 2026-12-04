@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
+import { isUnitApproverRole } from '../../utils/roleHelper';
 
 interface AdminSidebarProps {
   mobileOpen: boolean;
@@ -58,6 +59,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
   };
 
   const isSuperAdmin = role === 'SUPER_ADMIN';
+  const canManageUnitMaster = isUnitApproverRole(role);
   const activeClasses = [...classes]
     .filter((c) => c.is_active && canAccessClass(c.id))
     .sort((a, b) => a.sort_order - b.sort_order);
@@ -122,7 +124,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
 
           {masterMenuOpen && (
             <div className="mt-1 space-y-0.5 animate-scale-in">
-              {isSuperAdmin && (
+              {canManageUnitMaster && (
                 <>
                   <NavLink to="/admin/master/lembaga" className={linkClass} onClick={onCloseMobile}>
                     <Building2 className="w-4 h-4 shrink-0" />
@@ -146,7 +148,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
                 <GraduationCap className="w-4 h-4 shrink-0" />
                 <span>Data Santri</span>
               </NavLink>
-              {isSuperAdmin && (
+              {canManageUnitMaster && (
                 <NavLink to="/admin/master/wali-kelas" className={linkClass} onClick={onCloseMobile}>
                   <UserCheck className="w-4 h-4 shrink-0" />
                   <span>Wali Kelas</span>

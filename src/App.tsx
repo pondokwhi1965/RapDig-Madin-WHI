@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-
 import { ShieldAlert } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppDataProvider } from './context/AppDataContext';
+import { isUnitApproverRole } from './utils/roleHelper';
 import { AdminLayout } from './components/layout/AdminLayout';
 import { PublicPortalPage } from './pages/public/PublicPortalPage';
 
@@ -128,6 +129,16 @@ const RequireSuperAdmin: React.FC<{ children: React.ReactNode }> = ({ children }
   return <>{children}</>;
 };
 
+const RequireUnitApprover: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { role } = useAuth();
+  if (!isUnitApproverRole(role)) {
+    return (
+      <AccessDeniedBox message="Halaman ini hanya dapat diakses oleh Super Admin / Admin Unit." />
+    );
+  }
+  return <>{children}</>;
+};
+
 const RequireClassAccess: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { classId } = useParams<{ classId: string }>();
   const { canAccessClass } = useAuth();
@@ -166,17 +177,17 @@ export const App: React.FC = () => {
                 <Route
                   path="master/lembaga"
                   element={
-                    <RequireSuperAdmin>
+                    <RequireUnitApprover>
                       <InstitutionMasterPage />
-                    </RequireSuperAdmin>
+                    </RequireUnitApprover>
                   }
                 />
                 <Route
                   path="master/periode"
                   element={
-                    <RequireSuperAdmin>
+                    <RequireUnitApprover>
                       <AcademicPeriodPage />
-                    </RequireSuperAdmin>
+                    </RequireUnitApprover>
                   }
                 />
                 <Route path="master/santri" element={<StudentMasterPage />} />
@@ -185,9 +196,9 @@ export const App: React.FC = () => {
                 <Route
                   path="master/wali-kelas"
                   element={
-                    <RequireSuperAdmin>
+                    <RequireUnitApprover>
                       <HomeroomMasterPage />
-                    </RequireSuperAdmin>
+                    </RequireUnitApprover>
                   }
                 />
 

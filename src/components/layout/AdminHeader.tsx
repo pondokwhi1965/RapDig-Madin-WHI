@@ -2,6 +2,8 @@ import React from 'react';
 import { ExternalLink, LogOut, Menu, CalendarDays } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
+import { ROLE_LABELS } from '../../utils/roleHelper';
+import { ConnectivityStatusBadge } from './ConnectivityStatusBadge';
 
 interface AdminHeaderProps {
   onToggleMobileMenu: () => void;
@@ -59,10 +61,12 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleMobileMenu }) 
           <div className="text-left">
             <p className="text-xs font-bold text-[#171d1a] leading-tight">{user?.full_name}</p>
             <p className="text-[11px] text-whi-primary font-semibold">
-              {role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin Kelas'}
+              {role ? ROLE_LABELS[role] : 'Admin'}
             </p>
           </div>
         </div>
+
+        <ConnectivityStatusBadge />
 
         <button
           type="button"

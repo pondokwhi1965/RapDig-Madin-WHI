@@ -28,18 +28,20 @@ export const PrintCover: React.FC<PrintCoverProps> = ({
               <img
                 src={logoDataUrl}
                 alt="Logo Lembaga"
-                className="w-28 h-28 object-contain mx-auto"
+                className="w-40 h-40 object-contain mx-auto"
               />
             ) : (
-              <div className="w-24 h-24 rounded-2xl bg-whi-soft border-2 border-whi-primary flex items-center justify-center mx-auto">
-                <BookOpenCheck className="w-14 h-14 text-whi-dark" />
+              <div className="w-36 h-36 rounded-2xl bg-whi-soft border-2 border-whi-primary flex items-center justify-center mx-auto">
+                <BookOpenCheck className="w-20 h-20 text-whi-dark" />
               </div>
             )}
           </div>
 
-          <div className="pt-2 space-y-1.5">
-            <h1 className="text-3xl font-extrabold tracking-[0.25em] text-whi-dark">RAPOR</h1>
-            <p className="text-sm sm:text-base font-bold tracking-wider text-whi-primary uppercase">
+          <div className="pt-3 space-y-2">
+            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-[0.25em] text-whi-dark">
+              RAPOR
+            </h1>
+            <p className="text-base sm:text-lg font-bold tracking-wider text-whi-primary uppercase">
               LAPORAN HASIL BELAJAR PESERTA DIDIK
             </p>
           </div>

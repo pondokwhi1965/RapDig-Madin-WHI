@@ -17,7 +17,6 @@ import { EcoModal } from '../../components/shared/EcoModal';
 import type { User, UserRole } from '../../types';
 import { hashPassword } from '../../utils/crypto';
 import { ROLE_LABELS } from '../../utils/roleHelper';
-import { toUppercaseName } from '../../utils/validators';
 
 const ALL_ROLES: UserRole[] = [
   'SUPER_ADMIN',
@@ -82,7 +81,7 @@ export const UserManagementPage: React.FC = () => {
     setSuccessMsg(null);
 
     const cleanUsername = username.trim().toLowerCase();
-    const cleanFullName = toUppercaseName(fullName);
+    const cleanFullName = fullName.trim().replace(/\s+/g, ' ');
 
     if (!cleanUsername || !cleanFullName) {
       setError('Username dan Nama Lengkap wajib diisi.');
@@ -254,7 +253,7 @@ export const UserManagementPage: React.FC = () => {
                 onChange={(e) => setFullName(e.target.value)}
                 required
                 placeholder="Nama Ustadz / Pengurus"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
 

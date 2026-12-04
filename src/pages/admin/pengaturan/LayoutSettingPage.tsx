@@ -77,6 +77,7 @@ export const LayoutSettingPage: React.FC = () => {
   const [signerSlug, setSignerSlug] = useState('');
   const [showOnIdentity, setShowOnIdentity] = useState(false);
   const [showOnTranscript, setShowOnTranscript] = useState(true);
+  const [useElectronicSig, setUseElectronicSig] = useState(true);
   const [signerSortOrder, setSignerSortOrder] = useState(1);
   const [signerActive, setSignerActive] = useState(true);
 
@@ -174,6 +175,7 @@ export const LayoutSettingPage: React.FC = () => {
     setSignerSlug('');
     setShowOnIdentity(false);
     setShowOnTranscript(true);
+    setUseElectronicSig(true);
     setSignerSortOrder(qrSigners.length + 1);
     setSignerActive(true);
     setError(null);
@@ -188,6 +190,7 @@ export const LayoutSettingPage: React.FC = () => {
     setSignerSlug(q.custom_slug);
     setShowOnIdentity(q.show_on_identity_page);
     setShowOnTranscript(q.show_on_transcript_page);
+    setUseElectronicSig(q.use_electronic_signature !== false);
     setSignerSortOrder(q.sort_order);
     setSignerActive(q.is_active);
     setError(null);
@@ -208,6 +211,16 @@ export const LayoutSettingPage: React.FC = () => {
       return;
     }
 
+    if (signerActive && showOnTranscript) {
+      const otherTranscriptCount = qrSigners.filter(
+        (q) => q.id !== editingSigner?.id && q.is_active && q.show_on_transcript_page
+      ).length;
+      if (otherTranscriptCount >= 3) {
+        setError('Maksimal 3 penandatangan aktif untuk Lembar Nilai / Transkrip.');
+        return;
+      }
+    }
+
     try {
       if (editingSigner) {
         await dataRepository.update('qr_signers', editingSigner.id, {
@@ -217,6 +230,7 @@ export const LayoutSettingPage: React.FC = () => {
           custom_slug: cleanSlug,
           show_on_identity_page: showOnIdentity,
           show_on_transcript_page: showOnTranscript,
+          use_electronic_signature: useElectronicSig,
           sort_order: signerSortOrder,
           is_active: signerActive,
         });
@@ -224,7 +238,7 @@ export const LayoutSettingPage: React.FC = () => {
           'UPDATE_QR_SIGNER',
           `Memperbarui penandatangan QR "${cleanName}" (/ttd/${cleanSlug}).`
         );
-        setSuccessMsg(`Penandatangan QR "/ttd/${cleanSlug}" berhasil diperbarui.`);
+        setSuccessMsg(`Penandatangan "/ttd/${cleanSlug}" berhasil diperbarui.`);
       } else {
         await dataRepository.create('qr_signers', {
           full_name: cleanName,
@@ -233,6 +247,7 @@ export const LayoutSettingPage: React.FC = () => {
           custom_slug: cleanSlug,
           show_on_identity_page: showOnIdentity,
           show_on_transcript_page: showOnTranscript,
+          use_electronic_signature: useElectronicSig,
           sort_order: signerSortOrder,
           is_active: signerActive,
         });
@@ -240,13 +255,41 @@ export const LayoutSettingPage: React.FC = () => {
           'CREATE_QR_SIGNER',
           `Menambahkan penandatangan QR "${cleanName}" (/ttd/${cleanSlug}).`
         );
-        setSuccessMsg(`Penandatangan QR "/ttd/${cleanSlug}" berhasil ditambahkan.`);
+        setSuccessMsg(`Penandatangan "/ttd/${cleanSlug}" berhasil ditambahkan.`);
       }
       setShowQrForm(false);
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan penandatangan QR.');
     }
+  };
+
+  const handleQuickToggleSigner = async (
+    q: QrSigner,
+    field: 'show_on_transcript_page' | 'show_on_identity_page' | 'use_electronic_signature'
+  ) => {
+    setError(null);
+    setSuccessMsg(null);
+    const currentVal =
+      field === 'use_electronic_signature'
+        ? q.use_electronic_signature !== false
+        : Boolean(q[field]);
+    const nextVal = !currentVal;
+
+    if (field === 'show_on_transcript_page' && nextVal && q.is_active) {
+      const activeTranscriptCount = qrSigners.filter(
+        (item) => item.id !== q.id && item.is_active && item.show_on_transcript_page
+      ).length;
+      if (activeTranscriptCount >= 3) {
+        setError('Maksimal 3 penandatangan aktif untuk Lembar Nilai / Transkrip.');
+        return;
+      }
+    }
+
+    await dataRepository.update('qr_signers', q.id, {
+      [field]: nextVal,
+    });
+    await refresh();
   };
 
   const handleDeleteSigner = async (q: QrSigner) => {
@@ -529,8 +572,7 @@ export const LayoutSettingPage: React.FC = () => {
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white rounded-xl border border-emerald-100 p-4">
             <div className="text-xs sm:text-sm text-slate-600">
-              Kelola penandatangan digital (misal <strong>Kepala Madin</strong>,{' '}
-              <strong>Kepala Pondok</strong>, <strong>Sekretaris</strong>) beserta slug tautan validasi kustom <code className="bg-slate-100 px-1.5 py-0.5 rounded">/ttd/:slug</code>.
+              Kelola penandatangan rapor (<strong>1, 2, atau 3 orang</strong> di Transkrip &amp; penandatangan Identitas), serta atur apakah memakai <strong>TTD Elektronik (QR Code)</strong> atau tanda tangan manual.
             </div>
             <button
               type="button"
@@ -540,6 +582,70 @@ export const LayoutSettingPage: React.FC = () => {
               <Plus className="w-4 h-4" />
               <span>Tambah Penandatangan</span>
             </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-white rounded-xl border border-emerald-100 p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-whi-dark uppercase">
+                  Penandatangan Transkrip Nilai (1–3 Orang)
+                </p>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-whi-primary text-[11px] font-semibold">
+                  {qrSigners.filter((q) => q.is_active && q.show_on_transcript_page).slice(0, 3).length} / 3 Aktif
+                </span>
+              </div>
+              {qrSigners.filter((q) => q.is_active && q.show_on_transcript_page).length === 0 ? (
+                <p className="text-xs text-slate-500">Belum ada penandatangan dipilih untuk Transkrip.</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {qrSigners
+                    .filter((q) => q.is_active && q.show_on_transcript_page)
+                    .sort((a, b) => a.sort_order - b.sort_order)
+                    .slice(0, 3)
+                    .map((q, i) => (
+                      <div key={q.id} className="flex items-center justify-between text-xs bg-slate-50 rounded-lg px-2.5 py-1.5">
+                        <span className="font-medium text-slate-800 truncate">
+                          {i + 1}. {q.position_title} — <strong>{q.full_name}</strong>
+                        </span>
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700 shrink-0 ml-2">
+                          {q.use_electronic_signature !== false ? 'TTD Elektronik (QR)' : 'TTD Manual'}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-xl border border-emerald-100 p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-whi-dark uppercase">
+                  Penandatangan Halaman Identitas
+                </p>
+                <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[11px] font-semibold">
+                  {qrSigners.filter((q) => q.is_active && q.show_on_identity_page).slice(0, 3).length} Aktif
+                </span>
+              </div>
+              {qrSigners.filter((q) => q.is_active && q.show_on_identity_page).length === 0 ? (
+                <p className="text-xs text-slate-500">Belum ada penandatangan dipilih untuk Halaman Identitas.</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {qrSigners
+                    .filter((q) => q.is_active && q.show_on_identity_page)
+                    .sort((a, b) => a.sort_order - b.sort_order)
+                    .slice(0, 3)
+                    .map((q, i) => (
+                      <div key={q.id} className="flex items-center justify-between text-xs bg-slate-50 rounded-lg px-2.5 py-1.5">
+                        <span className="font-medium text-slate-800 truncate">
+                          {i + 1}. {q.position_title} — <strong>{q.full_name}</strong>
+                        </span>
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700 shrink-0 ml-2">
+                          {q.use_electronic_signature !== false ? 'TTD Elektronik (QR)' : 'TTD Manual'}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {showQrForm && (
@@ -646,7 +752,7 @@ export const LayoutSettingPage: React.FC = () => {
                       onChange={(e) => setShowOnTranscript(e.target.checked)}
                       className="accent-whi-primary"
                     />
-                    <span>Tampil di Lembar Nilai</span>
+                    <span>TTD di Transkrip Nilai</span>
                   </label>
                   <label className="inline-flex items-center gap-1.5">
                     <input
@@ -655,7 +761,16 @@ export const LayoutSettingPage: React.FC = () => {
                       onChange={(e) => setShowOnIdentity(e.target.checked)}
                       className="accent-whi-primary"
                     />
-                    <span>Tampil di Identitas Santri</span>
+                    <span>TTD di Halaman Identitas</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={useElectronicSig}
+                      onChange={(e) => setUseElectronicSig(e.target.checked)}
+                      className="accent-whi-primary"
+                    />
+                    <span>Pakai TTD Elektronik (QR Code)</span>
                   </label>
                   <label className="inline-flex items-center gap-1.5">
                     <input
@@ -723,16 +838,39 @@ export const LayoutSettingPage: React.FC = () => {
                     </div>
 
                     <div className="flex flex-wrap gap-1.5 mt-3 text-[11px]">
-                      {q.show_on_transcript_page && (
-                        <span className="px-2 py-0.5 rounded bg-whi-soft text-whi-dark font-medium">
-                          Lembar Nilai
-                        </span>
-                      )}
-                      {q.show_on_identity_page && (
-                        <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-800 font-medium">
-                          Halaman Identitas
-                        </span>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleQuickToggleSigner(q, 'show_on_transcript_page')}
+                        className={`px-2 py-0.5 rounded font-medium border transition-colors ${
+                          q.show_on_transcript_page
+                            ? 'bg-whi-soft text-whi-dark border-emerald-200'
+                            : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {q.show_on_transcript_page ? '✓ TTD Transkrip' : '+ TTD Transkrip'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleQuickToggleSigner(q, 'show_on_identity_page')}
+                        className={`px-2 py-0.5 rounded font-medium border transition-colors ${
+                          q.show_on_identity_page
+                            ? 'bg-sky-50 text-sky-800 border-sky-200'
+                            : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {q.show_on_identity_page ? '✓ TTD Identitas' : '+ TTD Identitas'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleQuickToggleSigner(q, 'use_electronic_signature')}
+                        className={`px-2 py-0.5 rounded font-medium border transition-colors ${
+                          q.use_electronic_signature !== false
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}
+                      >
+                        {q.use_electronic_signature !== false ? 'QR Elektronik' : 'TTD Manual'}
+                      </button>
                     </div>
                   </div>
 

@@ -161,8 +161,16 @@ export const PrintIdentity: React.FC<PrintIdentityProps> = ({
       {/* Blok QR Code & Footer */}
       <div className="pt-8 space-y-6 break-inside-avoid">
         {identitySigners.length > 0 && (
-          <div className="flex flex-wrap justify-around gap-6 pt-2">
-            {identitySigners.map((signer) => (
+          <div
+            className={
+              identitySigners.length === 1
+                ? 'flex justify-end pr-4 pt-2'
+                : identitySigners.length === 2
+                  ? 'grid grid-cols-2 gap-6 items-start pt-2'
+                  : 'grid grid-cols-3 gap-4 items-start pt-2'
+            }
+          >
+            {identitySigners.slice(0, 3).map((signer) => (
               <QrSignerBlock key={signer.id} signer={signer} size={82} />
             ))}
           </div>

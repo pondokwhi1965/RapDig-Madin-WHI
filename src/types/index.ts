@@ -215,6 +215,7 @@ export interface QrSigner extends BaseTimestamps {
   custom_slug: string;
   show_on_identity_page: boolean;
   show_on_transcript_page: boolean;
+  use_electronic_signature?: boolean;
   sort_order: number;
   is_active: boolean;
 }

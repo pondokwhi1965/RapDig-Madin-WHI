@@ -130,31 +130,31 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
             <div className="mt-1 space-y-0.5 animate-scale-in">
               {isSuperAdmin && (
                 <>
-                  <NavLink to="/admin/master/lembaga" className={subLinkClass} onClick={onCloseMobile}>
-                    <Building2 className="w-3.5 h-3.5 shrink-0" />
+                  <NavLink to="/admin/master/lembaga" className={linkClass} onClick={onCloseMobile}>
+                    <Building2 className="w-4 h-4 shrink-0" />
                     <span>Identitas Lembaga</span>
                   </NavLink>
-                  <NavLink to="/admin/master/periode" className={subLinkClass} onClick={onCloseMobile}>
-                    <CalendarRange className="w-3.5 h-3.5 shrink-0" />
+                  <NavLink to="/admin/master/periode" className={linkClass} onClick={onCloseMobile}>
+                    <CalendarRange className="w-4 h-4 shrink-0" />
                     <span>Semester &amp; Tahun</span>
                   </NavLink>
                 </>
               )}
-              <NavLink to="/admin/master/kelas" className={subLinkClass} onClick={onCloseMobile}>
-                <UsersRound className="w-3.5 h-3.5 shrink-0" />
+              <NavLink to="/admin/master/kelas" className={linkClass} onClick={onCloseMobile}>
+                <UsersRound className="w-4 h-4 shrink-0" />
                 <span>Kelas &amp; Rombel</span>
               </NavLink>
-              <NavLink to="/admin/master/mapel" className={subLinkClass} onClick={onCloseMobile}>
-                <BookOpenCheck className="w-3.5 h-3.5 shrink-0" />
+              <NavLink to="/admin/master/mapel" className={linkClass} onClick={onCloseMobile}>
+                <BookOpenCheck className="w-4 h-4 shrink-0" />
                 <span>Mapel &amp; Pengampu</span>
               </NavLink>
-              <NavLink to="/admin/master/santri" className={subLinkClass} onClick={onCloseMobile}>
-                <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+              <NavLink to="/admin/master/santri" className={linkClass} onClick={onCloseMobile}>
+                <GraduationCap className="w-4 h-4 shrink-0" />
                 <span>Data Santri</span>
               </NavLink>
               {isSuperAdmin && (
-                <NavLink to="/admin/master/wali-kelas" className={subLinkClass} onClick={onCloseMobile}>
-                  <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                <NavLink to="/admin/master/wali-kelas" className={linkClass} onClick={onCloseMobile}>
+                  <UserCheck className="w-4 h-4 shrink-0" />
                   <span>Wali Kelas</span>
                 </NavLink>
               )}

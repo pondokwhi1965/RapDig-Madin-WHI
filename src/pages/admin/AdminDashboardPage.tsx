@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
+import { classifyStudentsResidu } from '../../utils/validators';
 
 export const AdminDashboardPage: React.FC = () => {
   const { user, role, logout, canAccessClass } = useAuth();
@@ -29,18 +30,20 @@ export const AdminDashboardPage: React.FC = () => {
   const activeStudents = students.filter(
     (s) => s.active_status === 'AKTIF' && canAccessClass(s.class_id)
   );
-  const validStudentsCount = activeStudents.filter((s) => s.validation_status === 'VALID').length;
-  const residuStudentsCount = activeStudents.filter((s) => s.validation_status === 'RESIDU').length;
+  const residuIds = classifyStudentsResidu(students).allResiduIds;
+  const residuStudentsCount = activeStudents.filter((s) => residuIds.has(s.id)).length;
+  const validStudentsCount = activeStudents.length - residuStudentsCount;
 
   const periodRecords = reportRecords.filter((r) => r.period_id === activePeriod?.id);
   const publishedCount = activeStudents.filter((s) => {
+    if (residuIds.has(s.id)) return false;
     const rec = periodRecords.find((r) => r.student_id === s.id);
     return rec ? rec.release_status_code === 'TERBIT' : true;
   }).length;
   const heldCount = activeStudents.length - publishedCount;
 
   const periodGrades = subjectGrades.filter(
-    (g) => g.period_id === activePeriod?.id && g.final_score !== null
+    (g) => g.period_id === activePeriod?.id && g.final_score !== null && canAccessClass(g.class_id)
   );
   const overallAvg =
     periodGrades.length > 0

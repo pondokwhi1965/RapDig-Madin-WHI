@@ -783,7 +783,7 @@ export const PublicPortalPage: React.FC = () => {
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark disabled:opacity-60 text-white text-xs sm:text-sm font-semibold"
                     >
                       <Download className="w-4 h-4" />
-                      <span>{downloadingPdf ? 'Menyimpan PDF...' : 'Simpan PDF'}</span>
+                      <span>{downloadingPdf ? 'Mengunduh...' : 'Unduh'}</span>
                     </button>
 
                     {(layoutSettings?.show_class_ledger_in_portal ?? true) && (

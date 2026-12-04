@@ -92,7 +92,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
           </div>
           <div className="min-w-0">
             <p className="font-bold text-sm truncate">
-              Pratinjau Simpan PDF ({targetStudents.length} Santri)
+              Pratinjau Unduh Rapor ({targetStudents.length} Santri)
             </p>
             <p className="text-[11px] sm:text-xs text-emerald-100/90 truncate">
               Kertas: <strong>{paperSize}</strong> ({paperWidthMm} mm) • Margin: <strong>{marginMm} mm</strong> • Pilih &ldquo;Save as PDF&rdquo; untuk unduh PDF
@@ -127,7 +127,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#84d325] hover:bg-[#a6f94b] text-[#0f2000] text-xs sm:text-sm font-bold shadow-xs"
           >
             <Download className="w-4 h-4" />
-            <span>Simpan PDF</span>
+            <span>Unduh</span>
           </button>
           <button
             type="button"

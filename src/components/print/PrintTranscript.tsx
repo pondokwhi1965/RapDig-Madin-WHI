@@ -95,7 +95,8 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
 
   const transcriptSigners = qrSigners
     .filter((q) => q.is_active && q.show_on_transcript_page)
-    .sort((a, b) => a.sort_order - b.sort_order);
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .slice(0, 3);
 
   const showFooter = isPortalView
     ? (layoutSettings?.footer_placement.portal ?? true)
@@ -380,10 +381,18 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
         )}
       </div>
 
-      {/* Blok Pengesahan QR Code Digital */}
+      {/* Blok Pengesahan Rapor (1 / 2 / 3 Penandatangan) */}
       {transcriptSigners.length > 0 && (
         <div className="pt-2 break-inside-avoid">
-          <div className="flex flex-wrap justify-around gap-4">
+          <div
+            className={
+              transcriptSigners.length === 1
+                ? 'flex justify-end pr-4'
+                : transcriptSigners.length === 2
+                  ? 'grid grid-cols-2 gap-6 items-start'
+                  : 'grid grid-cols-3 gap-4 items-start'
+            }
+          >
             {transcriptSigners.map((signer) => (
               <QrSignerBlock key={signer.id} signer={signer} size={78} />
             ))}

@@ -5,6 +5,7 @@ import {
   AlertCircle,
   Award,
   Camera,
+  CheckCircle2,
   Clock,
   HelpCircle,
   ImagePlus,
@@ -14,6 +15,7 @@ import {
   QrCode,
   RotateCcw,
   Search,
+  XCircle,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -81,7 +83,13 @@ export const PublicPortalPage: React.FC = () => {
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [nisInput, setNisInput] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [errorAnimNonce, setErrorAnimNonce] = useState(0);
   const [verifiedStudent, setVerifiedStudent] = useState<Student | null>(null);
+
+  const triggerFormError = (msg: string) => {
+    setFormError(msg);
+    setErrorAnimNonce((prev) => prev + 1);
+  };
   const [checkMethod, setCheckMethod] = useState<'MANUAL' | 'QR'>('MANUAL');
   const [nisLockRemaining, setNisLockRemaining] = useState<number>(() =>
     getLockRemainingSeconds('portal_nis')
@@ -131,14 +139,14 @@ export const PublicPortalPage: React.FC = () => {
     const match = clean.match(/\b(\d{8})\b/);
     const extractedNis = match ? match[1] : clean;
     if (!isValidNis(extractedNis)) {
-      setFormError(`QR terdeteksi ("${clean}"), tetapi tidak memuat NIS 8 digit yang valid.`);
+      triggerFormError(`QR terdeteksi ("${clean}"), tetapi tidak memuat NIS 8 digit yang valid.`);
       return false;
     }
     const matched = students.find(
       (s) => s.nis === extractedNis && s.active_status === 'AKTIF'
     );
     if (!matched) {
-      setFormError(`Santri aktif dengan NIS ${extractedNis} tidak ditemukan.`);
+      triggerFormError(`Santri aktif dengan NIS ${extractedNis} tidak ditemukan.`);
       return false;
     }
     setSelectedClassId(matched.class_id);
@@ -169,7 +177,7 @@ export const PublicPortalPage: React.FC = () => {
         if (decoded?.data) {
           handleQrPayload(decoded.data);
         } else {
-          setFormError('Kode QR tidak terbaca dari foto tersebut. Pastikan foto QR KTS jelas dan tidak buram.');
+          triggerFormError('Kode QR tidak terbaca dari foto tersebut. Pastikan foto QR KTS jelas dan tidak buram.');
         }
       } finally {
         URL.revokeObjectURL(url);
@@ -321,7 +329,7 @@ export const PublicPortalPage: React.FC = () => {
         setVerifiedStudent(matched);
         setFormError(null);
       } else {
-        setFormError(
+        triggerFormError(
           'Tautan rapor tidak cocok dengan data santri aktif. Silakan periksa pilihan kelas dan NIS Anda.'
         );
       }
@@ -347,11 +355,11 @@ export const PublicPortalPage: React.FC = () => {
     setVerifiedStudent(null);
 
     if (!selectedClassId) {
-      setFormError('Silakan pilih kelas terlebih dahulu.');
+      triggerFormError('Silakan pilih kelas terlebih dahulu.');
       return;
     }
     if (!selectedStudentId) {
-      setFormError('Silakan pilih nama santri.');
+      triggerFormError('Silakan pilih nama santri.');
       return;
     }
     const cleanNis = nisInput.trim();
@@ -360,7 +368,7 @@ export const PublicPortalPage: React.FC = () => {
       if (rate.lockedSeconds > 0) {
         setNisLockRemaining(rate.lockedSeconds);
       } else {
-        setFormError(
+        triggerFormError(
           `NIS wajib diisi tepat 8 digit angka. (Percobaan salah ${rate.attempts}/${rate.maxAttempts})`
         );
       }
@@ -373,7 +381,7 @@ export const PublicPortalPage: React.FC = () => {
       if (rate.lockedSeconds > 0) {
         setNisLockRemaining(rate.lockedSeconds);
       } else {
-        setFormError(
+        triggerFormError(
           `NIS 8 digit tidak sesuai dengan santri yang dipilih. (Percobaan salah ${rate.attempts}/${rate.maxAttempts})`
         );
       }
@@ -571,9 +579,15 @@ export const PublicPortalPage: React.FC = () => {
               </div>
             )}
             {formError && nisLockRemaining <= 0 && (
-              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm flex items-start gap-2 mb-4">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{formError}</span>
+              <div
+                key={errorAnimNonce}
+                className="animate-shake p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm flex items-start gap-2 mb-4 shadow-xs"
+              >
+                <XCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                <div>
+                  <p className="font-semibold text-rose-800 text-xs">Data Tidak Ditemukan / Tidak Valid</p>
+                  <p>{formError}</p>
+                </div>
               </div>
             )}
 
@@ -788,10 +802,13 @@ export const PublicPortalPage: React.FC = () => {
         {/* Hasil Verifikasi Santri */}
         {verifiedStudent && activePeriod && (
           <div key={verifiedStudent.id} className="space-y-4 animate-fade-up">
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-emerald-100 p-4 shadow-xs">
-              <div>
-                <p className="text-xs text-slate-500">Santri Terverifikasi:</p>
-                <p className="font-bold text-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-emerald-200 p-4 shadow-xs">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold animate-scale-in">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Data Santri Terverifikasi</span>
+                </div>
+                <p className="font-bold text-slate-900 text-base">
                   {verifiedStudent.full_name}{' '}
                   <span className="font-mono text-xs text-whi-primary">
                     ({verifiedStudent.nis})

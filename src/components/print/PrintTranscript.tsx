@@ -133,11 +133,11 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
 
       {/* Judul Rapor */}
       <div className="text-center space-y-1 py-0.5">
-        <h2 className="text-xl sm:text-2xl font-extrabold text-whi-dark uppercase tracking-wider leading-tight">
+        <h2 className="text-2xl sm:text-3xl font-extrabold text-whi-dark uppercase tracking-wider leading-tight">
           TRANSKRIP NILAI
         </h2>
-        <p className="text-sm sm:text-base font-bold text-slate-700 uppercase tracking-wide leading-snug">
-          LAPORAN HASIL BELAJAR
+        <p className="text-base sm:text-lg font-bold text-slate-700 uppercase tracking-wide leading-snug">
+          LAPORAN HASIL CAPAIAN BELAJAR
         </p>
       </div>
 

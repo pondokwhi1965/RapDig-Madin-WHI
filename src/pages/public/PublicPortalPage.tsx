@@ -5,7 +5,6 @@ import {
   AlertCircle,
   Award,
   Camera,
-  CheckCircle2,
   Clock,
   Download,
   HelpCircle,
@@ -819,29 +818,25 @@ export const PublicPortalPage: React.FC = () => {
 
         {/* Hasil Verifikasi Santri */}
         {verifiedStudent && activePeriod && (
-          <div key={verifiedStudent.id} className="space-y-4 animate-fade-up">
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-emerald-200 p-4 shadow-xs">
-              <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold animate-scale-in">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Data Santri Terverifikasi</span>
-                </div>
-                <p className="font-bold text-slate-900 text-base">
-                  {verifiedStudent.full_name}{' '}
-                  <span className="font-mono text-xs text-whi-primary">
-                    ({verifiedStudent.nis})
-                  </span>
+          <div key={verifiedStudent.id} className="space-y-3 animate-fade-up">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white rounded-xl border border-emerald-200 p-4 shadow-xs">
+              <div className="min-w-0">
+                <p className="font-bold text-slate-900 text-sm sm:text-base leading-snug break-words">
+                  {verifiedStudent.full_name}
+                </p>
+                <p className="font-mono text-xs font-semibold text-whi-primary mt-0.5">
+                  NIS: {verifiedStudent.nis}
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {isPublished && (
                   <>
                     <button
                       type="button"
                       onClick={handleDownloadPdf}
                       disabled={downloadingPdf}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark disabled:opacity-60 text-white text-xs sm:text-sm font-semibold"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark disabled:opacity-60 text-white text-xs sm:text-sm font-semibold"
                     >
                       <Download className="w-4 h-4" />
                       <span>{downloadingPdf ? 'Mengunduh...' : 'Unduh'}</span>
@@ -851,10 +846,10 @@ export const PublicPortalPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setLedgerOpen(true)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-whi-soft hover:bg-emerald-100 text-whi-dark border border-emerald-300 text-xs sm:text-sm font-semibold"
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-whi-soft hover:bg-emerald-100 text-whi-dark border border-emerald-300 text-xs sm:text-sm font-semibold"
                       >
                         <Award className="w-4 h-4" />
-                        <span>Lihat Leger Satu Kelas</span>
+                        <span>Leger Kelas</span>
                       </button>
                     )}
                   </>
@@ -863,34 +858,26 @@ export const PublicPortalPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-semibold"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Cek Santri Lain</span>
+                  <span>Cek Lain</span>
                 </button>
               </div>
             </div>
 
             {isPublished ? (
               <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl border border-emerald-100 px-3.5 py-2 shadow-2xs">
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
-                    <span>
-                      Ukuran Kertas:{' '}
-                      <strong className="text-whi-dark">
-                        {selectedPaperSize === 'F4' ? 'F4 (215 × 330 mm)' : 'A4 (210 × 297 mm)'}
-                      </strong>
-                    </span>
-                    <select
-                      value={selectedPaperSize}
-                      onChange={(e) => setSelectedPaperSize(e.target.value as PaperSize)}
-                      aria-label="Pilih Ukuran Kertas PDF"
-                      className="rounded-lg border border-emerald-200 bg-whi-soft/40 px-2 py-1 text-xs font-semibold text-whi-dark"
-                    >
-                      <option value="A4">Kertas A4 (Default)</option>
-                      <option value="F4">Kertas F4 / Folio</option>
-                    </select>
-                  </div>
+                <div className="flex items-center justify-between gap-2 bg-white rounded-xl border border-emerald-100 px-3 py-2 shadow-2xs">
+                  <select
+                    value={selectedPaperSize}
+                    onChange={(e) => setSelectedPaperSize(e.target.value as PaperSize)}
+                    aria-label="Pilih Ukuran Kertas PDF"
+                    className="rounded-lg border border-emerald-200 bg-whi-soft/40 px-2.5 py-1.5 text-xs font-semibold text-whi-dark"
+                  >
+                    <option value="A4">A4 (210 × 297 mm)</option>
+                    <option value="F4">F4 (215 × 330 mm)</option>
+                  </select>
                   <div className="inline-flex items-center gap-1.5 bg-slate-100 rounded-lg px-2 py-1 text-xs">
                     <button
                       type="button"

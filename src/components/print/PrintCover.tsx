@@ -41,7 +41,7 @@ export const PrintCover: React.FC<PrintCoverProps> = ({
             <h1 className="text-4xl sm:text-5xl font-extrabold tracking-[0.25em] text-whi-dark">
               RAPOR
             </h1>
-            <p className="text-base sm:text-lg font-bold tracking-wider text-whi-primary uppercase">
+            <p className="text-lg sm:text-xl font-bold tracking-wider text-whi-primary uppercase">
               LAPORAN HASIL BELAJAR PESERTA DIDIK
             </p>
           </div>
@@ -67,11 +67,11 @@ export const PrintCover: React.FC<PrintCoverProps> = ({
 
               return (
                 <>
-                  <p className="text-xl sm:text-2xl font-extrabold text-slate-900 uppercase tracking-wide">
+                  <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 uppercase tracking-wide">
                     {line1}
                   </p>
                   {line2 && (
-                    <p className="text-sm sm:text-base font-bold text-slate-800 uppercase">
+                    <p className="text-base sm:text-lg font-bold text-slate-800 uppercase">
                       {line2}
                     </p>
                   )}

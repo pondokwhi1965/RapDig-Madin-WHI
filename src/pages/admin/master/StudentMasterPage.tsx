@@ -61,11 +61,7 @@ function formatBirthInfo(place: string | null, dateStr: string | null): string {
   return place || formattedDate || '—';
 }
 
-function formatAddressSummary(s: Student): string {
-  return s.address_street || s.address_village || s.address_district || s.address_city || '—';
-}
-
-type SortKey = 'nis' | 'full_name' | 'birth_info' | 'gender' | 'address' | 'class_id' | 'validation_status';
+type SortKey = 'nis' | 'full_name' | 'birth_info' | 'gender' | 'class_id' | 'validation_status';
 
 const emptyStudentForm = (defaultClassId: string): Partial<Student> => ({
   e_id: '',
@@ -482,9 +478,6 @@ export const StudentMasterPage: React.FC = () => {
       } else if (sortKey === 'gender') {
         va = a.gender;
         vb = b.gender;
-      } else if (sortKey === 'address') {
-        va = formatAddressSummary(a);
-        vb = formatAddressSummary(b);
       } else if (sortKey === 'class_id') {
         va = classMap.get(a.class_id) ?? a.class_id;
         vb = classMap.get(b.class_id) ?? b.class_id;
@@ -1862,7 +1855,6 @@ export const StudentMasterPage: React.FC = () => {
                     { key: 'full_name' as const, label: 'NAMA LENGKAP' },
                     { key: 'birth_info' as const, label: 'TEMPAT TANGGAL LAHIR' },
                     { key: 'gender' as const, label: 'L/P' },
-                    { key: 'address' as const, label: 'ALAMAT' },
                     { key: 'class_id' as const, label: 'KELAS DINIYAH' },
                     { key: 'validation_status' as const, label: 'STATUS DATA' },
                   ] as const
@@ -1928,9 +1920,6 @@ export const StudentMasterPage: React.FC = () => {
                         >
                           {s.gender}
                         </span>
-                      </td>
-                      <td className="py-3 px-3 text-xs text-slate-600 max-w-[200px] truncate">
-                        {formatAddressSummary(s)}
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
                         <span className="inline-block px-3 py-1 rounded-full bg-[#0f2617] text-white text-[11px] font-bold tracking-wide">

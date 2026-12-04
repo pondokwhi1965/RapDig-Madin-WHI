@@ -113,7 +113,7 @@ export const AdminLoginPage: React.FC = () => {
       />
 
       <div className="relative z-10 w-full max-w-md eco-modal rounded-3xl overflow-hidden animate-fade-up">
-        <div className="bg-gradient-to-br from-[#0f4624] via-[#1b7e3c] to-[#00632a] text-white px-6 py-8 text-center relative">
+        <div className="bg-gradient-to-br from-[#167a3b] via-[#2ea851] to-[#76cf2e] text-white px-6 py-8 text-center relative">
           <img
             src={logoDataUrl || '/logo-lembaga.png'}
             alt="Logo Lembaga"
@@ -211,7 +211,7 @@ export const AdminLoginPage: React.FC = () => {
           <button
             type="submit"
             disabled={submitting || lockRemaining > 0}
-            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] hover:from-[#0f4624] hover:to-[#229548] text-white text-sm font-bold shadow-md shadow-[#0f4624]/15 transition-all duration-200 hover:-translate-y-0.5 disabled:opacity-60"
+            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] hover:from-[#166a32] hover:to-[#4cb028] text-white text-sm font-bold shadow-md shadow-[#0f4624]/15 transition-all duration-200 hover:-translate-y-0.5 disabled:opacity-60"
           >
             <LogIn className="w-4 h-4" />
             <span>{submitting ? 'Memproses...' : 'Masuk ke Panel Admin'}</span>
@@ -231,7 +231,7 @@ export const AdminLoginPage: React.FC = () => {
 
       <footer
         className={`relative z-10 px-4 text-center text-[11px] w-full max-w-md mx-auto flex justify-center ${
-          footerPlacement === 'BOTTOM_PAGE' ? 'mt-auto pt-4' : 'mt-4'
+          footerPlacement === 'BOTTOM_PAGE' ? 'mt-auto pt-8' : 'mt-9 sm:mt-10'
         } ${showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'}`}
       >
         <div className={`flex ${footerLayoutClass} items-center justify-center gap-1.5 sm:gap-2 mx-auto`}>

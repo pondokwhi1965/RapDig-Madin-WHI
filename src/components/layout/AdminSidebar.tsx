@@ -83,9 +83,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
       <div className="px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-4 border-b border-white/10 bg-[#062411]/45 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
-            src="/pwa-192x192.png"
+            src="/favicon.svg"
             alt="Logo RapDig WHI"
-            className="w-9 h-9 rounded-xl object-contain bg-white p-0.5 shrink-0 shadow-sm"
+            className="w-9 h-9 rounded-xl object-contain shrink-0 drop-shadow-xs"
           />
           <div className="min-w-0 leading-tight">
             <p className="font-extrabold text-lg tracking-tight truncate">

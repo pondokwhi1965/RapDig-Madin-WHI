@@ -515,9 +515,9 @@ export const PublicPortalPage: React.FC = () => {
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <img
-              src="/pwa-192x192.png"
+              src="/favicon.svg"
               alt="Logo RapDig MyWhi"
-              className="w-9 h-9 rounded-lg object-contain bg-white border border-emerald-100 p-0.5 shrink-0"
+              className="w-9 h-9 rounded-lg object-contain shrink-0"
             />
             <p className="font-extrabold text-lg sm:text-xl text-[#0f4624] tracking-tight truncate">
               RapDig MyWhi

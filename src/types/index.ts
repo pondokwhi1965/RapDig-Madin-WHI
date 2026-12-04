@@ -158,6 +158,7 @@ export interface ExamSettings extends BaseTimestamps {
   components: ExamComponentConfig[];
   predicate_rules: PredicateRule[];
   show_components_in_transcript?: boolean;
+  red_score_threshold?: number | null;
 }
 
 export interface SubjectGrade extends BaseTimestamps {

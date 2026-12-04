@@ -1404,24 +1404,49 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                     )}
                                   </div>
                                 </td>
-                                {activeComponents.map((comp) => (
-                                  <td key={comp.code} className="py-2 px-3 text-center">
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      max={100}
-                                      step="0.5"
-                                      disabled={isResidu}
-                                      value={draft[comp.code] ?? ''}
-                                      onChange={(e) =>
-                                        handleScoreChange(st.id, comp.code, e.target.value)
-                                      }
-                                      placeholder={isResidu ? 'RESIDU' : '0-100'}
-                                      className="w-20 text-center rounded-lg border border-slate-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary disabled:bg-rose-50 disabled:text-rose-400 disabled:cursor-not-allowed"
-                                    />
-                                  </td>
-                                ))}
-                                <td className="py-2.5 px-3 text-center font-bold text-whi-dark bg-whi-soft/30">
+                                {activeComponents.map((comp) => {
+                                  const rawVal = draft[comp.code];
+                                  const redThreshold =
+                                    effectiveExamSettings.red_score_threshold === null
+                                      ? null
+                                      : (effectiveExamSettings.red_score_threshold ?? 50);
+                                  const isRed =
+                                    typeof rawVal === 'number' &&
+                                    redThreshold !== null &&
+                                    rawVal < redThreshold;
+                                  return (
+                                    <td key={comp.code} className="py-2 px-3 text-center">
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        max={100}
+                                        step="0.5"
+                                        disabled={isResidu}
+                                        value={rawVal ?? ''}
+                                        onChange={(e) =>
+                                          handleScoreChange(st.id, comp.code, e.target.value)
+                                        }
+                                        placeholder={isResidu ? 'RESIDU' : '0-100'}
+                                        className={`w-20 text-center rounded-lg border px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary disabled:bg-rose-50 disabled:text-rose-400 disabled:cursor-not-allowed ${
+                                          isRed
+                                            ? 'border-rose-300 bg-rose-50/40 text-rose-600 font-bold'
+                                            : 'border-slate-300'
+                                        }`}
+                                      />
+                                    </td>
+                                  );
+                                })}
+                                <td
+                                  className={`py-2.5 px-3 text-center font-bold bg-whi-soft/30 ${
+                                    finalScore !== null &&
+                                    (effectiveExamSettings.red_score_threshold === null
+                                      ? false
+                                      : finalScore <
+                                        (effectiveExamSettings.red_score_threshold ?? 50))
+                                      ? 'text-rose-600'
+                                      : 'text-whi-dark'
+                                  }`}
+                                >
                                   {finalScore !== null ? finalScore : '—'}
                                 </td>
                                 <td className="py-2.5 px-3 text-center font-bold text-whi-primary bg-whi-soft/30">

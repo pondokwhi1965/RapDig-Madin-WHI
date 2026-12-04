@@ -55,6 +55,10 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
     allExamSettings.find((e) => e.period_id === period.id) ??
     contextExamSettings;
   const showComponentBreakdown = effectiveExamSettings?.show_components_in_transcript ?? true;
+  const redThreshold =
+    effectiveExamSettings?.red_score_threshold === null
+      ? null
+      : (effectiveExamSettings?.red_score_threshold ?? 50);
   const activeExamComponents = showComponentBreakdown
     ? [...(effectiveExamSettings?.components ?? DEFAULT_EXAM_COMPONENTS)]
         .filter((c) => c.active)
@@ -223,13 +227,28 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                       </td>
                       {activeExamComponents.map((comp) => {
                         const val = g?.component_scores?.[comp.code];
+                        const isRedVal =
+                          typeof val === 'number' && redThreshold !== null && val < redThreshold;
                         return (
-                          <td key={comp.code} className="py-2 px-2 text-center text-slate-700 font-medium">
+                          <td
+                            key={comp.code}
+                            className={`py-2 px-2 text-center font-medium ${
+                              isRedVal ? 'text-rose-600 font-bold' : 'text-slate-700'
+                            }`}
+                          >
                             {typeof val === 'number' ? val : '—'}
                           </td>
                         );
                       })}
-                      <td className="py-2 px-3 text-center font-bold text-slate-900">
+                      <td
+                        className={`py-2 px-3 text-center font-bold ${
+                          typeof g?.final_score === 'number' &&
+                          redThreshold !== null &&
+                          g.final_score < redThreshold
+                            ? 'text-rose-600'
+                            : 'text-slate-900'
+                        }`}
+                      >
                         {g?.final_score !== null && g?.final_score !== undefined
                           ? g.final_score
                           : '—'}

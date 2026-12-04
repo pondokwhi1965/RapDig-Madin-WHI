@@ -32,6 +32,8 @@ export const ExamConfigPage: React.FC = () => {
   const [components, setComponents] = useState<ExamComponentConfig[]>(DEFAULT_EXAM_COMPONENTS);
   const [predicateRules, setPredicateRules] = useState<PredicateRule[]>(DEFAULT_PREDICATE_RULES);
   const [showInTranscript, setShowInTranscript] = useState(true);
+  const [enableRedThreshold, setEnableRedThreshold] = useState(true);
+  const [redThreshold, setRedThreshold] = useState<number>(50);
 
   // Tambah komponen baru
   const [newCode, setNewCode] = useState('');
@@ -49,6 +51,8 @@ export const ExamConfigPage: React.FC = () => {
       );
       setPredicateRules([...currentPeriodSetting.predicate_rules]);
       setShowInTranscript(currentPeriodSetting.show_components_in_transcript ?? true);
+      setEnableRedThreshold(currentPeriodSetting.red_score_threshold !== null);
+      setRedThreshold(currentPeriodSetting.red_score_threshold ?? 50);
     } else {
       const fallback = allExamSettings[0];
       setMode(fallback?.calculation_mode ?? 'AVERAGE');
@@ -59,6 +63,8 @@ export const ExamConfigPage: React.FC = () => {
       );
       setPredicateRules(fallback ? [...fallback.predicate_rules] : DEFAULT_PREDICATE_RULES);
       setShowInTranscript(fallback?.show_components_in_transcript ?? true);
+      setEnableRedThreshold(fallback?.red_score_threshold !== null);
+      setRedThreshold(fallback?.red_score_threshold ?? 50);
     }
   }, [currentPeriodSetting, allExamSettings, activePeriod?.id]);
 
@@ -200,12 +206,17 @@ export const ExamConfigPage: React.FC = () => {
         desc: r.desc.trim(),
       }));
 
+      const normalizedRedThreshold = enableRedThreshold
+        ? Math.max(0, Math.min(100, Number(redThreshold) || 0))
+        : null;
+
       if (currentPeriodSetting) {
         await dataRepository.update('exam_settings', currentPeriodSetting.id, {
           calculation_mode: mode,
           components: normalizedComponents,
           predicate_rules: normalizedRules,
           show_components_in_transcript: showInTranscript,
+          red_score_threshold: normalizedRedThreshold,
         });
       } else {
         await dataRepository.create('exam_settings', {
@@ -214,6 +225,7 @@ export const ExamConfigPage: React.FC = () => {
           components: normalizedComponents,
           predicate_rules: normalizedRules,
           show_components_in_transcript: showInTranscript,
+          red_score_threshold: normalizedRedThreshold,
         });
       }
 
@@ -621,6 +633,49 @@ export const ExamConfigPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+        </section>
+
+        {/* Batas Nilai Merah (Custom KKM) */}
+        <section className="bg-white rounded-xl border border-emerald-100 p-5 shadow-xs space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="font-bold text-slate-900">Penandaan Nilai Merah (Batas KKM)</h2>
+              <p className="text-xs text-slate-500">
+                Nilai di bawah batas yang ditentukan otomatis ditampilkan berwarna merah pada input nilai dan transkrip rapor.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={enableRedThreshold}
+                disabled={!isSuperAdmin}
+                onChange={(e) => setEnableRedThreshold(e.target.checked)}
+                className="accent-whi-primary"
+              />
+              <span>Aktifkan Nilai Merah</span>
+            </label>
+          </div>
+
+          {enableRedThreshold && (
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <label className="text-xs font-semibold text-slate-700">
+                Batas nilai merah (nilai &lt; angka ini akan merah):
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={redThreshold}
+                disabled={!isSuperAdmin}
+                onChange={(e) => setRedThreshold(Number(e.target.value))}
+                className="w-24 rounded-lg border border-rose-300 bg-rose-50/40 px-3 py-1.5 text-sm font-bold text-rose-700 text-center disabled:opacity-60"
+              />
+              <span className="text-xs text-slate-500">
+                Contoh: nilai <strong className="text-rose-600">{Math.max(0, redThreshold - 1)}</strong> tampil merah,{' '}
+                <strong className="text-slate-800">{redThreshold}</strong> tampil normal.
+              </span>
+            </div>
+          )}
         </section>
 
         {isSuperAdmin && (

@@ -535,6 +535,11 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
         periodClassGrades,
         effectiveExamSettings
       );
+      if (result.matchedColumnsCount === 0) {
+        setError(
+          'Tidak ada kolom mata pelajaran yang cocok pada file ini. Gunakan file template hasil Ekspor Nilai agar header kolom otomatis sesuai.'
+        );
+      }
       setGradeImportPreview(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal membaca file spreadsheet nilai.');
@@ -837,28 +842,72 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {activeTab === 'grades' ? (
             classSubjects.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowExportPanel(true)}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-[#1b7e3c]/40 bg-white hover:bg-[#e8f4e8] text-[#0f4624] text-xs sm:text-sm font-semibold shadow-2xs transition-all duration-200 hover:-translate-y-0.5"
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-[#1b7e3c]" />
+                  <span>Import / Ekspor Nilai</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={saving || cutOffLocked}
+                  onClick={handleSaveSubjectGrades}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold shadow-sm transition-all duration-200 disabled:opacity-60"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>
+                    {saving
+                      ? 'Menyimpan...'
+                      : cutOffLocked
+                        ? 'Terkunci (CutOff)'
+                        : isGradeLocked && role === 'ADMIN_CLASS'
+                          ? 'Ajukan Perubahan Nilai'
+                          : 'Simpan Nilai Mapel Ini'}
+                  </span>
+                </button>
+              </>
+            )
+          ) : (
+            <>
               <button
                 type="button"
-                onClick={() => setShowExportPanel(true)}
+                onClick={() => {
+                  setTargetImportPreview(null);
+                  setTextImportPreview(null);
+                  setShowRecordIoModal(true);
+                }}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-[#1b7e3c]/40 bg-white hover:bg-[#e8f4e8] text-[#0f4624] text-xs sm:text-sm font-semibold shadow-2xs transition-all duration-200 hover:-translate-y-0.5"
               >
                 <FileSpreadsheet className="w-4 h-4 text-[#1b7e3c]" />
-                <span>Import / Ekspor Nilai</span>
+                <span>Import / Ekspor</span>
               </button>
-            )
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setTargetImportPreview(null);
-                setTextImportPreview(null);
-                setShowRecordIoModal(true);
-              }}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-[#1b7e3c]/40 bg-white hover:bg-[#e8f4e8] text-[#0f4624] text-xs sm:text-sm font-semibold shadow-2xs transition-all duration-200 hover:-translate-y-0.5"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-[#1b7e3c]" />
-              <span>Import / Ekspor</span>
-            </button>
+              <button
+                type="button"
+                disabled={saving || cutOffLocked || (activeTab === 'decision' && !isSemester2)}
+                onClick={() => {
+                  if (activeTab === 'targets') void handleSaveTargets();
+                  else if (activeTab === 'homeroom') void handleSaveHomeroomNotes();
+                  else if (activeTab === 'decision') void handleSaveDecisions();
+                }}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold shadow-sm transition-all duration-200 disabled:opacity-60"
+              >
+                <Check className="w-4 h-4" />
+                <span>
+                  {saving
+                    ? 'Menyimpan...'
+                    : cutOffLocked
+                      ? 'Terkunci (CutOff)'
+                      : activeTab === 'targets'
+                        ? 'Simpan Aspek Target'
+                        : activeTab === 'homeroom'
+                          ? 'Simpan Catatan Wali'
+                          : 'Simpan Keputusan Smt 2'}
+                </span>
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -1557,24 +1606,6 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                             )}
                           </button>
                         )}
-
-                        <button
-                          type="button"
-                          disabled={saving || cutOffLocked}
-                          onClick={handleSaveSubjectGrades}
-                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold disabled:opacity-60"
-                        >
-                          <Check className="w-4 h-4" />
-                          <span>
-                            {saving
-                              ? 'Menyimpan...'
-                              : cutOffLocked
-                                ? 'Terkunci (CutOff)'
-                                : isGradeLocked && role === 'ADMIN_CLASS'
-                                  ? 'Ajukan Perubahan Nilai'
-                                  : 'Simpan Nilai Mapel Ini'}
-                          </span>
-                        </button>
                       </div>
                     </div>
                   </div>
@@ -1810,18 +1841,6 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                   );
                 })}
               </div>
-
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  disabled={saving || cutOffLocked}
-                  onClick={handleSaveTargets}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold disabled:opacity-60"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>{saving ? 'Menyimpan...' : cutOffLocked ? 'Terkunci (CutOff)' : 'Simpan Aspek Nilai Target'}</span>
-                </button>
-              </div>
             </div>
           )}
 
@@ -1848,17 +1867,6 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                     />
                   </div>
                 ))}
-              </div>
-              <div className="p-4 border-t border-slate-100 flex justify-end bg-slate-50/60">
-                <button
-                  type="button"
-                  disabled={saving || cutOffLocked}
-                  onClick={handleSaveHomeroomNotes}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold disabled:opacity-60"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>{saving ? 'Menyimpan...' : cutOffLocked ? 'Terkunci (CutOff)' : 'Simpan Catatan Wali Kelas'}</span>
-                </button>
               </div>
             </div>
           )}
@@ -1996,18 +2004,6 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                     </div>
                   </div>
                 ))}
-              </div>
-
-              <div className="p-4 border-t border-slate-100 flex justify-end bg-slate-50/60">
-                <button
-                  type="button"
-                  disabled={saving || !isSemester2 || cutOffLocked}
-                  onClick={handleSaveDecisions}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] hover:from-[#0f4624] hover:to-[#229548] text-white text-sm font-semibold shadow-sm transition-all duration-200 disabled:opacity-60"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>{saving ? 'Menyimpan...' : cutOffLocked ? 'Terkunci (CutOff)' : 'Simpan Keputusan Semester 2'}</span>
-                </button>
               </div>
             </div>
           )}

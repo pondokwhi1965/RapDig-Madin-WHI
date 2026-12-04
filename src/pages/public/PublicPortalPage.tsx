@@ -301,29 +301,33 @@ export const PublicPortalPage: React.FC = () => {
     )
     : '';
 
-  // Dukungan Deep Link WhatsApp: /?kelas={classId}&nis={nis}
+  // Dukungan Deep Link WhatsApp: /?nis={nis} (dan kompatibel /?kelas={classId}&nis={nis})
   useEffect(() => {
-    if (loading || autoHandledParams) return;
-    const paramKelas = searchParams.get('kelas');
-    const paramNis = searchParams.get('nis');
-    if (paramKelas && paramNis) {
-      const matched = students.find(
-        (s) =>
-          s.class_id === paramKelas &&
-          s.nis === paramNis.trim() &&
-          s.active_status === 'AKTIF'
+    if (autoHandledParams) return;
+    const paramNis = searchParams.get('nis')?.trim();
+    if (!paramNis) return;
+
+    const paramKelas = searchParams.get('kelas')?.trim();
+    const matched = students.find(
+      (s) =>
+        s.nis.trim() === paramNis &&
+        s.active_status === 'AKTIF' &&
+        (!paramKelas || s.class_id === paramKelas)
+    );
+
+    if (matched) {
+      setSelectedClassId(matched.class_id);
+      setSelectedStudentId(matched.id);
+      setNisInput(paramNis);
+      setVerifiedStudent(matched);
+      setFormError(null);
+      setAutoHandledParams(true);
+    } else if (!loading) {
+      if (paramKelas) setSelectedClassId(paramKelas);
+      setNisInput(paramNis);
+      triggerFormError(
+        'Tautan rapor tidak cocok dengan data santri aktif. Silakan periksa NIS Anda.'
       );
-      setSelectedClassId(paramKelas);
-      setNisInput(paramNis.trim());
-      if (matched) {
-        setSelectedStudentId(matched.id);
-        setVerifiedStudent(matched);
-        setFormError(null);
-      } else {
-        triggerFormError(
-          'Tautan rapor tidak cocok dengan data santri aktif. Silakan periksa pilihan kelas dan NIS Anda.'
-        );
-      }
       setAutoHandledParams(true);
     }
   }, [loading, autoHandledParams, searchParams, students]);

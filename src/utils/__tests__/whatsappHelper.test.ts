@@ -91,7 +91,7 @@ const statusMaster: ReportStatusMaster = {
 describe('whatsappHelper — Deep Link & Pesan Rapor', () => {
   it('membentuk deep link Rapdig dan URL wa.me yang valid', () => {
     const link = buildReportDeepLink('https://rapdig.mywhi.id', 'cls-1-tsanawiyah-pa', '20250001');
-    expect(link).toBe('https://rapdig.mywhi.id/?kelas=cls-1-tsanawiyah-pa&nis=20250001');
+    expect(link).toBe('https://rapdig.mywhi.id/?nis=20250001');
 
     const msg = buildReportWhatsappMessage({
       student,

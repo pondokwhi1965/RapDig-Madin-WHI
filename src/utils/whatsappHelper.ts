@@ -1,7 +1,7 @@
 import type { AcademicPeriod, ReportStatusMaster, Student } from '../types';
 
-export function buildReportDeepLink(origin: string, classId: string, nis: string): string {
-  return `${origin}/?kelas=${encodeURIComponent(classId)}&nis=${encodeURIComponent(nis)}`;
+export function buildReportDeepLink(origin: string, _classId: string, nis: string): string {
+  return `${origin}/?nis=${encodeURIComponent(nis)}`;
 }
 
 export function buildWhatsappUrl(phone62: string, message: string): string {

@@ -1,22 +1,31 @@
 import React, { useRef, useState } from 'react';
 import {
   AlertTriangle,
+  CheckCircle2,
+  Database,
   DatabaseBackup,
   Download,
   FileJson,
   History,
   Plus,
+  RefreshCw,
   RotateCcw,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
-import { dataRepository } from '../../../repositories';
+import { activeDatabaseMode, dataRepository } from '../../../repositories';
+import {
+  getDbSwitchConfig,
+  saveDbSwitchConfig,
+  testMysqlConnection,
+  type DatabaseBackendMode,
+} from '../../../repositories/MysqlRepository';
 import { EcoModal } from '../../../components/shared/EcoModal';
 import type { BackupCategory, RestorePoint } from '../../../types';
 
-type DbTab = 'backup' | 'restore' | 'format';
+type DbTab = 'backup' | 'restore' | 'format' | 'database';
 
 interface CategoryCardMeta {
   category: BackupCategory;
@@ -90,6 +99,12 @@ export const BackupRestorePage: React.FC = () => {
   const [formatConfirmMode, setFormatConfirmMode] = useState<'GRADES_ONLY' | 'ALL_EXCEPT_SUPERADMIN' | null>(
     null
   );
+  const initialDbCfg = getDbSwitchConfig();
+  const [dbMode, setDbMode] = useState<DatabaseBackendMode>(initialDbCfg.mode);
+  const [mysqlApiUrl, setMysqlApiUrl] = useState(initialDbCfg.mysqlApiUrl);
+  const [mysqlDatabase, setMysqlDatabase] = useState(initialDbCfg.mysqlDatabase);
+  const [mysqlApiKey, setMysqlApiKey] = useState(initialDbCfg.mysqlApiKey);
+  const [testingMysql, setTestingMysql] = useState(false);
 
   const handleExportCategory = async (category: BackupCategory) => {
     setBusy(true);
@@ -336,6 +351,19 @@ export const BackupRestorePage: React.FC = () => {
           <AlertTriangle className="w-4 h-4" />
           <span>3. Format</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('database')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+            activeTab === 'database'
+              ? 'bg-whi-primary text-white shadow-xs'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-whi-soft'
+          }`}
+        >
+          <Database className="w-4 h-4" />
+          <span>4. Beralih Database (MySQL)</span>
+        </button>
       </div>
 
       {error && (
@@ -560,6 +588,180 @@ export const BackupRestorePage: React.FC = () => {
             >
               <AlertTriangle className="w-4 h-4" />
               <span>Format Semua Database</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: BERALIH DATABASE (FIRESTORE / LOKAL / MYSQL) */}
+      {activeTab === 'database' && (
+        <div className="bg-white rounded-xl border border-emerald-100 p-5 sm:p-6 shadow-xs space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-bold text-slate-900">Pengaturan Koneksi &amp; Pengalihan Database</h2>
+              <p className="text-xs text-slate-500">
+                Beralih antara Firebase Firestore (Default Cloud), MySQL Server (API Bridge), atau Penyimpanan Lokal Browser.
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold uppercase">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>
+                Aktif:{' '}
+                {activeDatabaseMode === 'mysql'
+                  ? 'MySQL Server'
+                  : activeDatabaseMode === 'cloud'
+                    ? 'Firebase Firestore'
+                    : 'Lokal Browser'}
+              </span>
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {(
+              [
+                [
+                  'cloud',
+                  'Firebase Firestore (Default)',
+                  'Database cloud real-time bawaan aplikasi.',
+                ],
+                [
+                  'mysql',
+                  'MySQL Server (API Bridge)',
+                  'Menghubungkan aplikasi ke database MySQL via REST API endpoint.',
+                ],
+                [
+                  'local',
+                  'Lokal Browser (Offline)',
+                  'Menyimpan data langsung di browser perangkat saat ini.',
+                ],
+              ] as Array<[DatabaseBackendMode, string, string]>
+            ).map(([modeKey, title, desc]) => (
+              <label
+                key={modeKey}
+                className={`p-3.5 rounded-xl border cursor-pointer transition-colors ${
+                  dbMode === modeKey
+                    ? 'bg-whi-soft border-whi-primary text-whi-dark'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <div className="flex items-center gap-2 font-bold text-sm">
+                  <input
+                    type="radio"
+                    name="dbBackendMode"
+                    checked={dbMode === modeKey}
+                    onChange={() => setDbMode(modeKey)}
+                    className="accent-whi-primary"
+                  />
+                  <span>{title}</span>
+                </div>
+                <p className="text-xs text-slate-600 mt-1 pl-6">{desc}</p>
+              </label>
+            ))}
+          </div>
+
+          {dbMode === 'mysql' && (
+            <div className="rounded-xl border border-emerald-200 bg-[#f6fbf6] p-4 space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-whi-dark">
+                Konfigurasi Endpoint MySQL
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    URL API Bridge MySQL *
+                  </label>
+                  <input
+                    type="url"
+                    value={mysqlApiUrl}
+                    onChange={(e) => setMysqlApiUrl(e.target.value)}
+                    placeholder="https://api.madin.sch.id/rapdig-mysql"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Nama Database MySQL
+                  </label>
+                  <input
+                    type="text"
+                    value={mysqlDatabase}
+                    onChange={(e) => setMysqlDatabase(e.target.value)}
+                    placeholder="rapdig_whi"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono"
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    API Key / Secret Token (Opsional)
+                  </label>
+                  <input
+                    type="password"
+                    value={mysqlApiKey}
+                    onChange={(e) => setMysqlApiKey(e.target.value)}
+                    placeholder="Masukkan token otorisasi API MySQL..."
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={testingMysql}
+                  onClick={async () => {
+                    setError(null);
+                    setFeedback(null);
+                    setTestingMysql(true);
+                    try {
+                      const res = await testMysqlConnection({
+                        mode: dbMode,
+                        mysqlApiUrl,
+                        mysqlApiKey,
+                        mysqlDatabase,
+                      });
+                      if (res.ok) {
+                        setFeedback(res.message);
+                      } else {
+                        setError(res.message);
+                      }
+                    } finally {
+                      setTestingMysql(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-50 text-whi-dark text-xs font-semibold disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${testingMysql ? 'animate-spin' : ''}`} />
+                  <span>{testingMysql ? 'Menguji...' : 'Uji Koneksi MySQL'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900">
+            <strong>Tips:</strong> Sebelum beralih ke MySQL atau kembali ke Firestore/Lokal, unduh{' '}
+            <strong>Backup Semua Data (JSON)</strong> di tab Backup agar Anda dapat langsung me-restore seluruh data ke database yang baru.
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                if (dbMode === 'mysql' && !mysqlApiUrl.trim()) {
+                  setError('URL API Bridge MySQL wajib diisi sebelum beralih ke MySQL.');
+                  return;
+                }
+                saveDbSwitchConfig({
+                  mode: dbMode,
+                  mysqlApiUrl: mysqlApiUrl.trim(),
+                  mysqlApiKey: mysqlApiKey.trim(),
+                  mysqlDatabase: mysqlDatabase.trim() || 'rapdig_whi',
+                });
+                window.location.reload();
+              }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold"
+            >
+              <Database className="w-4 h-4" />
+              <span>Simpan &amp; Terapkan Database</span>
             </button>
           </div>
         </div>

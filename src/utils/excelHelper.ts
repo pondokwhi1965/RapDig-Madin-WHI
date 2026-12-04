@@ -558,7 +558,9 @@ function resolveHeaderColumn(
     const subId = bracketMatch[1].trim();
     const compCode = bracketMatch[2].trim();
     const sub = subjects.find((s) => s.id === subId);
-    const comp = activeComponents.find((c) => c.code === compCode);
+    const comp = activeComponents.find(
+      (c) => c.code.toLowerCase() === compCode.toLowerCase()
+    );
     if (sub && comp) {
       return {
         subjectId: sub.id,
@@ -616,11 +618,24 @@ export function parseClassGradesImportBuffer(
     return { matchedColumnsCount: 0, unrecognizedHeaders: [], rows: [] };
   }
 
+  const headerRowIdx = Math.max(
+    0,
+    rawRows.findIndex((r) =>
+      Array.isArray(r) &&
+      r.some((cell) => String(cell ?? '').trim().toUpperCase() === 'NIS')
+    )
+  );
+  if (headerRowIdx >= rawRows.length - 1) {
+    return { matchedColumnsCount: 0, unrecognizedHeaders: [], rows: [] };
+  }
+
   const activeComponents = examSettings.components.filter((c) => c.active);
-  const headerRow = rawRows[0].map((cell) => String(cell ?? '').trim());
+  const headerRow = rawRows[headerRowIdx].map((cell) => String(cell ?? '').trim());
 
   const nisColIdx = headerRow.findIndex((h) => h.toUpperCase() === 'NIS');
+  const nameColIdx = headerRow.findIndex((h) => h.toUpperCase() === 'NAMA SANTRI');
   const effectiveNisIdx = nisColIdx >= 0 ? nisColIdx : 1;
+  const effectiveNameIdx = nameColIdx >= 0 ? nameColIdx : 2;
 
   const colMappings: Array<{
     colIdx: number;
@@ -644,6 +659,12 @@ export function parseClassGradesImportBuffer(
   }
 
   const studentByNis = new Map(activeStudents.map((s) => [s.nis.trim(), s]));
+  const studentByNormalizedNis = new Map(
+    activeStudents.map((s) => [s.nis.trim().replace(/^0+/, ''), s])
+  );
+  const studentByName = new Map(
+    activeStudents.map((s) => [s.full_name.trim().toUpperCase(), s])
+  );
   const existingMap = new Map<string, SubjectGrade>();
   for (const g of existingGrades) {
     existingMap.set(`${g.student_id}::${g.subject_id}`, g);
@@ -651,12 +672,17 @@ export function parseClassGradesImportBuffer(
 
   const parsedRows: GradeImportRowItem[] = [];
 
-  for (let r = 1; r < rawRows.length; r++) {
+  for (let r = headerRowIdx + 1; r < rawRows.length; r++) {
     const row = rawRows[r];
     if (!row || row.every((cell) => String(cell ?? '').trim() === '')) continue;
 
-    const rawNis = String(row[effectiveNisIdx] ?? '').trim();
-    const student = studentByNis.get(rawNis) ?? null;
+    const rawNis = String(row[effectiveNisIdx] ?? '').trim().replace(/\.0$/, '');
+    const rawNameUpper = String(row[effectiveNameIdx] ?? '').trim().toUpperCase();
+    const student =
+      studentByNis.get(rawNis) ??
+      (rawNis ? studentByNormalizedNis.get(rawNis.replace(/^0+/, '')) : undefined) ??
+      (rawNameUpper ? studentByName.get(rawNameUpper) : undefined) ??
+      null;
     const errors: string[] = [];
 
     if (!student) {

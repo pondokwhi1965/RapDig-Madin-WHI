@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, ClipboardCheck, Clock, XCircle } from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, Clock, Trash2, XCircle } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
@@ -116,6 +116,31 @@ export const ApprovalRequestsPage: React.FC = () => {
     }
   };
 
+  const handleDelete = async (req: ApprovalRequest) => {
+    const canDeleteThis =
+      role === 'SUPER_ADMIN' ||
+      canApprove ||
+      (req.requested_by_user_id === user?.id && req.status === 'PENDING');
+    if (!canDeleteThis) return;
+    if (!window.confirm(`Hapus pengajuan "${req.title}"?`)) return;
+    setBusyId(req.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      await dataRepository.delete('approval_requests', req.id);
+      await dataRepository.logActivity(
+        'DELETE_APPROVAL_REQUEST',
+        `Menghapus pengajuan "${req.title}".`
+      );
+      setFeedback(`Pengajuan "${req.title}" berhasil dihapus.`);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus pengajuan.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -222,31 +247,48 @@ export const ApprovalRequestsPage: React.FC = () => {
                 </p>
               </div>
 
-              {(req.request_type === 'PARENT_DATA_CORRECTION'
-                ? role === 'SUPER_ADMIN'
-                : canApprove) &&
-                req.status === 'PENDING' && (
-                <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {(req.request_type === 'PARENT_DATA_CORRECTION'
+                  ? role === 'SUPER_ADMIN'
+                  : canApprove) &&
+                  req.status === 'PENDING' && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busyId === req.id}
+                        onClick={() => handleReject(req)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-semibold disabled:opacity-50"
+                      >
+                        <XCircle className="w-4 h-4" />
+                        <span>Tolak</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === req.id}
+                        onClick={() => handleApprove(req)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>{busyId === req.id ? 'Memproses...' : 'Setujui'}</span>
+                      </button>
+                    </>
+                  )}
+
+                {(role === 'SUPER_ADMIN' ||
+                  canApprove ||
+                  (req.requested_by_user_id === user?.id && req.status === 'PENDING')) && (
                   <button
                     type="button"
                     disabled={busyId === req.id}
-                    onClick={() => handleReject(req)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-semibold disabled:opacity-50"
+                    onClick={() => handleDelete(req)}
+                    title="Hapus Pengajuan"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-600 text-xs font-semibold disabled:opacity-50"
                   >
-                    <XCircle className="w-4 h-4" />
-                    <span>Tolak</span>
+                    <Trash2 className="w-4 h-4" />
+                    <span>Hapus</span>
                   </button>
-                  <button
-                    type="button"
-                    disabled={busyId === req.id}
-                    onClick={() => handleApprove(req)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold disabled:opacity-50"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>{busyId === req.id ? 'Memproses...' : 'Setujui'}</span>
-                  </button>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           ))}
         </div>

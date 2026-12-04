@@ -1,9 +1,15 @@
 import type { IDataRepository } from './IDataRepository';
 import { LocalRepository } from './LocalRepository';
 import { CloudRepository } from './CloudRepository';
+import { getDbSwitchConfig, MysqlRepository } from './MysqlRepository';
 
-// Pemilihan adapter repository via konfigurasi env (default: 'cloud' / Firebase Firestore)
-const adapterMode = import.meta.env.VITE_DATA_ADAPTER ?? 'cloud';
+const dbConfig = getDbSwitchConfig();
+
+export const activeDatabaseMode = dbConfig.mode;
 
 export const dataRepository: IDataRepository =
-  adapterMode === 'cloud' ? new CloudRepository() : new LocalRepository();
+  dbConfig.mode === 'mysql' && dbConfig.mysqlApiUrl.trim()
+    ? new MysqlRepository(dbConfig)
+    : dbConfig.mode === 'cloud'
+      ? new CloudRepository()
+      : new LocalRepository();

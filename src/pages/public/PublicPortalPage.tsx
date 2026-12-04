@@ -18,7 +18,6 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { PublicHeader } from '../../components/layout/PublicHeader';
 import { PrintCover } from '../../components/print/PrintCover';
 import { PrintIdentity } from '../../components/print/PrintIdentity';
 import { PrintTranscript } from '../../components/print/PrintTranscript';
@@ -462,11 +461,7 @@ export const PublicPortalPage: React.FC = () => {
           }
       }
     >
-      <div className="no-print">
-        <PublicHeader />
-      </div>
-
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 no-print">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-10 sm:py-12 no-print">
         {/* Kartu Form Verifikasi 3 Langkah */}
         {!verifiedStudent && (
           <div className="max-w-xl mx-auto eco-modal rounded-2xl p-6 sm:p-8 animate-fade-up">
@@ -984,7 +979,7 @@ export const PublicPortalPage: React.FC = () => {
 
         {footerPlacement === 'BELOW_CARD' && (
           <footer
-            className={`mt-4 pb-[env(safe-area-inset-bottom)] px-4 text-center text-[11px] w-full flex justify-center no-print ${showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'
+            className={`mt-8 sm:mt-10 pb-[env(safe-area-inset-bottom)] px-4 text-center text-[11px] w-full flex justify-center no-print ${showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'
               }`}
           >
             <div className={`flex ${footerLayoutClass} items-center justify-center gap-1.5 sm:gap-2 mx-auto`}>
@@ -1002,7 +997,7 @@ export const PublicPortalPage: React.FC = () => {
 
       {footerPlacement === 'BOTTOM_PAGE' && (
         <footer
-          className={`pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] px-4 text-center text-[11px] w-full flex justify-center no-print ${showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'
+          className={`pt-6 pb-[calc(0.75rem+env(safe-area-inset-bottom))] px-4 text-center text-[11px] w-full flex justify-center no-print ${showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'
             }`}
         >
           <div className={`flex ${footerLayoutClass} items-center justify-center gap-1.5 sm:gap-2 mx-auto`}>

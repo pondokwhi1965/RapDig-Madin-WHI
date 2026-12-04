@@ -15,6 +15,7 @@ import type {
 } from '../../types';
 import { formatSubjectDisplayName } from '../../utils/gradeCalculator';
 import { QrSignerBlock } from './QrSignerBlock';
+import { ReportFooterBlock } from './ReportFooterBlock';
 
 interface PrintTranscriptProps {
   student: Student;
@@ -429,15 +430,15 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
 
       {/* Footer Resmi */}
       {showFooter && (
-        <div className="border-t border-slate-200 pt-2.5 text-center space-y-1.5 break-inside-avoid">
-          {footerDataUrl && (
-            <img src={footerDataUrl} alt="Footer" className="max-h-12 mx-auto object-contain" />
-          )}
-          <p className="text-[10px] text-slate-500">
-            {institution?.footer_signature_text ??
-              'Dibuat oleh Rapdig (Rapor Digital) Madrasah Diniyah - Sekretariat Pondok Pesantren Wahyu Hidayatul Islam'}
-          </p>
-        </div>
+        <ReportFooterBlock
+          footerDataUrl={footerDataUrl}
+          footerText={
+            institution?.footer_signature_text ??
+            'Dibuat oleh Rapdig (Rapor Digital) Madrasah Diniyah - Sekretariat Pondok Pesantren Wahyu Hidayatul Islam'
+          }
+          footerStyle={layoutSettings?.footer_text_style}
+          className="border-t border-slate-200 pt-2.5 space-y-1.5 break-inside-avoid"
+        />
       )}
     </div>
   );

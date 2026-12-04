@@ -8,6 +8,7 @@ import type {
   Student,
 } from '../../types';
 import { QrSignerBlock } from './QrSignerBlock';
+import { ReportFooterBlock } from './ReportFooterBlock';
 
 interface PrintIdentityProps {
   student: Student;
@@ -183,16 +184,12 @@ export const PrintIdentity: React.FC<PrintIdentityProps> = ({
         )}
 
         {showFooter && (
-          <div className="border-t border-slate-200 pt-3 text-center space-y-1.5">
-            {footerDataUrl && (
-              <img
-                src={footerDataUrl}
-                alt="Footer"
-                className="max-h-12 mx-auto object-contain"
-              />
-            )}
-            <p className="text-[11px] text-slate-500">{institution?.footer_signature_text}</p>
-          </div>
+          <ReportFooterBlock
+            footerDataUrl={footerDataUrl}
+            footerText={institution?.footer_signature_text}
+            footerStyle={layoutSettings?.footer_text_style}
+            className="border-t border-slate-200 pt-3 space-y-1.5"
+          />
         )}
       </div>
     </div>

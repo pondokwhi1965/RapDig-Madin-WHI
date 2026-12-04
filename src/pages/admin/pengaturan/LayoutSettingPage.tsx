@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   ArrowDown,
   ArrowUp,
+  Bold,
   Check,
   Edit3,
   ExternalLink,
   Image as ImageIcon,
+  Italic,
   ListChecks,
   Palette,
   Plus,
@@ -23,8 +28,11 @@ import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
 import { ImageUploadDropzone } from '../../../components/shared/ImageUploadDropzone';
 import { QrSignerBlock } from '../../../components/print/QrSignerBlock';
+import { DEFAULT_FOOTER_TEXT_STYLE } from '../../../components/print/ReportFooterBlock';
 import type {
   FooterPlacement,
+  FooterTextAlign,
+  FooterTextStyle,
   IdentityFieldConfig,
   PaperSize,
   QrSigner,
@@ -61,6 +69,7 @@ export const LayoutSettingPage: React.FC = () => {
 
   // Tab 1: Visual & Paper state
   const [footerText, setFooterText] = useState('');
+  const [footerStyle, setFooterStyle] = useState<FooterTextStyle>(DEFAULT_FOOTER_TEXT_STYLE);
   const [footerPlacement, setFooterPlacement] = useState<FooterPlacement>({
     cover: true,
     identity: true,
@@ -107,6 +116,12 @@ export const LayoutSettingPage: React.FC = () => {
   useEffect(() => {
     if (layoutSettings) {
       setFooterPlacement(layoutSettings.footer_placement);
+      setFooterStyle({
+        bold: layoutSettings.footer_text_style?.bold ?? false,
+        italic: layoutSettings.footer_text_style?.italic ?? false,
+        font_size_px: layoutSettings.footer_text_style?.font_size_px ?? 11,
+        align: layoutSettings.footer_text_style?.align ?? 'center',
+      });
       setPaperSize(layoutSettings.paper_size);
       setPrintMarginMm(layoutSettings.print_margin_mm ?? 12);
       setReportTheme(layoutSettings.report_theme ?? 'GREEN');
@@ -167,6 +182,10 @@ export const LayoutSettingPage: React.FC = () => {
     try {
       await dataRepository.update('layout_settings', layoutSettings.id, {
         footer_placement: footerPlacement,
+        footer_text_style: {
+          ...footerStyle,
+          font_size_px: Math.max(8, Math.min(24, Number(footerStyle.font_size_px) || 11)),
+        },
         paper_size: paperSize,
         print_margin_mm: Math.max(5, Math.min(35, Number(printMarginMm) || 12)),
         report_theme: reportTheme,
@@ -601,8 +620,8 @@ export const LayoutSettingPage: React.FC = () => {
 
               <div>
                 <h2 className="font-bold text-slate-900 mb-2">Teks & Penempatan Footer</h2>
-                <div className="mb-3">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <div className="mb-3 space-y-2.5">
+                  <label className="block text-xs font-semibold text-slate-700">
                     Teks Footer Rapor Digital *
                   </label>
                   <input
@@ -613,6 +632,106 @@ export const LayoutSettingPage: React.FC = () => {
                     placeholder="Dibuat oleh Rapdig (Rapor Digital)..."
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
+
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden bg-white">
+                      <button
+                        type="button"
+                        title="Tebal (Bold)"
+                        onClick={() =>
+                          setFooterStyle((prev) => ({ ...prev, bold: !prev.bold }))
+                        }
+                        className={`px-2.5 py-1.5 text-xs flex items-center gap-1 transition-colors ${
+                          footerStyle.bold
+                            ? 'bg-whi-primary text-white font-bold'
+                            : 'text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <Bold className="w-3.5 h-3.5" />
+                        <span>Bold</span>
+                      </button>
+                      <button
+                        type="button"
+                        title="Miring (Italic)"
+                        onClick={() =>
+                          setFooterStyle((prev) => ({ ...prev, italic: !prev.italic }))
+                        }
+                        className={`px-2.5 py-1.5 text-xs border-l border-slate-300 flex items-center gap-1 transition-colors ${
+                          footerStyle.italic
+                            ? 'bg-whi-primary text-white font-semibold'
+                            : 'text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <Italic className="w-3.5 h-3.5" />
+                        <span>Italic</span>
+                      </button>
+                    </div>
+
+                    <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1">
+                      <span className="text-[11px] font-medium text-slate-600">Ukuran</span>
+                      <input
+                        type="number"
+                        min={8}
+                        max={24}
+                        value={footerStyle.font_size_px}
+                        onChange={(e) =>
+                          setFooterStyle((prev) => ({
+                            ...prev,
+                            font_size_px: Number(e.target.value) || 11,
+                          }))
+                        }
+                        className="w-12 text-xs font-mono text-slate-800 border-0 focus:outline-none text-center"
+                      />
+                      <span className="text-[11px] text-slate-500">px</span>
+                    </div>
+
+                    <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden bg-white">
+                      {(
+                        [
+                          ['left', 'Rata Kiri', AlignLeft],
+                          ['center', 'Tengah', AlignCenter],
+                          ['right', 'Rata Kanan', AlignRight],
+                        ] as Array<[FooterTextAlign, string, React.FC<{ className?: string }>]>
+                      ).map(([alignKey, title, Icon], idx) => (
+                        <button
+                          key={alignKey}
+                          type="button"
+                          title={title}
+                          onClick={() =>
+                            setFooterStyle((prev) => ({ ...prev, align: alignKey }))
+                          }
+                          className={`px-2.5 py-1.5 text-xs flex items-center gap-1 transition-colors ${
+                            idx > 0 ? 'border-l border-slate-300' : ''
+                          } ${
+                            footerStyle.align === alignKey
+                              ? 'bg-whi-primary text-white'
+                              : 'text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2">
+                    <p
+                      className={`text-slate-500 ${
+                        footerStyle.align === 'left'
+                          ? 'text-left'
+                          : footerStyle.align === 'right'
+                            ? 'text-right'
+                            : 'text-center'
+                      }`}
+                      style={{
+                        fontSize: `${footerStyle.font_size_px}px`,
+                        fontWeight: footerStyle.bold ? 700 : 400,
+                        fontStyle: footerStyle.italic ? 'italic' : 'normal',
+                      }}
+                    >
+                      {footerText || 'Contoh tampilan footer rapor digital...'}
+                    </p>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5 text-sm">
                   {(

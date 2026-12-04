@@ -119,10 +119,10 @@ export const PrintCover: React.FC<PrintCoverProps> = ({
               className="max-h-14 mx-auto object-contain mb-2"
             />
           )}
-          <p className="text-xs font-extrabold text-whi-dark uppercase tracking-wide">
+          <p className="text-sm sm:text-base font-extrabold text-whi-dark uppercase tracking-wide">
             {institution?.foundation_name ?? 'YAYASAN WAHYU HIDAYATUL ISLAM'}
           </p>
-          <p className="text-[11px] font-semibold text-slate-600 uppercase">
+          <p className="text-xs sm:text-sm font-semibold text-slate-600 uppercase">
             {institution?.foundation_sk ??
               'SK KEMENKUMHAM NOMOR AHU-0014475.AH.01.04.TAHUN 2015'}
           </p>

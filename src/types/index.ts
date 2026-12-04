@@ -244,6 +244,14 @@ export interface TargetAspectConfig {
 
 export type ReportDesignTheme = 'GREEN' | 'MONOCHROME' | 'NAVY' | 'GOLD';
 export type ReportFontFamily = 'MODERN' | 'TIMES' | 'CAMBRIA' | 'BOOK_ANTIQUE';
+export type FooterTextAlign = 'left' | 'center' | 'right';
+
+export interface FooterTextStyle {
+  bold: boolean;
+  italic: boolean;
+  font_size_px: number;
+  align: FooterTextAlign;
+}
 
 export interface LayoutSettings extends BaseTimestamps {
   id: string;
@@ -251,6 +259,7 @@ export interface LayoutSettings extends BaseTimestamps {
   logo_image_ref: string | null;
   footer_image_ref: string | null;
   footer_placement: FooterPlacement;
+  footer_text_style?: FooterTextStyle;
   paper_size: PaperSize;
   print_margin_mm: number;
   report_theme?: ReportDesignTheme;

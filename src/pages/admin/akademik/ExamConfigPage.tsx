@@ -351,7 +351,7 @@ export const ExamConfigPage: React.FC = () => {
             <div>
               <h2 className="font-bold text-slate-900">2. Jenis Ujian</h2>
               <p className="text-xs text-slate-500">
-                Aktifkan jenis ujian yang digunakan pada periode ini (misal: Musyafahah, Kitabah / Katabah, UH).
+                Aktifkan jenis ujian yang digunakan pada periode ini (misal: Musyafahah, Kitabah, UH).
               </p>
             </div>
             {mode === 'WEIGHTED' && (

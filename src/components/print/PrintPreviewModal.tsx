@@ -1,5 +1,6 @@
-import React from 'react';
-import { Printer, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { FileText, Printer, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type {
   AcademicPeriod,
   ClassRoom,
@@ -57,11 +58,13 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
   logoDataUrl,
   footerDataUrl,
 }) => {
+  const [zoomPct, setZoomPct] = useState<number>(100);
   if (!open) return null;
 
   const paperSize = layoutSettings?.paper_size ?? 'A4';
   const marginMm = layoutSettings?.print_margin_mm ?? 12;
   const pageSizeCss = paperSize === 'F4' ? '215mm 330mm' : 'A4 portrait';
+  const paperWidthMm = paperSize === 'F4' ? 215 : 210;
 
   const includeCover =
     packageMode === 'COVER_ONLY' ||
@@ -76,27 +79,52 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
 
   const classMap = new Map(classes.map((c) => [c.id, c]));
 
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-900/75 overflow-y-auto print-only-container">
+  const content = (
+    <div className="fixed inset-0 z-[100] bg-slate-900/85 backdrop-blur-xs overflow-y-auto print-only-container animate-fade-up">
       {/* Aturan @page dinamis */}
       <style>{`@media print { @page { size: ${pageSizeCss}; margin: ${marginMm}mm; } }`}</style>
 
       {/* Toolbar (sembunyi saat print) */}
-      <div className="no-print sticky top-0 z-10 bg-whi-dark text-white px-4 py-3 flex items-center justify-between gap-3 shadow-md">
-        <div>
-          <p className="font-bold text-sm">
-            Pratinjau Cetak / Unduh PDF ({targetStudents.length} Santri)
-          </p>
-          <p className="text-xs text-emerald-200">
-            Kertas: {paperSize} • Margin: {marginMm} mm • Gunakan "Save as PDF" di dialog cetak untuk mengunduh PDF.
-          </p>
+      <div className="no-print sticky top-0 z-20 bg-gradient-to-r from-[#0a361a] via-[#0f4624] to-[#00632a] text-white px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg border-b border-white/10">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+            <FileText className="w-5 h-5 text-[#a6f94b]" />
+          </div>
+          <div className="min-w-0">
+            <p className="font-bold text-sm truncate">
+              Pratinjau Cetak / Unduh PDF ({targetStudents.length} Santri)
+            </p>
+            <p className="text-[11px] sm:text-xs text-emerald-100/90 truncate">
+              Kertas: <strong>{paperSize}</strong> ({paperWidthMm} mm) • Margin: <strong>{marginMm} mm</strong> • Pilih &ldquo;Save as PDF&rdquo; untuk unduh PDF
+            </p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden sm:inline-flex items-center gap-1 bg-white/10 border border-white/15 rounded-xl px-2 py-1 text-xs">
+            <button
+              type="button"
+              onClick={() => setZoomPct((z) => Math.max(70, z - 10))}
+              className="p-1 rounded hover:bg-white/15"
+              title="Perkecil"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <span className="font-mono font-semibold w-11 text-center">{zoomPct}%</span>
+            <button
+              type="button"
+              onClick={() => setZoomPct((z) => Math.min(130, z + 10))}
+              className="p-1 rounded hover:bg-white/15"
+              title="Perbesar"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-whi-primary hover:bg-emerald-600 text-white text-xs sm:text-sm font-semibold"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#84d325] hover:bg-[#a6f94b] text-[#0f2000] text-xs sm:text-sm font-bold shadow-xs"
           >
             <Printer className="w-4 h-4" />
             <span>Cetak / Simpan PDF</span>
@@ -104,22 +132,35 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-white"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/15"
             aria-label="Tutup pratinjau cetak"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
+            <span className="hidden sm:inline">Tutup</span>
           </button>
         </div>
       </div>
 
       {/* Konten Halaman Cetak */}
-      <div className="max-w-4xl mx-auto p-4 sm:p-8 space-y-8 print-only-container">
-        {targetStudents.map((student) => {
+      <div className="mx-auto p-4 sm:p-8 flex flex-col items-center gap-8 print-only-container">
+        <div
+          className="w-full max-w-[215mm] space-y-8 origin-top transition-transform duration-150 print:transform-none print:max-w-none print:space-y-0"
+          style={zoomPct !== 100 ? { transform: `scale(${zoomPct / 100})` } : undefined}
+        >
+        {targetStudents.map((student, sIdx) => {
           const cls = classMap.get(student.class_id) ?? null;
           const classSubjects = subjects.filter((s) => s.class_id === student.class_id);
 
           return (
             <React.Fragment key={student.id}>
+              {targetStudents.length > 1 && (
+                <div className="no-print flex items-center justify-between px-3 py-1.5 rounded-lg bg-white/10 text-emerald-100 text-xs font-semibold">
+                  <span>
+                    {sIdx + 1}. {student.full_name} ({student.nis})
+                  </span>
+                  <span>{cls?.name ?? ''}</span>
+                </div>
+              )}
               {includeCover && (
                 <PrintCover
                   student={student}
@@ -171,7 +212,11 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             </React.Fragment>
           );
         })}
+        </div>
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return content;
+  return createPortal(content, document.body);
 };

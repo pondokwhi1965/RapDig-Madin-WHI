@@ -592,22 +592,21 @@ export const PublicPortalPage: React.FC = () => {
             )}
 
             {/* Bantuan Umum Sekretariat */}
-            <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
-              <span className="text-slate-600 font-medium">Ada Kendala?</span>
+            <div className="mt-5 pt-4 border-t border-slate-100">
               {generalHelpWaUrl ? (
                 <a
                   href={generalHelpWaUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold border border-emerald-200 transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs sm:text-sm font-semibold border border-emerald-200 transition-colors"
                 >
-                  <MessageCircle className="w-4 h-4" />
-                  <span>Hubungi Admin Sekretariat</span>
+                  <MessageCircle className="w-4 h-4 shrink-0" />
+                  <span>Ada Kendala? Hubungi Admin Sekretariat</span>
                 </a>
               ) : (
-                <span className="text-slate-400 italic">
+                <p className="text-center text-xs text-slate-400 italic">
                   Nomor WA Sekretariat belum diatur admin.
-                </span>
+                </p>
               )}
             </div>
           </div>

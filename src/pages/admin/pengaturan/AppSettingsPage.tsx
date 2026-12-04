@@ -7,7 +7,8 @@ import type { BgTarget } from '../../../types';
 import { normalizeAndValidateWa } from '../../../utils/validators';
 
 export const AppSettingsPage: React.FC = () => {
-  const { appSettings, bgDataUrl, secretariatLogoDataUrl, refresh } = useAppData();
+  const { appSettings, layoutSettings, logoDataUrl, bgDataUrl, secretariatLogoDataUrl, refresh } =
+    useAppData();
 
   const [appName, setAppName] = useState('Rapor Digital');
   const [appSubtitle, setAppSubtitle] = useState('Madin PP. Wahyu Hidayatul Islam');
@@ -169,6 +170,38 @@ export const AppSettingsPage: React.FC = () => {
     await refresh();
   };
 
+  const handleUploadInstitutionLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !layoutSettings) return;
+    setError(null);
+    setFeedback(null);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = String(reader.result ?? '');
+      if (!dataUrl) return;
+      await dataRepository.saveImageAsset('asset_logo', dataUrl);
+      await dataRepository.update('layout_settings', layoutSettings.id, {
+        logo_image_ref: 'asset_logo',
+      });
+      await dataRepository.logActivity('UPLOAD_LOGO', 'Mengunggah Logo Pondok / Lembaga.');
+      setFeedback('Logo Pondok / Lembaga berhasil diunggah dan tayang di Portal & Login.');
+      await refresh();
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleRemoveInstitutionLogo = async () => {
+    if (!layoutSettings?.logo_image_ref) return;
+    await dataRepository.deleteImageAsset(layoutSettings.logo_image_ref);
+    await dataRepository.update('layout_settings', layoutSettings.id, {
+      logo_image_ref: null,
+    });
+    await dataRepository.logActivity('REMOVE_LOGO', 'Menghapus Logo Pondok / Lembaga.');
+    setFeedback('Logo Pondok / Lembaga berhasil dihapus.');
+    await refresh();
+  };
+
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
@@ -284,6 +317,54 @@ export const AppSettingsPage: React.FC = () => {
                 </p>
               </div>
             </label>
+          </div>
+        </div>
+
+        {/* Upload Logo Pondok / Lembaga */}
+        <div className="pt-4 border-t border-slate-100 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Upload Logo Pondok / Lembaga</h2>
+              <p className="text-xs text-slate-500">
+                Ditampilkan di atas judul pada halaman Cek Portal Wali Santri, halaman Login, Header, dan Rapor.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-whi-soft hover:bg-emerald-100 text-whi-dark text-xs font-semibold border border-emerald-200 cursor-pointer">
+                <ImagePlus className="w-4 h-4" />
+                <span>Pilih Logo Lembaga</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleUploadInstitutionLogo}
+                  className="hidden"
+                />
+              </label>
+              {logoDataUrl && (
+                <button
+                  type="button"
+                  onClick={handleRemoveInstitutionLogo}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Hapus</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex items-center justify-center">
+            {logoDataUrl ? (
+              <img
+                src={logoDataUrl}
+                alt="Logo Pondok / Lembaga"
+                className="h-16 w-16 object-contain rounded-xl bg-white p-1 border border-slate-200"
+              />
+            ) : (
+              <span className="text-xs text-slate-400 italic">
+                Belum ada logo pondok/lembaga yang diunggah (menggunakan ikon default).
+              </span>
+            )}
           </div>
         </div>
 

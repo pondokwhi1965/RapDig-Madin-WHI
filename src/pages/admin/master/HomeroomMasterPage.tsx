@@ -63,7 +63,7 @@ export const HomeroomMasterPage: React.FC = () => {
             setTeacherName('');
             setShowForm(true);
           }}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] hover:from-[#0f4624] hover:to-[#229548] text-white text-sm font-semibold shadow-sm transition-all duration-200 hover:-translate-y-0.5"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] hover:from-[#0f4624] hover:to-[#229548] text-white text-sm font-semibold shadow-sm transition-all duration-200 hover:-translate-y-0.5"
         >
           <Plus className="w-4 h-4" />
           <span>Tambah Wali Kelas</span>

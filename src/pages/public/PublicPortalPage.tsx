@@ -521,18 +521,18 @@ export const PublicPortalPage: React.FC = () => {
         {/* Kartu Form Verifikasi 3 Langkah */}
         {!verifiedStudent && (
           <div className="max-w-xl mx-auto eco-modal rounded-2xl p-6 sm:p-8 animate-fade-up">
-            <div className="flex flex-col items-center text-center gap-3 mb-6 pb-5 border-b border-[#d5e8d8]">
+            <div className="flex flex-col items-center text-center gap-3.5 mb-6 pb-5 border-b border-[#d5e8d8]">
               <img
                 src={logoDataUrl || '/logo-lembaga.png'}
                 alt="Logo Lembaga"
                 style={{
-                  width: `${appSettings?.logo_size_px ?? 85}px`,
-                  height: `${appSettings?.logo_size_px ?? 85}px`,
+                  width: `${Math.max(104, (appSettings?.logo_size_px ?? 85) + 19)}px`,
+                  height: `${Math.max(104, (appSettings?.logo_size_px ?? 85) + 19)}px`,
                 }}
                 className="object-contain shrink-0"
               />
               <div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0f2617]">
+                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0f2617]">
                   Cek Rapor Digital
                 </h1>
                 {(() => {
@@ -545,18 +545,18 @@ export const PublicPortalPage: React.FC = () => {
                     const firstLine = rawName.slice(0, prefix.length).trim();
                     const secondLine = rawName.slice(prefix.length).trim();
                     return (
-                      <div className="mt-1.5 space-y-0.5">
-                        <p className="text-sm sm:text-base font-extrabold tracking-wide text-[#0f4624] uppercase">
+                      <div className="mt-2 space-y-0.5">
+                        <p className="text-lg sm:text-xl font-extrabold tracking-wide text-[#115e2d] uppercase">
                           {firstLine}
                         </p>
-                        <p className="text-xs sm:text-sm text-[#4d6a55] font-medium uppercase">
+                        <p className="text-xs sm:text-sm text-[#4d6a55] font-semibold uppercase">
                           {secondLine}
                         </p>
                       </div>
                     );
                   }
                   return (
-                    <p className="text-xs sm:text-sm text-[#4d6a55] mt-1 font-medium uppercase">
+                    <p className="text-sm sm:text-base text-[#4d6a55] mt-1 font-semibold uppercase">
                       {rawName}
                     </p>
                   );
@@ -802,7 +802,7 @@ export const PublicPortalPage: React.FC = () => {
                   href={forgotNisWaUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs sm:text-sm font-semibold shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] text-white text-xs sm:text-sm font-semibold shadow-xs"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>Tanya NIS ke Sekretariat</span>

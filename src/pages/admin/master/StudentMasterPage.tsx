@@ -718,7 +718,7 @@ export const StudentMasterPage: React.FC = () => {
             <button
               type="button"
               onClick={openNew}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] hover:from-[#0f4624] hover:to-[#229548] text-white text-xs sm:text-sm font-semibold shadow-sm transition-all duration-200 hover:-translate-y-0.5"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] hover:from-[#0f4624] hover:to-[#229548] text-white text-xs sm:text-sm font-semibold shadow-sm transition-all duration-200 hover:-translate-y-0.5"
             >
               <Plus className="w-4 h-4" />
               <span>Tambah Santri</span>
@@ -825,7 +825,7 @@ export const StudentMasterPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] hover:from-[#0f4624] hover:to-[#229548] text-white text-xs font-semibold shadow-xs transition-all"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] hover:from-[#0f4624] hover:to-[#229548] text-white text-xs font-semibold shadow-xs transition-all"
                     >
                       <FileUp className="w-4 h-4" />
                       <span>Pilih File Excel / CSV</span>
@@ -895,7 +895,7 @@ export const StudentMasterPage: React.FC = () => {
                           type="button"
                           disabled={importing || importPreview.filter((r) => r.validToImport).length === 0}
                           onClick={handleCommitImport}
-                          className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs font-semibold disabled:opacity-50"
+                          className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] text-white text-xs font-semibold disabled:opacity-50"
                         >
                           {importing
                             ? 'Mengimpor...'
@@ -1578,7 +1578,7 @@ export const StudentMasterPage: React.FC = () => {
             <button
               type="button"
               onClick={handleConfirmPendingEdit}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs sm:text-sm font-semibold shadow-xs"
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] text-white text-xs sm:text-sm font-semibold shadow-xs"
             >
               Baik
             </button>
@@ -2199,7 +2199,7 @@ export const StudentMasterPage: React.FC = () => {
                 type="button"
                 disabled={moveBusy || !moveTargetClassId}
                 onClick={handleConfirmMoveStudent}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs font-semibold disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] text-white text-xs font-semibold disabled:opacity-50"
               >
                 {moveBusy ? 'Memindahkan...' : 'Pindahkan Santri'}
               </button>
@@ -2282,7 +2282,7 @@ export const StudentMasterPage: React.FC = () => {
                     href={waliWaUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs font-semibold shadow-xs"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] text-white text-xs font-semibold shadow-xs"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
                     <span>Kirim WA ke Wali Santri</span>

@@ -57,7 +57,7 @@ export const AdminDashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0f4624] via-[#1b7e3c] to-[#00632a] text-white p-5 sm:p-6 shadow-lg shadow-[#0f4624]/15">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#167a3b] via-[#2ea851] to-[#76cf2e] text-white p-5 sm:p-6 shadow-lg shadow-[#167a3b]/15">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative z-10">
           <div>
             <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#84d325] text-[#0f2000] text-[11px] font-bold uppercase tracking-wider mb-2 shadow-xs">

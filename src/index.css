@@ -1,10 +1,10 @@
 @import "tailwindcss";
 
 @theme {
-  --color-whi-dark: #0f4624;
-  --color-whi-primary: #1b7e3c;
-  --color-whi-primary-deep: #00632a;
-  --color-whi-accent: #84d325;
+  --color-whi-dark: #115e2d;
+  --color-whi-primary: #1e8e44;
+  --color-whi-primary-deep: #167a3b;
+  --color-whi-accent: #76cf2e;
   --color-whi-light: #c8ffcb;
   --color-whi-soft: #e8f4e8;
   --color-whi-bg: #f6fbf6;
@@ -21,7 +21,7 @@
   }
 
   html {
-    background-color: #0f4624;
+    background-color: #167a3b;
   }
 
   body {

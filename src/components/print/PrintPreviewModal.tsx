@@ -100,7 +100,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
       <style>{`@media print { @page { size: ${pageSizeCss}; margin: ${marginMm}mm; } }`}</style>
 
       {/* Toolbar (sembunyi saat print) */}
-      <div className="no-print sticky top-0 z-20 bg-gradient-to-r from-[#0a361a] via-[#0f4624] to-[#00632a] text-white px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg border-b border-white/10">
+      <div className="no-print sticky top-0 z-20 bg-gradient-to-r from-[#167a3b] via-[#2ea851] to-[#5cc232] text-white px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg border-b border-white/15">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
             <FileText className="w-5 h-5 text-[#a6f94b]" />

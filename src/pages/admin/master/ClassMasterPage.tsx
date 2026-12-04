@@ -211,7 +211,7 @@ export const ClassMasterPage: React.FC = () => {
           <button
             type="button"
             onClick={openNew}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] hover:from-[#0f4624] hover:to-[#229548] text-white text-sm font-semibold shadow-sm transition-all duration-200 hover:-translate-y-0.5"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] hover:from-[#0f4624] hover:to-[#229548] text-white text-sm font-semibold shadow-sm transition-all duration-200 hover:-translate-y-0.5"
           >
             <Plus className="w-4 h-4" />
             <span>Tambah Kelas</span>
@@ -526,7 +526,7 @@ export const ClassMasterPage: React.FC = () => {
                     }}
                     className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
                       previewTab === 'students'
-                        ? 'bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white shadow-xs'
+                        ? 'bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] text-white shadow-xs'
                         : 'bg-white border border-[#d5e8d8] text-[#3f493f] hover:bg-[#e8f4e8]'
                     }`}
                   >
@@ -541,7 +541,7 @@ export const ClassMasterPage: React.FC = () => {
                     }}
                     className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
                       previewTab === 'subjects'
-                        ? 'bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white shadow-xs'
+                        ? 'bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] text-white shadow-xs'
                         : 'bg-white border border-[#d5e8d8] text-[#3f493f] hover:bg-[#e8f4e8]'
                     }`}
                   >
@@ -657,7 +657,7 @@ export const ClassMasterPage: React.FC = () => {
                             onClick={() =>
                               (previewTab === 'students' ? studentIoRef : subjectIoRef).current?.click()
                             }
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs font-semibold"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] text-white text-xs font-semibold"
                           >
                             <FileUp className="w-3.5 h-3.5" />
                             <span>Impor File</span>
@@ -694,7 +694,7 @@ export const ClassMasterPage: React.FC = () => {
                             setImporting(false);
                           }
                         }}
-                        className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs font-semibold disabled:opacity-50"
+                        className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] text-white text-xs font-semibold disabled:opacity-50"
                       >
                         {importing ? 'Menyimpan...' : 'Simpan Data Siswa'}
                       </button>
@@ -731,7 +731,7 @@ export const ClassMasterPage: React.FC = () => {
                             setImporting(false);
                           }
                         }}
-                        className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs font-semibold disabled:opacity-50"
+                        className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] text-white text-xs font-semibold disabled:opacity-50"
                       >
                         {importing ? 'Menyimpan...' : 'Simpan Data Mapel'}
                       </button>

@@ -144,17 +144,20 @@ export const ReleasePrintWaPage: React.FC = () => {
     ...patch,
   });
 
-  const handleApplyBulkStatus = async () => {
-    if (!activePeriod || !selectedClassId || activeStudents.length === 0) return;
+  const applyBulkStatusToStudents = async (
+    targetStudents: Student[],
+    scopeLabel: string
+  ) => {
+    if (!activePeriod || targetStudents.length === 0) return;
     const isTargetPublished = statusMap.get(bulkStatusCode)?.is_published ?? bulkStatusCode === 'TERBIT';
     const eligibleStudents = isTargetPublished
-      ? activeStudents.filter((st) => !residuIds.has(st.id))
-      : activeStudents;
-    const skippedCount = activeStudents.length - eligibleStudents.length;
+      ? targetStudents.filter((st) => !residuIds.has(st.id))
+      : targetStudents;
+    const skippedCount = targetStudents.length - eligibleStudents.length;
 
     if (eligibleStudents.length === 0) {
       setError(
-        'Seluruh santri di kelas ini berstatus RESIDU sehingga rapor tidak dapat diterbitkan. Lengkapi data identitas santri terlebih dahulu.'
+        `Seluruh santri pada ${scopeLabel} berstatus RESIDU sehingga rapor tidak dapat diterbitkan. Lengkapi data identitas santri terlebih dahulu.`
       );
       return;
     }
@@ -163,11 +166,15 @@ export const ReleasePrintWaPage: React.FC = () => {
     setError(null);
     setFeedback(null);
     try {
-      const payloads = eligibleStudents.map((st) =>
-        buildRecordPayload(st, getRecordForStudent(st.id), {
+      const payloads = eligibleStudents.map((st) => {
+        const existingRec =
+          reportRecords.find(
+            (r) => r.period_id === activePeriod.id && r.student_id === st.id
+          ) ?? undefined;
+        return buildRecordPayload(st, existingRec, {
           release_status_code: bulkStatusCode,
-        })
-      );
+        });
+      });
       await dataRepository.batchUpsert(
         'student_report_records',
         payloads,
@@ -175,10 +182,10 @@ export const ReleasePrintWaPage: React.FC = () => {
       );
       await dataRepository.logActivity(
         'RELEASE_STATUS',
-        `Menerapkan status "${bulkStatusCode}" massal untuk ${eligibleStudents.length} santri kelas ${currentClass?.name ?? ''}.`
+        `Menerapkan status "${bulkStatusCode}" massal untuk ${eligibleStudents.length} santri (${scopeLabel}).`
       );
       setFeedback(
-        `Status "${statusMap.get(bulkStatusCode)?.title ?? bulkStatusCode}" berhasil diterapkan ke ${eligibleStudents.length} santri kelas ${currentClass?.name}.${
+        `Status "${statusMap.get(bulkStatusCode)?.title ?? bulkStatusCode}" berhasil diterapkan ke ${eligibleStudents.length} santri (${scopeLabel}).${
           skippedCount > 0
             ? ` (${skippedCount} santri RESIDU dilewati karena belum boleh tayang/cetak rapor).`
             : ''
@@ -188,6 +195,34 @@ export const ReleasePrintWaPage: React.FC = () => {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleApplyBulkStatus = async () => {
+    if (!selectedClassId) return;
+    await applyBulkStatusToStudents(activeStudents, `kelas ${currentClass?.name ?? ''}`);
+  };
+
+  const handleApplyBulkStatusAllClasses = async () => {
+    if (!activePeriod || visibleClasses.length === 0) return;
+    const visibleClassIds = new Set(visibleClasses.map((c) => c.id));
+    const allVisibleActiveStudents = students.filter(
+      (s) => s.active_status === 'AKTIF' && visibleClassIds.has(s.class_id)
+    );
+    if (allVisibleActiveStudents.length === 0) return;
+
+    const statusLabel = statusMap.get(bulkStatusCode)?.title ?? bulkStatusCode;
+    if (
+      !window.confirm(
+        `Terapkan status "${statusLabel}" ke seluruh ${allVisibleActiveStudents.length} santri aktif di semua kelas (${visibleClasses.length} kelas)?`
+      )
+    ) {
+      return;
+    }
+
+    await applyBulkStatusToStudents(
+      allVisibleActiveStudents,
+      `semua ${visibleClasses.length} kelas`
+    );
   };
 
   const handleIndividualStatusChange = async (student: Student, nextCode: string) => {
@@ -505,8 +540,19 @@ export const ReleasePrintWaPage: React.FC = () => {
                   onClick={handleApplyBulkStatus}
                   className="px-3.5 py-1.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold disabled:opacity-50 shrink-0"
                 >
-                  Terapkan ke Semua
+                  Terapkan ke Kelas Ini
                 </button>
+                {visibleClasses.length > 1 && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleApplyBulkStatusAllClasses}
+                    className="px-3.5 py-1.5 rounded-lg bg-whi-soft hover:bg-emerald-100 text-whi-dark border border-emerald-300 text-xs sm:text-sm font-semibold disabled:opacity-50 shrink-0"
+                    title={`Terapkan ke seluruh santri aktif di ${visibleClasses.length} kelas`}
+                  >
+                    Set Tayang Semua Kelas ({visibleClasses.length})
+                  </button>
+                )}
               </div>
 
               {/* Cari nama / NIS santri manual */}

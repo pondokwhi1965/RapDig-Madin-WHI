@@ -80,7 +80,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-gradient-to-b from-[#09351a] via-[#0d4723] to-[#146632] text-white w-[260px] select-none border-r border-emerald-900/40 shadow-xl">
-      <div className="px-4 py-4 border-b border-white/10 bg-[#062411]/45 flex items-center justify-between gap-2">
+      <div className="px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-4 border-b border-white/10 bg-[#062411]/45 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
             src="/pwa-192x192.png"
@@ -105,7 +105,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
+      <nav className="flex-1 overflow-y-auto px-3 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-1.5">
         <NavLink to="/admin" end className={linkClass} onClick={onCloseMobile}>
           <LayoutDashboard className="w-4 h-4 shrink-0" />
           <span>Dashboard</span>

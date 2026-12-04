@@ -21,24 +21,24 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleMobileMenu }) 
     .toUpperCase();
 
   return (
-    <header className="eco-glass border-b border-[#d5e8d8] px-4 lg:px-6 py-3 flex items-center justify-between gap-4 sticky top-0 z-20">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="eco-glass border-b border-[#d5e8d8] px-3 sm:px-4 lg:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           type="button"
           onClick={onToggleMobileMenu}
-          className="lg:hidden p-2 rounded-xl text-[#3f493f] hover:bg-whi-soft hover:text-whi-dark transition-colors"
+          className="lg:hidden p-2 rounded-xl text-[#3f493f] hover:bg-whi-soft hover:text-whi-dark transition-colors shrink-0"
           aria-label="Buka menu navigasi"
         >
           <Menu className="w-5 h-5" />
         </button>
 
-        <div className="flex items-center gap-2 bg-gradient-to-r from-[#e8f4e8] to-[#f0f5f0] text-whi-dark px-3.5 py-1.5 rounded-full border border-[#d5e8d8] text-xs sm:text-sm font-semibold shadow-2xs">
+        <div className="flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-[#e8f4e8] to-[#f0f5f0] text-whi-dark px-2.5 sm:px-3.5 py-1.5 rounded-full border border-[#d5e8d8] text-[11px] sm:text-sm font-semibold shadow-2xs min-w-0 max-w-[155px] sm:max-w-none">
           <span className="w-2 h-2 rounded-full bg-whi-accent shrink-0" />
-          <CalendarDays className="w-4 h-4 text-whi-primary shrink-0" />
+          <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-whi-primary shrink-0" />
           <span className="truncate">
             {activePeriod
-              ? `TP ${activePeriod.academic_year} • Semester ${activePeriod.semester}`
-              : 'Belum ada periode aktif'}
+              ? `TP ${activePeriod.academic_year} • Smt ${activePeriod.semester}`
+              : 'Belum ada periode'}
           </span>
         </div>
       </div>
@@ -71,10 +71,11 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleMobileMenu }) 
         <button
           type="button"
           onClick={() => logout()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#ffdad6]/70 hover:bg-[#ffdad6] text-[#93000a] border border-[#ba1a1a]/20 text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5"
+          className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#ffdad6]/70 hover:bg-[#ffdad6] text-[#93000a] border border-[#ba1a1a]/20 text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 shrink-0"
+          title="Logout"
         >
           <LogOut className="w-3.5 h-3.5" />
-          <span>Logout</span>
+          <span className="hidden sm:inline">Logout</span>
         </button>
       </div>
     </header>

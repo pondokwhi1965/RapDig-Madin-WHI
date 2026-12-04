@@ -16,7 +16,7 @@ export const AdminLayout: React.FC = () => {
         <div className="no-print">
           <AdminHeader onToggleMobileMenu={() => setMobileOpen((v) => !v)} />
         </div>
-        <main className="flex-1 p-4 lg:p-6 max-w-7xl w-full mx-auto">
+        <main className="flex-1 px-3 sm:px-4 lg:p-6 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] max-w-7xl w-full mx-auto">
           <div key={location.pathname} className="animate-fade-up">
             <Outlet />
           </div>

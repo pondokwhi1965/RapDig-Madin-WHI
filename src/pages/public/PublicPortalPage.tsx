@@ -491,7 +491,7 @@ export const PublicPortalPage: React.FC = () => {
           }
       }
     >
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-6 sm:py-10 no-print">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:py-10 no-print">
         {/* Top Bar 1 Kotak: Logo Aplikasi + RapDig di kiri, Login Admin di kanan */}
         <div
           className={`mx-auto mb-5 eco-card rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 ${

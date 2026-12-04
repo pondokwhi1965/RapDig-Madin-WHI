@@ -100,7 +100,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
       <style>{`@media print { @page { size: ${pageSizeCss}; margin: ${marginMm}mm; } }`}</style>
 
       {/* Toolbar (sembunyi saat print) */}
-      <div className="no-print sticky top-0 z-20 bg-gradient-to-r from-[#09351a] via-[#0f5228] to-[#1a7a3b] text-white px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg border-b border-white/10">
+      <div className="no-print sticky top-0 z-20 bg-gradient-to-r from-[#09351a] via-[#0f5228] to-[#1a7a3b] text-white px-4 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 flex flex-wrap items-center justify-between gap-3 shadow-lg border-b border-white/10">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
             <FileText className="w-5 h-5 text-[#a6f94b]" />
@@ -231,7 +231,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
       </div>
 
       {/* Konten Halaman Cetak */}
-      <div className="mx-auto p-4 sm:p-8 flex flex-col items-center gap-8 print-only-container">
+      <div className="mx-auto p-4 sm:p-8 pb-[calc(2rem+env(safe-area-inset-bottom))] flex flex-col items-center gap-8 print-only-container">
         <div
           ref={sheetsContainerRef}
           className={`w-full space-y-8 origin-top transition-transform duration-150 print:transform-none print:max-w-none print:space-y-0 ${getReportStyleClasses(layoutSettings)}`}

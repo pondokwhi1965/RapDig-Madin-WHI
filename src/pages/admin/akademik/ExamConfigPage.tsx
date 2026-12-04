@@ -314,7 +314,7 @@ export const ExamConfigPage: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-slate-600 mt-1.5 pl-6">
-                Nilai akhir dihitung dari jumlah seluruh nilai komponen aktif dibagi jumlah komponen aktif (contoh default: (Musyafahah + Kitabah) / 2).
+                Nilai akhir dihitung dari jumlah seluruh nilai komponen aktif dibagi jumlah komponen aktif (contoh default: (Musyafahah + Katabah) / 2).
               </p>
             </label>
 
@@ -351,7 +351,7 @@ export const ExamConfigPage: React.FC = () => {
             <div>
               <h2 className="font-bold text-slate-900">2. Jenis Ujian</h2>
               <p className="text-xs text-slate-500">
-                Aktifkan jenis ujian yang digunakan pada periode ini (misal: Musyafahah, Kitabah, UH).
+                Aktifkan jenis ujian yang digunakan pada periode ini (misal: Musyafahah, Katabah, UH).
               </p>
             </div>
             {mode === 'WEIGHTED' && (
@@ -483,7 +483,7 @@ export const ExamConfigPage: React.FC = () => {
                 className="w-4 h-4 accent-[#0f4624] rounded"
               />
               <span className="text-xs font-medium text-slate-800">
-                Tampilkan rincian nilai Jenis Ujian (Musyafahah, Kitabah, UH, dll.) di Transkrip Rapor
+                Tampilkan rincian nilai Jenis Ujian (Musyafahah, Katabah, UH, dll.) di Transkrip Rapor
               </span>
             </label>
           </div>

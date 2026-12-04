@@ -502,6 +502,28 @@ export class LocalRepository implements IDataRepository {
       }
     }
 
+    // Standardize label Kitabah -> Katabah on existing exam_settings & report_status_masters
+    let labelUpdated = false;
+    for (const es of db.data.exam_settings) {
+      for (const comp of es.components) {
+        if (comp.code === 'KITABAH' && /kitabah/i.test(comp.label)) {
+          comp.label = 'Katabah';
+          labelUpdated = true;
+        }
+      }
+    }
+    for (const st of db.data.report_status_masters) {
+      if (st.code === 'TAHAP_KITABAH' && /kitabah/i.test(st.title)) {
+        st.title = 'Masih Tahap Ujian Katabah';
+        st.message_body = 'Santri yang bersangkutan masih dalam proses penyelesaian ujian tulis (Katabah).';
+        st.action_instruction = 'Mohon menunggu hingga ujian Katabah selesai dan nilai direkap oleh pengurus Madin.';
+        labelUpdated = true;
+      }
+    }
+    if (labelUpdated) {
+      this.writeDb(db);
+    }
+
     if (
       db.seeded &&
       db.data.classes.length > 0 &&

@@ -1048,78 +1048,39 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                 </div>
               ) : (
                 <>
-                  {/* Baris Pilih Mapel & Tombol Ekspor/Impor */}
-                  <div className="bg-white rounded-xl border border-emerald-100 p-4 shadow-xs space-y-3">
-                    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                      <div className="flex flex-wrap gap-2">
-                        {classSubjects.map((sub) => {
-                          const filledCount = activeStudents.filter((st) => {
-                            const g = periodClassGrades.find(
-                              (gr) => gr.student_id === st.id && gr.subject_id === sub.id
-                            );
-                            return g && g.final_score !== null;
-                          }).length;
-                          const selected = sub.id === selectedSubjectId;
-
-                          return (
-                            <button
-                              key={sub.id}
-                              type="button"
-                              onClick={() => setSelectedSubjectId(sub.id)}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                                selected
-                                  ? 'bg-whi-dark text-white border-whi-dark'
-                                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-whi-soft'
-                              }`}
-                            >
-                              <span>{formatSubjectDisplayName(sub)}</span>
-                              <span
-                                className={`ml-1.5 px-1.5 py-0.5 rounded text-[10px] ${
-                                  selected
-                                    ? 'bg-emerald-700 text-emerald-100'
-                                    : 'bg-white text-slate-500'
-                                }`}
-                              >
-                                {filledCount}/{activeStudents.length}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setShowExportPanel((v) => !v)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-200 bg-white hover:bg-whi-soft text-whi-dark text-xs font-semibold"
-                        >
-                          <FileDown className="w-4 h-4" />
-                          <span>Ekspor (1 / Multi-Mapel)</span>
-                        </button>
-
-                        <input
-                          ref={gradeFileInputRef}
-                          type="file"
-                          accept=".xlsx,.xls,.csv"
-                          onChange={handleImportGradeFile}
-                          className="hidden"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => gradeFileInputRef.current?.click()}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-300 bg-whi-soft hover:bg-emerald-100 text-whi-dark text-xs font-semibold"
-                        >
-                          <FileUp className="w-4 h-4" />
-                          <span>Impor Nilai XLSX/CSV</span>
-                        </button>
-                      </div>
+                  {/* Baris 1 Tombol Pop-up Import / Ekspor Nilai */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-xs text-slate-600">
+                      Mapel aktif:{' '}
+                      <strong className="text-whi-dark">
+                        {selectedSubject ? formatSubjectDisplayName(selectedSubject) : '—'}
+                      </strong>
                     </div>
 
-                    {showExportPanel && (
-                      <div className="pt-3 border-t border-slate-100 space-y-3">
-                        <div className="flex items-center justify-between">
-                          <p className="text-xs font-semibold text-slate-700">
-                            Centang 1 atau beberapa mata pelajaran yang ingin diekspor:
+                    <button
+                      type="button"
+                      onClick={() => setShowExportPanel(true)}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#1b7e3c]/40 bg-white hover:bg-[#e8f4e8] text-[#0f4624] text-xs sm:text-sm font-semibold shadow-2xs transition-all"
+                    >
+                      <FileSpreadsheet className="w-4 h-4 text-[#1b7e3c]" />
+                      <span>Import / Ekspor Nilai</span>
+                    </button>
+                  </div>
+
+                  {/* Pop-up Pilihan Import & Ekspor Nilai */}
+                  <EcoModal
+                    open={showExportPanel}
+                    onClose={() => setShowExportPanel(false)}
+                    title="Import & Ekspor Nilai Ujian"
+                    subtitle={`Kelas ${currentClass.name} (${activeStudents.length} santri aktif)`}
+                    icon={<FileSpreadsheet className="w-5 h-5 text-[#a6f94b] shrink-0" />}
+                    maxWidthClass="max-w-2xl"
+                  >
+                    <div className="space-y-4">
+                      <div className="rounded-xl bg-[#f6fbf6] border border-[#d5e8d8] p-4 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-bold uppercase tracking-wider text-[#0f4624]">
+                            1. Ekspor Nilai (1 atau Multi-Mapel)
                           </p>
                           <div className="flex gap-2 text-xs">
                             <button
@@ -1140,11 +1101,12 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                             </button>
                           </div>
                         </div>
-                        <div className="flex flex-wrap gap-2">
+
+                        <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
                           {classSubjects.map((sub) => (
                             <label
                               key={sub.id}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#d5e8d8] bg-white text-xs cursor-pointer"
                             >
                               <input
                                 type="checkbox"
@@ -1156,25 +1118,57 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                             </label>
                           ))}
                         </div>
-                        <div className="flex gap-2">
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <button
                             type="button"
                             onClick={() => handleExportGrades('xlsx')}
-                            className="px-3.5 py-1.5 rounded-lg bg-whi-primary text-white text-xs font-semibold"
+                            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-whi-primary text-white text-xs font-semibold"
                           >
-                            Unduh XLSX ({exportSubjectIds.length} Mapel)
+                            <FileDown className="w-4 h-4" />
+                            <span>Unduh XLSX ({exportSubjectIds.length} Mapel)</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleExportGrades('csv')}
-                            className="px-3.5 py-1.5 rounded-lg border border-emerald-300 text-whi-dark text-xs font-semibold"
+                            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#d5e8d8] hover:bg-[#e8f4e8] text-[#0f4624] text-xs font-semibold"
                           >
-                            Unduh CSV ({exportSubjectIds.length} Mapel)
+                            <FileDown className="w-4 h-4 text-[#1b7e3c]" />
+                            <span>Unduh CSV ({exportSubjectIds.length} Mapel)</span>
                           </button>
                         </div>
                       </div>
-                    )}
-                  </div>
+
+                      <div className="rounded-xl bg-[#f6fbf6] border border-[#d5e8d8] p-4 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-bold uppercase tracking-wider text-[#0f4624]">
+                            2. Impor Massal Nilai (.XLSX / .CSV)
+                          </p>
+                          <input
+                            ref={gradeFileInputRef}
+                            type="file"
+                            accept=".xlsx,.xls,.csv"
+                            onChange={(e) => {
+                              handleImportGradeFile(e);
+                              setShowExportPanel(false);
+                            }}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => gradeFileInputRef.current?.click()}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs font-semibold shadow-xs"
+                          >
+                            <FileUp className="w-4 h-4" />
+                            <span>Pilih File Excel / CSV</span>
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-slate-600">
+                          Gunakan file template hasil Ekspor di atas agar kolom NIS dan jenis ujian otomatis cocok.
+                        </p>
+                      </div>
+                    </div>
+                  </EcoModal>
 
                   {/* Pratinjau Impor Nilai */}
                   {gradeImportPreview && (

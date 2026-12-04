@@ -1,9 +1,63 @@
-import React, { useMemo, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Edit3, Eye, Plus, Trash2, UsersRound, X } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  BookOpenCheck,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  Edit3,
+  Eye,
+  FileDown,
+  FileSpreadsheet,
+  FileUp,
+  GraduationCap,
+  Plus,
+  Search,
+  Trash2,
+  UsersRound,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
+import { EcoModal } from '../../../components/shared/EcoModal';
 import type { ClassGenderCategory, ClassRoom } from '../../../types';
+import {
+  downloadStudentTemplate,
+  downloadSubjectTemplate,
+  exportStudentsToSpreadsheet,
+  exportSubjectsToSpreadsheet,
+  parseStudentImportFile,
+  parseSubjectImportFile,
+  type StudentImportPreviewRow,
+  type SubjectImportPreviewRow,
+} from '../../../utils/excelHelper';
+
+const ID_MONTHS = [
+  'JANUARI',
+  'FEBRUARI',
+  'MARET',
+  'APRIL',
+  'MEI',
+  'JUNI',
+  'JULI',
+  'AGUSTUS',
+  'SEPTEMBER',
+  'OKTOBER',
+  'NOVEMBER',
+  'DESEMBER',
+];
+
+function formatBirthInfo(place: string | null, dateStr: string | null): string {
+  let formattedDate = dateStr ?? '';
+  if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const [y, m, d] = dateStr.split('-');
+    const monthName = ID_MONTHS[Number(m) - 1] ?? m;
+    formattedDate = `${Number(d)} ${monthName} ${y}`;
+  }
+  if (place && formattedDate) return `${place}, ${formattedDate}`;
+  return place || formattedDate || '—';
+}
 
 const GENDER_BADGE_MAP: Record<ClassGenderCategory, { label: string; className: string }> = {
   PUTRA: {
@@ -22,7 +76,7 @@ const GENDER_BADGE_MAP: Record<ClassGenderCategory, { label: string; className: 
 
 export const ClassMasterPage: React.FC = () => {
   const { role } = useAuth();
-  const { classes, students, subjects, refresh } = useAppData();
+  const { activePeriod, classes, students, subjects, homeroomTeachers, refresh } = useAppData();
   const isSuperAdmin = role === 'SUPER_ADMIN';
 
   const sortedClasses = useMemo(
@@ -31,6 +85,16 @@ export const ClassMasterPage: React.FC = () => {
   );
 
   const [selectedClass, setSelectedClass] = useState<ClassRoom | null>(null);
+  const [previewTab, setPreviewTab] = useState<'students' | 'subjects'>('students');
+  const [previewSearch, setPreviewSearch] = useState('');
+  const [showTabIoModal, setShowTabIoModal] = useState(false);
+  const [studentImportPreview, setStudentImportPreview] = useState<StudentImportPreviewRow[] | null>(null);
+  const [subjectImportPreview, setSubjectImportPreview] = useState<SubjectImportPreviewRow[] | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [modalFeedback, setModalFeedback] = useState<string | null>(null);
+  const studentIoRef = useRef<HTMLInputElement>(null);
+  const subjectIoRef = useRef<HTMLInputElement>(null);
+
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<ClassRoom | null>(null);
 
@@ -265,162 +329,522 @@ export const ClassMasterPage: React.FC = () => {
         </form>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-emerald-100/90 overflow-hidden shadow-xs">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50/90 border-b border-slate-200 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="py-3 px-4">Urutan</th>
-                <th className="py-3 px-4">Nama Kelas</th>
-                <th className="py-3 px-4">Gender / Kategori</th>
-                <th className="py-3 px-3 text-center">Santri</th>
-                <th className="py-3 px-4 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {sortedClasses.map((c, idx) => {
-                const count = students.filter(
-                  (s) => s.class_id === c.id && s.active_status === 'AKTIF'
-                ).length;
-                const badge = GENDER_BADGE_MAP[c.gender_category ?? 'CAMPUR'];
-                return (
-                  <tr
-                    key={c.id}
-                    className={`hover:bg-whi-soft/40 ${
-                      selectedClass?.id === c.id ? 'bg-whi-soft/70' : ''
-                    }`}
-                  >
-                    <td className="py-3 px-4">
-                      <div className="inline-flex items-center gap-2">
-                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold text-xs">
-                          {c.sort_order}
-                        </span>
-                        {isSuperAdmin && (
-                          <div className="flex flex-col leading-none">
-                            <button
-                              type="button"
-                              onClick={() => handleMoveOrder(idx, -1)}
-                              disabled={idx === 0}
-                              className="text-slate-400 hover:text-whi-primary disabled:opacity-30"
-                              title="Geser ke atas"
-                            >
-                              <ChevronUp className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleMoveOrder(idx, 1)}
-                              disabled={idx === sortedClasses.length - 1}
-                              className="text-slate-400 hover:text-whi-primary disabled:opacity-30"
-                              title="Geser ke bawah"
-                            >
-                              <ChevronDown className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 font-semibold text-slate-800">
-                      {c.name}
-                      {c.is_final_grade && (
-                        <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">
-                          Kelas Akhir
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`inline-block px-3 py-1 rounded-full text-[11px] font-semibold tracking-wide ${badge.className}`}
-                      >
-                        {badge.label}
+      <div className="eco-card rounded-2xl overflow-hidden">
+        <table className="w-full text-sm text-left">
+          <thead className="bg-slate-50/90 border-b border-slate-200 text-xs uppercase text-slate-500">
+            <tr>
+              <th className="py-3 px-4">Urutan</th>
+              <th className="py-3 px-4">Nama Kelas</th>
+              <th className="py-3 px-4">Gender / Kategori</th>
+              <th className="py-3 px-3 text-center">Santri</th>
+              <th className="py-3 px-3 text-center">Mapel</th>
+              <th className="py-3 px-4 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {sortedClasses.map((c, idx) => {
+              const count = students.filter(
+                (s) => s.class_id === c.id && s.active_status === 'AKTIF'
+              ).length;
+              const subjCount = subjects.filter((s) => s.class_id === c.id).length;
+              const badge = GENDER_BADGE_MAP[c.gender_category ?? 'CAMPUR'];
+              return (
+                <tr
+                  key={c.id}
+                  className={`transition-colors hover:bg-[#f6fbf6] ${
+                    selectedClass?.id === c.id ? 'bg-[#e8f4e8]/60' : ''
+                  }`}
+                >
+                  <td className="py-3 px-4">
+                    <div className="inline-flex items-center gap-2">
+                      <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#e8f4e8] border border-[#d5e8d8] text-[#0f4624] font-semibold text-xs">
+                        {c.sort_order}
                       </span>
-                    </td>
-                    <td className="py-3 px-3 text-center font-medium">{count}</td>
-                    <td className="py-3 px-4 text-right space-x-1">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedClass(c)}
-                        className="p-1.5 rounded-lg text-whi-primary hover:bg-whi-soft"
-                        title="Lihat detail anggota & mapel"
-                      >
-                        <Eye className="w-4 h-4" />
-                      </button>
                       {isSuperAdmin && (
-                        <>
+                        <div className="flex flex-col leading-none">
                           <button
                             type="button"
-                            onClick={() => openEdit(c)}
-                            className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100"
+                            onClick={() => handleMoveOrder(idx, -1)}
+                            disabled={idx === 0}
+                            className="text-slate-400 hover:text-whi-primary disabled:opacity-30"
+                            title="Geser ke atas"
                           >
-                            <Edit3 className="w-4 h-4" />
+                            <ChevronUp className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDelete(c)}
-                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                            onClick={() => handleMoveOrder(idx, 1)}
+                            disabled={idx === sortedClasses.length - 1}
+                            className="text-slate-400 hover:text-whi-primary disabled:opacity-30"
+                            title="Geser ke bawah"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </td>
+                  <td className="py-3 px-4 font-semibold text-slate-800">
+                    {c.name}
+                    {c.is_final_grade && (
+                      <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">
+                        Kelas Akhir
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-3 px-4">
+                    <span
+                      className={`inline-block px-3 py-1 rounded-full text-[11px] font-semibold tracking-wide ${badge.className}`}
+                    >
+                      {badge.label}
+                    </span>
+                  </td>
+                  <td className="py-3 px-3 text-center font-semibold text-[#1b7e3c]">{count}</td>
+                  <td className="py-3 px-3 text-center font-medium text-slate-600">{subjCount}</td>
+                  <td className="py-3 px-4 text-right space-x-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedClass(c);
+                        setPreviewTab('students');
+                        setPreviewSearch('');
+                        setModalFeedback(null);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#1b7e3c] hover:bg-[#e8f4e8] text-xs font-semibold transition-colors"
+                      title="Lihat rincian siswa & mapel"
+                    >
+                      <Eye className="w-4 h-4" />
+                      <span className="hidden sm:inline">Pratinjau</span>
+                    </button>
+                    {isSuperAdmin && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openEdit(c)}
+                          className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100"
+                          title="Edit Kelas"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(c)}
+                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                          title="Hapus Kelas"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Pop-up Rincian Kelas (Data Siswa & Data Mapel) */}
+      <EcoModal
+        open={Boolean(selectedClass)}
+        onClose={() => {
+          setSelectedClass(null);
+          setShowTabIoModal(false);
+          setStudentImportPreview(null);
+          setSubjectImportPreview(null);
+          setModalFeedback(null);
+        }}
+        title="Rincian Kelas"
+        subtitle={selectedClass ? `${selectedClass.name} • TP ${activePeriod?.academic_year ?? ''}` : undefined}
+        icon={<UsersRound className="w-5 h-5 text-[#a6f94b] shrink-0" />}
+        maxWidthClass="max-w-5xl"
+      >
+        {selectedClass && (() => {
+          const orderedStudents = [...previewStudents].sort((a, b) =>
+            a.full_name.localeCompare(b.full_name)
+          );
+          const orderedSubjects = [...previewSubjects].sort((a, b) => a.sort_order - b.sort_order);
+          const q = previewSearch.trim().toLowerCase();
+          const filteredClassStudents = q
+            ? orderedStudents.filter(
+                (s) => s.full_name.toLowerCase().includes(q) || s.nis.includes(q)
+              )
+            : orderedStudents;
+          const activeHomeroom = homeroomTeachers.find(
+            (h) => h.class_id === selectedClass.id && h.period_id === activePeriod?.id && h.is_active
+          );
+          const badge = GENDER_BADGE_MAP[selectedClass.gender_category ?? 'CAMPUR'];
+
+          return (
+            <div className="space-y-4">
+              {/* Ringkasan Header Rincian Kelas */}
+              <div className="rounded-2xl bg-[#f6fbf6] border border-[#d5e8d8] p-4 grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#4d6a55]">NAMA KELAS</p>
+                  <p className="font-extrabold text-sm text-[#0f2617] mt-0.5">{selectedClass.name}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#4d6a55]">KATEGORI GENDER</p>
+                  <span className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${badge.className}`}>
+                    {badge.label}
+                  </span>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#4d6a55]">WALI KELAS</p>
+                  <p className="font-semibold text-xs text-[#0f2617] mt-1">
+                    {activeHomeroom?.teacher_name || '—'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#4d6a55]">JUMLAH SANTRI</p>
+                  <p className="font-extrabold text-sm text-[#1b7e3c] mt-0.5">
+                    {orderedStudents.length} Santri
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#4d6a55]">JUMLAH MAPEL</p>
+                  <p className="font-extrabold text-sm text-[#0f4624] mt-0.5">
+                    {orderedSubjects.length} Mapel
+                  </p>
+                </div>
+              </div>
+
+              {modalFeedback && (
+                <div className="p-3 rounded-xl bg-[#e4f7d3] border border-[#d5e8d8] text-[#0f4624] text-xs font-semibold">
+                  {modalFeedback}
+                </div>
+              )}
+
+              {/* Tab Switcher + Tombol Import/Ekspor */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d5e8d8] pb-3">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreviewTab('students');
+                      setShowTabIoModal(false);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                      previewTab === 'students'
+                        ? 'bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white shadow-xs'
+                        : 'bg-white border border-[#d5e8d8] text-[#3f493f] hover:bg-[#e8f4e8]'
+                    }`}
+                  >
+                    <GraduationCap className="w-4 h-4" />
+                    <span>Data Siswa ({orderedStudents.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreviewTab('subjects');
+                      setShowTabIoModal(false);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                      previewTab === 'subjects'
+                        ? 'bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white shadow-xs'
+                        : 'bg-white border border-[#d5e8d8] text-[#3f493f] hover:bg-[#e8f4e8]'
+                    }`}
+                  >
+                    <BookOpenCheck className="w-4 h-4" />
+                    <span>Data Mapel &amp; Pengampu ({orderedSubjects.length})</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {previewTab === 'students' && (
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={previewSearch}
+                        onChange={(e) => setPreviewSearch(e.target.value)}
+                        placeholder="Cari santri / NIS..."
+                        className="pl-8 pr-2.5 py-1.5 rounded-xl border border-[#d5e8d8] text-xs w-44 focus:outline-none focus:border-[#1b7e3c]"
+                      />
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowTabIoModal((v) => !v);
+                      setStudentImportPreview(null);
+                      setSubjectImportPreview(null);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#1b7e3c]/40 bg-white hover:bg-[#e8f4e8] text-[#0f4624] text-xs font-semibold transition-colors"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-[#1b7e3c]" />
+                    <span>Import / Ekspor</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Panel Import / Ekspor untuk Tab Aktif */}
+              {showTabIoModal && (
+                <div className="rounded-xl bg-[#f6fbf6] border border-[#d5e8d8] p-4 space-y-3 animate-scale-in">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-[#0f4624] uppercase tracking-wider">
+                      {previewTab === 'students'
+                        ? `Import / Ekspor Siswa — ${selectedClass.name}`
+                        : `Import / Ekspor Mapel — ${selectedClass.name}`}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(['xlsx', 'csv'] as const).map((fmt) => (
+                        <button
+                          key={`exp-${fmt}`}
+                          type="button"
+                          onClick={() => {
+                            const slug = selectedClass.name.replace(/\s+/g, '_').toLowerCase();
+                            if (previewTab === 'students') {
+                              exportStudentsToSpreadsheet(orderedStudents, classes, `santri_${slug}`, fmt);
+                            } else {
+                              exportSubjectsToSpreadsheet(orderedSubjects, classes, `mapel_${slug}`, fmt);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-[#d5e8d8] hover:bg-[#e8f4e8] text-[#0f4624] text-xs font-semibold"
+                        >
+                          <FileDown className="w-3.5 h-3.5 text-[#1b7e3c]" />
+                          <span>Ekspor .{fmt.toUpperCase()}</span>
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          previewTab === 'students'
+                            ? downloadStudentTemplate(classes, 'xlsx')
+                            : downloadSubjectTemplate(classes, 'xlsx')
+                        }
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-[#d5e8d8] hover:bg-[#e8f4e8] text-[#3f493f] text-xs font-semibold"
+                      >
+                        <Download className="w-3.5 h-3.5 text-[#1b7e3c]" />
+                        <span>Template .XLSX</span>
+                      </button>
+
+                      {isSuperAdmin && (
+                        <>
+                          <input
+                            ref={previewTab === 'students' ? studentIoRef : subjectIoRef}
+                            type="file"
+                            accept=".xlsx,.xls,.csv"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              if (previewTab === 'students') {
+                                const rows = await parseStudentImportFile(file, classes);
+                                setStudentImportPreview(
+                                  rows.map((r) =>
+                                    r.normalizedStudent && !r.normalizedStudent.class_id
+                                      ? {
+                                          ...r,
+                                          className: selectedClass.name,
+                                          normalizedStudent: {
+                                            ...r.normalizedStudent,
+                                            class_id: selectedClass.id,
+                                          },
+                                        }
+                                      : r
+                                  )
+                                );
+                              } else {
+                                const rows = await parseSubjectImportFile(file, classes);
+                                setSubjectImportPreview(rows);
+                              }
+                              e.target.value = '';
+                            }}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              (previewTab === 'students' ? studentIoRef : subjectIoRef).current?.click()
+                            }
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs font-semibold"
+                          >
+                            <FileUp className="w-3.5 h-3.5" />
+                            <span>Impor File</span>
                           </button>
                         </>
                       )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                  </div>
 
-        <div className="bg-white rounded-2xl border border-emerald-100/90 p-5 shadow-xs">
-          <h2 className="font-bold text-slate-800 mb-3">
-            {selectedClass ? `Pratinjau: ${selectedClass.name}` : 'Pratinjau Kelas'}
-          </h2>
-          {!selectedClass ? (
-            <p className="text-xs text-slate-500">
-              Klik ikon mata pada salah satu kelas untuk melihat daftar santri aktif dan mata pelajaran.
-            </p>
-          ) : (
-            <div className="space-y-4 text-xs">
-              <div>
-                <p className="font-semibold text-whi-dark mb-1.5">
-                  Santri Aktif ({previewStudents.length})
-                </p>
-                {previewStudents.length === 0 ? (
-                  <p className="text-slate-400 italic">Belum ada santri aktif di kelas ini.</p>
-                ) : (
-                  <ul className="space-y-1 max-h-48 overflow-y-auto">
-                    {previewStudents.map((s) => (
-                      <li key={s.id} className="flex justify-between py-1 border-b border-slate-100">
-                        <span className="font-medium text-slate-800">{s.full_name}</span>
-                        <span className="font-mono text-slate-500">{s.nis}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+                  {previewTab === 'students' && studentImportPreview && (
+                    <div className="space-y-2">
+                      <p className="text-xs text-slate-600">
+                        Siap impor: <strong className="text-[#1b7e3c]">{studentImportPreview.filter((r) => r.validToImport).length}</strong> dari {studentImportPreview.length} baris.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={importing || studentImportPreview.filter((r) => r.validToImport).length === 0}
+                        onClick={async () => {
+                          setImporting(true);
+                          try {
+                            const items = studentImportPreview
+                              .filter((r) => r.validToImport && r.normalizedStudent)
+                              .map((r) => r.normalizedStudent!);
+                            const res = await dataRepository.batchUpsert(
+                              'students',
+                              items,
+                              (ex, inc) => ex.nis === inc.nis
+                            );
+                            setModalFeedback(`Impor santri selesai: ${res.inserted} baru, ${res.updated} diperbarui.`);
+                            setStudentImportPreview(null);
+                            setShowTabIoModal(false);
+                            await refresh();
+                          } finally {
+                            setImporting(false);
+                          }
+                        }}
+                        className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs font-semibold disabled:opacity-50"
+                      >
+                        {importing ? 'Menyimpan...' : 'Simpan Data Siswa'}
+                      </button>
+                    </div>
+                  )}
 
-              <div>
-                <p className="font-semibold text-whi-dark mb-1.5">
-                  Mapel & Kitab ({previewSubjects.length})
-                </p>
-                {previewSubjects.length === 0 ? (
-                  <p className="text-slate-400 italic">Belum ada mata pelajaran terpetakan.</p>
-                ) : (
-                  <ul className="space-y-1">
-                    {previewSubjects.map((m) => (
-                      <li key={m.id} className="py-1 border-b border-slate-100">
-                        <span className="font-medium text-slate-800">{m.subject_name}</span>
-                        {m.kitab_name && (
-                          <span className="text-slate-500"> — Kitab {m.kitab_name}</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+                  {previewTab === 'subjects' && subjectImportPreview && (
+                    <div className="space-y-2">
+                      <p className="text-xs text-slate-600">
+                        Siap impor: <strong className="text-[#1b7e3c]">{subjectImportPreview.filter((r) => r.validToImport).length}</strong> dari {subjectImportPreview.length} baris.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={importing || subjectImportPreview.filter((r) => r.validToImport).length === 0}
+                        onClick={async () => {
+                          setImporting(true);
+                          try {
+                            const items = subjectImportPreview
+                              .filter((r) => r.validToImport && r.payload)
+                              .map((r) => r.payload!);
+                            const res = await dataRepository.batchUpsert(
+                              'subjects',
+                              items,
+                              (ex, inc) =>
+                                ex.class_id === inc.class_id &&
+                                ex.subject_name.toUpperCase() === (inc.subject_name ?? '').toUpperCase() &&
+                                (ex.kitab_name ?? '').toUpperCase() === (inc.kitab_name ?? '').toUpperCase()
+                            );
+                            setModalFeedback(`Impor mapel selesai: ${res.inserted} baru, ${res.updated} diperbarui.`);
+                            setSubjectImportPreview(null);
+                            setShowTabIoModal(false);
+                            await refresh();
+                          } finally {
+                            setImporting(false);
+                          }
+                        }}
+                        className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs font-semibold disabled:opacity-50"
+                      >
+                        {importing ? 'Menyimpan...' : 'Simpan Data Mapel'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Konten Tab 1: Data Siswa */}
+              {previewTab === 'students' && (
+                <div className="overflow-x-auto border border-[#d5e8d8] rounded-xl max-h-[48vh]">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-[#f0f5f0] border-b border-[#d5e8d8] text-[#3f493f] uppercase sticky top-0">
+                      <tr>
+                        <th className="py-2.5 px-3 w-12">No</th>
+                        <th className="py-2.5 px-3">NIS</th>
+                        <th className="py-2.5 px-3">NIK</th>
+                        <th className="py-2.5 px-3">Nama Santri</th>
+                        <th className="py-2.5 px-3">Tempat, Tgl Lahir</th>
+                        <th className="py-2.5 px-3">L/P</th>
+                        <th className="py-2.5 px-3">Desa / Alamat</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {filteredClassStudents.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="py-8 text-center text-slate-500">
+                            Belum ada santri aktif di kelas ini.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredClassStudents.map((s, idx) => (
+                          <tr key={s.id} className="hover:bg-[#f6fbf6]">
+                            <td className="py-2.5 px-3 font-semibold text-slate-500">{idx + 1}</td>
+                            <td className="py-2.5 px-3 font-mono font-bold text-slate-800">{s.nis}</td>
+                            <td className="py-2.5 px-3 font-mono text-slate-600">{s.nik || '—'}</td>
+                            <td className="py-2.5 px-3 font-bold text-[#0f2617]">{s.full_name}</td>
+                            <td className="py-2.5 px-3 text-slate-600">
+                              {formatBirthInfo(s.birth_place, s.birth_date)}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span
+                                className={`inline-flex items-center justify-center w-5 h-5 rounded text-[10px] font-bold ${
+                                  s.gender === 'L'
+                                    ? 'bg-blue-50 text-blue-600 border border-blue-200'
+                                    : 'bg-pink-50 text-pink-600 border border-pink-200'
+                                }`}
+                              >
+                                {s.gender}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600">
+                              {s.address_village || s.address_street || '—'}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Konten Tab 2: Data Mapel & Pengampu */}
+              {previewTab === 'subjects' && (
+                <div className="overflow-x-auto border border-[#d5e8d8] rounded-xl max-h-[48vh]">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-[#f0f5f0] border-b border-[#d5e8d8] text-[#3f493f] uppercase sticky top-0">
+                      <tr>
+                        <th className="py-2.5 px-3 w-12">No</th>
+                        <th className="py-2.5 px-3">Mata Pelajaran</th>
+                        <th className="py-2.5 px-3">Kitab</th>
+                        <th className="py-2.5 px-3">Guru / Pengampu</th>
+                        <th className="py-2.5 px-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {orderedSubjects.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="py-8 text-center text-slate-500">
+                            Belum ada mata pelajaran terpetakan di kelas ini.
+                          </td>
+                        </tr>
+                      ) : (
+                        orderedSubjects.map((m, idx) => (
+                          <tr key={m.id} className="hover:bg-[#f6fbf6]">
+                            <td className="py-2.5 px-3 font-semibold text-slate-500">{idx + 1}</td>
+                            <td className="py-2.5 px-3 font-bold text-[#0f2617]">{m.subject_name}</td>
+                            <td className="py-2.5 px-3 text-slate-700">{m.kitab_name || '—'}</td>
+                            <td className="py-2.5 px-3 font-semibold text-[#1b7e3c]">
+                              {m.teacher_name || '—'}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span
+                                className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  m.is_active
+                                    ? 'bg-[#e4f7d3] text-[#1b7e3c]'
+                                    : 'bg-slate-100 text-slate-500'
+                                }`}
+                              >
+                                {m.is_active ? 'Aktif' : 'Nonaktif'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </div>
+          );
+        })()}
+      </EcoModal>
     </div>
   );
 };

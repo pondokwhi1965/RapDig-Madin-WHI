@@ -249,3 +249,15 @@ button:active:not(:disabled) {
 .report-font-classic {
   font-family: 'Book Antiqua', Palatino, 'Palatino Linotype', Georgia, serif;
 }
+
+.report-font-verdana {
+  font-family: Verdana, Geneva, Tahoma, sans-serif;
+}
+
+.report-font-montserrat {
+  font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+}
+
+.report-font-poppins {
+  font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+}

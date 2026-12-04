@@ -20,7 +20,13 @@ export function getReportStyleClasses(layoutSettings: LayoutSettings | null): st
         ? 'report-font-cambria'
         : font === 'BOOK_ANTIQUE'
           ? 'report-font-classic'
-          : 'report-font-modern';
+          : font === 'VERDANA'
+            ? 'report-font-verdana'
+            : font === 'MONTSERRAT'
+              ? 'report-font-montserrat'
+              : font === 'POPPINS'
+                ? 'report-font-poppins'
+                : 'report-font-modern';
 
   return `${themeClass} ${fontClass}`;
 }

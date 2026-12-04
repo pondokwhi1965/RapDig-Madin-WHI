@@ -243,7 +243,14 @@ export interface TargetAspectConfig {
 }
 
 export type ReportDesignTheme = 'GREEN' | 'MONOCHROME' | 'NAVY' | 'GOLD';
-export type ReportFontFamily = 'MODERN' | 'TIMES' | 'CAMBRIA' | 'BOOK_ANTIQUE';
+export type ReportFontFamily =
+  | 'MODERN'
+  | 'TIMES'
+  | 'CAMBRIA'
+  | 'BOOK_ANTIQUE'
+  | 'VERDANA'
+  | 'MONTSERRAT'
+  | 'POPPINS';
 export type FooterTextAlign = 'left' | 'center' | 'right';
 
 export interface FooterTextStyle {

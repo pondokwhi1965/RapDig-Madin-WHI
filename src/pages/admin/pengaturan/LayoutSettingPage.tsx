@@ -627,6 +627,9 @@ export const LayoutSettingPage: React.FC = () => {
                       <option value="TIMES">Times New Roman</option>
                       <option value="CAMBRIA">Cambria</option>
                       <option value="BOOK_ANTIQUE">Book Antiqua (Klasik)</option>
+                      <option value="VERDANA">Verdana</option>
+                      <option value="MONTSERRAT">Montserrat</option>
+                      <option value="POPPINS">Poppins</option>
                     </select>
                   </div>
                 </div>

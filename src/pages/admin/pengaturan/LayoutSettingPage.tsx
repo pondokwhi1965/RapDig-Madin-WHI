@@ -45,6 +45,7 @@ function sanitizeSlug(raw: string): string {
 
 export const LayoutSettingPage: React.FC = () => {
   const {
+    institution,
     layoutSettings,
     qrSigners,
     logoDataUrl,
@@ -59,6 +60,7 @@ export const LayoutSettingPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
 
   // Tab 1: Visual & Paper state
+  const [footerText, setFooterText] = useState('');
   const [footerPlacement, setFooterPlacement] = useState<FooterPlacement>({
     cover: true,
     identity: true,
@@ -95,6 +97,12 @@ export const LayoutSettingPage: React.FC = () => {
   const [targetAspects, setTargetAspects] = useState<TargetAspectConfig[]>(
     DEFAULT_TARGET_ASPECTS_CONFIG
   );
+
+  useEffect(() => {
+    if (institution) {
+      setFooterText(institution.footer_signature_text ?? '');
+    }
+  }, [institution]);
 
   useEffect(() => {
     if (layoutSettings) {
@@ -166,6 +174,11 @@ export const LayoutSettingPage: React.FC = () => {
         show_kop_border: showKopBorder,
         show_class_ledger_in_portal: showClassLedger,
       });
+      if (institution) {
+        await dataRepository.update('institutions', institution.id, {
+          footer_signature_text: footerText.trim(),
+        });
+      }
       await dataRepository.logActivity(
         'UPDATE_LAYOUT',
         `Menyimpan pengaturan kertas (${paperSize}, margin ${printMarginMm}mm) & footer.`
@@ -587,7 +600,20 @@ export const LayoutSettingPage: React.FC = () => {
               </div>
 
               <div>
-                <h2 className="font-bold text-slate-900 mb-2">Penempatan Footer</h2>
+                <h2 className="font-bold text-slate-900 mb-2">Teks & Penempatan Footer</h2>
+                <div className="mb-3">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Teks Footer Rapor Digital *
+                  </label>
+                  <input
+                    type="text"
+                    value={footerText}
+                    onChange={(e) => setFooterText(e.target.value)}
+                    required
+                    placeholder="Dibuat oleh Rapdig (Rapor Digital)..."
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
                 <div className="grid grid-cols-2 gap-2.5 text-sm">
                   {(
                     [

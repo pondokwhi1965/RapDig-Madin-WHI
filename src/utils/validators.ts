@@ -210,6 +210,9 @@ export function validateAndNormalizeStudent(
 
   const effectiveWa = waCheck.valid ? waCheck.normalized : null;
 
+  const hasFatherInfo = Boolean(fatherName) || isParentExempt(fatherName, input.father_status);
+  const hasMotherInfo = Boolean(motherName) || isParentExempt(motherName, input.mother_status);
+
   const hasCoreIdentity =
     isValidNis(nis) &&
     !/^0+$/.test(nis) &&
@@ -218,8 +221,8 @@ export function validateAndNormalizeStudent(
     isValidNikOrKk(kkNumber) &&
     Boolean(input.birth_place?.trim()) &&
     Boolean(birthDate) &&
-    Boolean(fatherName) &&
-    Boolean(motherName);
+    hasFatherInfo &&
+    hasMotherInfo;
 
   const validationStatus: ValidationStatus = hasCoreIdentity ? 'VALID' : 'RESIDU';
 
@@ -284,17 +287,33 @@ export function validateAndNormalizeStudent(
   };
 }
 
+export function isParentExempt(
+  name: string | null | undefined,
+  status: string | null | undefined
+): boolean {
+  const combined = `${name ?? ''} ${status ?? ''}`.toUpperCase();
+  return (
+    combined.includes('WAFAT') ||
+    combined.includes('TIDAK TAHU') ||
+    combined.includes('TIDAK DIKETAHUI') ||
+    combined.includes('ALMARHUM') ||
+    combined.includes('MENINGGAL')
+  );
+}
+
 export interface ResiduClassification {
   nisDuplicateIds: Set<string>;
   incompleteDataIds: Set<string>;
   invalidFormatIds: Set<string>;
   allResiduIds: Set<string>;
+  reasonsByStudentId: Map<string, string[]>;
 }
 
 /**
  * Mengelompokkan santri berdasarkan penyebab RESIDU:
  * 1. NIS Ganda (1 santri = 1 NIS unik)
  * 2. Data Belum Lengkap (kolom wajib kosong: NIS, Nama, NIK, KK, Tempat/Tgl Lahir, Ayah, Ibu)
+ *    Catatan: jika status/nama orang tua/wali diisi WAFAT atau TIDAK TAHU, tidak dianggap residu.
  * 3. Format Tidak Sesuai (NIS != 8 digit, NIK != 16 digit, KK != 16 digit, atau NISN != 10 digit)
  */
 export function classifyStudentsResidu(students: Student[]): ResiduClassification {
@@ -302,6 +321,7 @@ export function classifyStudentsResidu(students: Student[]): ResiduClassificatio
   const incompleteDataIds = new Set<string>();
   const invalidFormatIds = new Set<string>();
   const allResiduIds = new Set<string>();
+  const reasonsByStudentId = new Map<string, string[]>();
 
   const nisCounts = new Map<string, number>();
   for (const s of students) {
@@ -312,30 +332,74 @@ export function classifyStudentsResidu(students: Student[]): ResiduClassificatio
   }
 
   for (const s of students) {
+    const reasons: string[] = [];
     const cleanNis = (s.nis ?? '').trim();
     const isDup = cleanNis.length > 0 && (nisCounts.get(cleanNis) ?? 0) > 1;
-    if (isDup) nisDuplicateIds.add(s.id);
+    if (isDup) {
+      nisDuplicateIds.add(s.id);
+      reasons.push('NIS Ganda');
+    }
 
-    const missingRequired =
-      !cleanNis ||
-      !s.full_name?.trim() ||
-      !s.nik?.trim() ||
-      !s.kk_number?.trim() ||
-      !s.birth_place?.trim() ||
-      !s.birth_date?.trim() ||
-      !s.father_name?.trim() ||
-      !s.mother_name?.trim();
-    if (missingRequired) incompleteDataIds.add(s.id);
+    const fatherOk = Boolean(s.father_name?.trim()) || isParentExempt(s.father_name, s.father_status);
+    const motherOk = Boolean(s.mother_name?.trim()) || isParentExempt(s.mother_name, s.mother_status);
 
-    const badFormat =
-      (cleanNis.length > 0 && !isValidNis(cleanNis)) ||
-      (Boolean(s.nik?.trim()) && !isValidNikOrKk(s.nik)) ||
-      (Boolean(s.kk_number?.trim()) && !isValidNikOrKk(s.kk_number)) ||
-      (Boolean(s.nisn?.trim()) && !isValidNisn(s.nisn));
-    if (badFormat) invalidFormatIds.add(s.id);
+    let hasIncomplete = false;
+    if (!cleanNis) {
+      hasIncomplete = true;
+      reasons.push('NIS kosong');
+    }
+    if (!s.full_name?.trim()) {
+      hasIncomplete = true;
+      reasons.push('Nama lengkap kosong');
+    }
+    if (!s.nik?.trim()) {
+      hasIncomplete = true;
+      reasons.push('NIK kosong');
+    }
+    if (!s.kk_number?.trim()) {
+      hasIncomplete = true;
+      reasons.push('No. KK kosong');
+    }
+    if (!s.birth_place?.trim()) {
+      hasIncomplete = true;
+      reasons.push('Tempat lahir kosong');
+    }
+    if (!s.birth_date?.trim()) {
+      hasIncomplete = true;
+      reasons.push('Tanggal lahir kosong');
+    }
+    if (!fatherOk) {
+      hasIncomplete = true;
+      reasons.push('Data Ayah kosong');
+    }
+    if (!motherOk) {
+      hasIncomplete = true;
+      reasons.push('Data Ibu kosong');
+    }
+    if (hasIncomplete) incompleteDataIds.add(s.id);
 
-    if (isDup || missingRequired || badFormat || s.validation_status === 'RESIDU') {
+    let hasBadFormat = false;
+    if (cleanNis.length > 0 && !isValidNis(cleanNis)) {
+      hasBadFormat = true;
+      reasons.push('NIS harus 8 digit');
+    }
+    if (Boolean(s.nik?.trim()) && !isValidNikOrKk(s.nik)) {
+      hasBadFormat = true;
+      reasons.push('NIK harus 16 digit');
+    }
+    if (Boolean(s.kk_number?.trim()) && !isValidNikOrKk(s.kk_number)) {
+      hasBadFormat = true;
+      reasons.push('No. KK harus 16 digit');
+    }
+    if (Boolean(s.nisn?.trim()) && !isValidNisn(s.nisn)) {
+      hasBadFormat = true;
+      reasons.push('NISN harus 10 digit');
+    }
+    if (hasBadFormat) invalidFormatIds.add(s.id);
+
+    if (reasons.length > 0) {
       allResiduIds.add(s.id);
+      reasonsByStudentId.set(s.id, reasons);
     }
   }
 
@@ -344,60 +408,8 @@ export function classifyStudentsResidu(students: Student[]): ResiduClassificatio
     incompleteDataIds,
     invalidFormatIds,
     allResiduIds,
+    reasonsByStudentId,
   };
 }
 
-export interface ResiduClassification {
-  nisDuplicateIds: Set<string>;
-  incompleteDataIds: Set<string>;
-  invalidFormatIds: Set<string>;
-  allResiduIds: Set<string>;
-}
-
-export function classifyStudentResidu(students: Student[]): ResiduClassification {
-  const nisCounts = new Map<string, number>();
-  for (const s of students) {
-    const clean = (s.nis ?? '').trim();
-    if (clean) nisCounts.set(clean, (nisCounts.get(clean) ?? 0) + 1);
-  }
-
-  const nisDuplicateIds = new Set<string>();
-  const incompleteDataIds = new Set<string>();
-  const invalidFormatIds = new Set<string>();
-  const allResiduIds = new Set<string>();
-
-  for (const s of students) {
-    const nis = (s.nis ?? '').trim();
-    const isDup = Boolean(nis && (nisCounts.get(nis) ?? 0) > 1);
-    if (isDup) nisDuplicateIds.add(s.id);
-
-    const isIncomplete =
-      !nis ||
-      !s.full_name?.trim() ||
-      !s.nik?.trim() ||
-      !s.kk_number?.trim() ||
-      !s.birth_place?.trim() ||
-      !s.birth_date?.trim() ||
-      !s.father_name?.trim() ||
-      !s.mother_name?.trim();
-    if (isIncomplete) incompleteDataIds.add(s.id);
-
-    const hasBadNis = Boolean(nis && !/^\d{8}$/.test(nis));
-    const hasBadNik = Boolean(s.nik?.trim() && !/^\d{16}$/.test(s.nik.trim()));
-    const hasBadKk = Boolean(s.kk_number?.trim() && !/^\d{16}$/.test(s.kk_number.trim()));
-    const hasBadNisn = Boolean(s.nisn?.trim() && !/^\d{10}$/.test(s.nisn.trim()));
-    const isInvalidFmt = hasBadNis || hasBadNik || hasBadKk || hasBadNisn;
-    if (isInvalidFmt) invalidFormatIds.add(s.id);
-
-    if (s.validation_status === 'RESIDU' || isDup || isIncomplete || isInvalidFmt) {
-      allResiduIds.add(s.id);
-    }
-  }
-
-  return {
-    nisDuplicateIds,
-    incompleteDataIds,
-    invalidFormatIds,
-    allResiduIds,
-  };
-}
+export const classifyStudentResidu = classifyStudentsResidu;

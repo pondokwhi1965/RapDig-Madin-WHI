@@ -14,7 +14,7 @@ export const QrSignerBlock: React.FC<QrSignerBlockProps> = ({ signer, size = 84 
 
   return (
     <div className="flex flex-col items-center text-center p-2 break-inside-avoid">
-      <p className="text-[11px] font-semibold text-slate-700 uppercase leading-tight mb-2">
+      <p className="text-[11px] font-semibold text-slate-700 whitespace-pre-line leading-tight mb-2">
         {signer.position_title}
       </p>
       {useElectronic ? (
@@ -29,7 +29,7 @@ export const QrSignerBlock: React.FC<QrSignerBlockProps> = ({ signer, size = 84 
           <span>(Tanda Tangan)</span>
         </div>
       )}
-      <p className="text-xs font-bold text-slate-900 uppercase mt-2 underline decoration-slate-400 underline-offset-2">
+      <p className="text-xs font-bold text-slate-900 mt-2 underline decoration-slate-400 underline-offset-2">
         {signer.full_name}
       </p>
       {signer.identity_number && (

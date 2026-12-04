@@ -32,7 +32,6 @@ import type {
   ReportFontFamily,
   TargetAspectConfig,
 } from '../../../types';
-import { toUppercaseName } from '../../../utils/validators';
 
 type LayoutTab = 'visual' | 'qr' | 'identity' | 'targets';
 
@@ -80,6 +79,7 @@ export const LayoutSettingPage: React.FC = () => {
   const [signerPosition, setSignerPosition] = useState('');
   const [signerIdentityNo, setSignerIdentityNo] = useState('');
   const [signerSlug, setSignerSlug] = useState('');
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [showOnIdentity, setShowOnIdentity] = useState(false);
   const [showOnTranscript, setShowOnTranscript] = useState(true);
   const [useElectronicSig, setUseElectronicSig] = useState(true);
@@ -184,6 +184,7 @@ export const LayoutSettingPage: React.FC = () => {
     setSignerPosition('');
     setSignerIdentityNo('');
     setSignerSlug('');
+    setSlugManuallyEdited(false);
     setShowOnIdentity(false);
     setShowOnTranscript(true);
     setUseElectronicSig(true);
@@ -199,6 +200,7 @@ export const LayoutSettingPage: React.FC = () => {
     setSignerPosition(q.position_title);
     setSignerIdentityNo(q.identity_number ?? '');
     setSignerSlug(q.custom_slug);
+    setSlugManuallyEdited(true);
     setShowOnIdentity(q.show_on_identity_page);
     setShowOnTranscript(q.show_on_transcript_page);
     setUseElectronicSig(q.use_electronic_signature !== false);
@@ -213,8 +215,13 @@ export const LayoutSettingPage: React.FC = () => {
     setError(null);
     setSuccessMsg(null);
 
-    const cleanName = toUppercaseName(signerName);
-    const cleanPos = toUppercaseName(signerPosition);
+    const cleanName = signerName.trim().replace(/\s+/g, ' ');
+    const cleanPos = signerPosition
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .join('\n');
     const cleanSlug = sanitizeSlug(signerSlug);
 
     if (!cleanName || !cleanPos || !cleanSlug) {
@@ -725,35 +732,35 @@ export const LayoutSettingPage: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nama Lengkap Penandatangan (Otomatis KAPITAL) *
+                    Nama Lengkap Penandatangan *
                   </label>
                   <input
                     type="text"
                     value={signerName}
-                    onChange={(e) => setSignerName(e.target.value.toUpperCase())}
+                    onChange={(e) => setSignerName(e.target.value)}
                     required
-                    placeholder="KH. AHMAD ZAINUDDIN"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase"
+                    placeholder="KH. Ahmad Zainuddin"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Jabatan (KAPITAL) *
+                    Jabatan * <span className="font-normal text-slate-400">(Tekan Enter untuk 2 baris)</span>
                   </label>
-                  <input
-                    type="text"
+                  <textarea
+                    rows={2}
                     value={signerPosition}
                     onChange={(e) => {
-                      const val = e.target.value.toUpperCase();
+                      const val = e.target.value;
                       setSignerPosition(val);
-                      if (!editingSigner && !signerSlug) {
+                      if (!slugManuallyEdited) {
                         setSignerSlug(sanitizeSlug(val));
                       }
                     }}
                     required
-                    placeholder="KEPALA MADRASAH DINIYAH"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase"
+                    placeholder={'Kepala Madrasah Diniyah\nPP. Wahyu Hidayatul Islam'}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm resize-y"
                   />
                 </div>
 
@@ -771,9 +778,21 @@ export const LayoutSettingPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Slug / Link Validasi Kustom *
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Slug / Link Validasi Kustom *
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSignerSlug(sanitizeSlug(signerPosition));
+                        setSlugManuallyEdited(false);
+                      }}
+                      className="text-[11px] font-medium text-emerald-700 hover:text-emerald-800 hover:underline"
+                    >
+                      Isi dari Jabatan
+                    </button>
+                  </div>
                   <div className="flex items-center">
                     <span className="px-2.5 py-2 bg-slate-100 border border-r-0 border-slate-300 rounded-l-lg text-xs text-slate-600 font-mono">
                       /ttd/
@@ -781,9 +800,12 @@ export const LayoutSettingPage: React.FC = () => {
                     <input
                       type="text"
                       value={signerSlug}
-                      onChange={(e) => setSignerSlug(sanitizeSlug(e.target.value))}
+                      onChange={(e) => {
+                        setSlugManuallyEdited(true);
+                        setSignerSlug(sanitizeSlug(e.target.value));
+                      }}
                       required
-                      placeholder="kepala-madin"
+                      placeholder="kepala-madrasah-diniyah"
                       className="flex-1 rounded-r-lg border border-slate-300 px-3 py-2 text-sm font-mono"
                     />
                   </div>

@@ -1,45 +1,82 @@
 import React from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, BookOpenCheck, CheckCircle2, ShieldCheck } from 'lucide-react';
-import { PublicHeader } from '../../components/layout/PublicHeader';
+import { AlertTriangle, ArrowLeft, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 
 export const QrVerificationPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const { qrSigners, institution, logoDataUrl, loading } = useAppData();
+  const { qrSigners, institution, appSettings, logoDataUrl, loading } = useAppData();
 
   const normalizedSlug = (slug ?? '').trim().toLowerCase();
   const matchedSigner = qrSigners.find(
     (q) => q.custom_slug.toLowerCase() === normalizedSlug && q.is_active
   );
 
-  return (
-    <div className="min-h-screen flex flex-col bg-whi-bg">
-      <PublicHeader />
+  const rawSchoolName =
+    institution?.school_name?.trim() ||
+    'MADRASAH DINIYAH PONDOK PESANTREN WAHYU HIDAYATUL ISLAM';
+  const upperSchool = rawSchoolName.toUpperCase();
+  const madinPrefix = 'MADRASAH DINIYAH ';
+  const hasMadinPrefix = upperSchool.startsWith(madinPrefix);
+  const schoolLine1 = hasMadinPrefix
+    ? rawSchoolName.slice(0, madinPrefix.length).trim()
+    : rawSchoolName;
+  const schoolLine2 = hasMadinPrefix
+    ? rawSchoolName.slice(madinPrefix.length).trim()
+    : '';
+  const logoSizePx = appSettings?.logo_size_px ?? 85;
 
-      <main className="flex-1 max-w-lg w-full mx-auto px-4 py-10">
-        <div className="bg-white rounded-2xl border border-emerald-100 shadow-sm overflow-hidden">
-          <div className="bg-whi-dark text-white px-6 py-5 text-center">
-            {logoDataUrl ? (
-              <img
-                src={logoDataUrl}
-                alt="Logo Lembaga"
-                className="w-14 h-14 rounded-xl object-contain bg-white p-1 mx-auto mb-2.5"
-              />
-            ) : (
-              <div className="w-12 h-12 rounded-xl bg-whi-primary flex items-center justify-center mx-auto mb-2.5">
-                <BookOpenCheck className="w-7 h-7 text-whi-light" />
-              </div>
-            )}
-            <p className="text-xs uppercase tracking-wider text-emerald-200 font-semibold">
+  return (
+    <div
+      className="min-h-screen flex flex-col justify-between relative overflow-hidden"
+      style={{
+        backgroundImage:
+          'radial-gradient(rgba(27, 126, 60, 0.09) 1.25px, transparent 1.25px), linear-gradient(135deg, #f6fbf6 0%, #ebf5ec 52%, #dff0e2 100%)',
+        backgroundSize: '22px 22px, 100% 100%',
+      }}
+    >
+      {/* Dekorasi lembut panel admin */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full bg-[#84d325]/15 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-24 -left-24 w-96 h-96 rounded-full bg-[#1b7e3c]/12 blur-3xl"
+      />
+
+      <main className="relative z-10 flex-1 flex items-center justify-center w-full px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
+        <div className="w-full max-w-md eco-modal rounded-3xl overflow-hidden animate-fade-up bg-white">
+          <div className="bg-gradient-to-br from-[#09351a] via-[#0f5228] to-[#1a7a3b] text-white px-6 py-8 text-center relative">
+            <img
+              src={logoDataUrl || '/logo-lembaga.png'}
+              alt="Logo Lembaga"
+              style={{ width: `${logoSizePx}px`, height: `${logoSizePx}px` }}
+              className="object-contain mx-auto mb-3 drop-shadow-md"
+            />
+            <p className="text-xs sm:text-sm font-medium tracking-wide text-[#c8ffcb]">
               Validasi Pengesahan Digital
             </p>
-            <h1 className="text-base font-bold mt-0.5">
-              Rapdig (Rapor Digital) — {institution?.school_name ?? 'MADRASAH DINIYAH PP. WAHYU HIDAYATUL ISLAM'}
+            <h1 className="text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight text-white mt-1">
+              {appSettings?.app_name || 'Rapor Digital'}
             </h1>
+            {hasMadinPrefix ? (
+              <div className="mt-2 space-y-0.5">
+                <p className="text-sm sm:text-base font-extrabold tracking-wide text-white uppercase">
+                  {schoolLine1}
+                </p>
+                <p className="text-xs text-[#c8ffcb] font-medium uppercase">
+                  {schoolLine2}
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-[#c8ffcb] mt-1.5 font-medium uppercase">
+                {rawSchoolName}
+              </p>
+            )}
           </div>
 
-          <div className="p-6 text-center space-y-4">
+          <div className="p-6 text-center space-y-4 bg-white">
             {loading ? (
               <p className="text-sm text-slate-500 py-6">Memeriksa keabsahan tautan QR...</p>
             ) : matchedSigner ? (
@@ -49,18 +86,18 @@ export const QrVerificationPage: React.FC = () => {
                   <span>TANDA TANGAN DIGITAL TERVERIFIKASI / SAH</span>
                 </div>
 
-                <div className="bg-whi-soft border border-emerald-200 rounded-xl p-5 space-y-2 text-left">
+                <div className="bg-[#f4fbf5] border border-emerald-200 rounded-2xl p-5 space-y-2.5 text-left">
                   <div>
                     <p className="text-[11px] uppercase text-slate-500 font-semibold">
                       Nama Lengkap Penandatangan
                     </p>
-                    <p className="text-base font-bold text-slate-900 uppercase">
+                    <p className="text-base font-bold text-slate-900">
                       {matchedSigner.full_name}
                     </p>
                   </div>
                   <div>
                     <p className="text-[11px] uppercase text-slate-500 font-semibold">Jabatan</p>
-                    <p className="text-sm font-semibold text-whi-dark uppercase">
+                    <p className="text-sm font-semibold text-[#0f5228] whitespace-pre-line">
                       {matchedSigner.position_title}
                     </p>
                   </div>
@@ -78,7 +115,7 @@ export const QrVerificationPage: React.FC = () => {
                     <p className="text-[11px] uppercase text-slate-500 font-semibold">
                       Tautan Validasi Resmi
                     </p>
-                    <p className="text-xs font-mono text-whi-primary">
+                    <p className="text-xs font-mono text-[#0f5228]">
                       /ttd/{matchedSigner.custom_slug}
                     </p>
                   </div>
@@ -86,8 +123,8 @@ export const QrVerificationPage: React.FC = () => {
 
                 <p className="text-xs text-slate-600 leading-relaxed">
                   Tanda tangan digital ini tercatat resmi dan sah untuk pengesahan dokumen{' '}
-                  <strong>Rapdig (Rapor Digital)</strong>{' '}
-                  {institution?.school_name ?? 'Madrasah Diniyah PP. Wahyu Hidayatul Islam'}.
+                  <strong>{appSettings?.app_name || 'Rapor Digital'}</strong>{' '}
+                  {rawSchoolName}.
                 </p>
               </>
             ) : (
@@ -107,7 +144,7 @@ export const QrVerificationPage: React.FC = () => {
             <div className="pt-3 border-t border-slate-100">
               <Link
                 to="/"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold transition-colors"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#09351a] via-[#0f5228] to-[#1a7a3b] hover:from-[#062411] hover:to-[#13602d] text-white text-xs sm:text-sm font-semibold shadow-sm transition-all"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Kembali ke Portal Rapdig</span>
@@ -117,9 +154,9 @@ export const QrVerificationPage: React.FC = () => {
         </div>
       </main>
 
-      <footer className="py-4 px-4 text-center text-xs text-slate-500">
+      <footer className="relative z-10 py-4 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-slate-500">
         <span className="inline-flex items-center gap-1">
-          <ShieldCheck className="w-3.5 h-3.5 text-whi-primary" />
+          <ShieldCheck className="w-3.5 h-3.5 text-[#0f5228]" />
           <span>{institution?.foundation_name ?? 'YAYASAN WAHYU HIDAYATUL ISLAM'}</span>
         </span>
       </footer>

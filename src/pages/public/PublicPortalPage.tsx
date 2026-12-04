@@ -30,6 +30,7 @@ import { classifyStudentsResidu, isValidNis } from '../../utils/validators';
 import { buildWhatsappUrl } from '../../utils/whatsappHelper';
 import { exportReportSheetsToPdf } from '../../utils/pdfExporter';
 import { getReportStyleClasses } from '../../utils/reportStyleHelper';
+import { getReportStatusVisual } from '../../utils/reportStatusVisuals';
 import {
   clearFailedAttempts,
   getLockRemainingSeconds,
@@ -939,30 +940,44 @@ export const PublicPortalPage: React.FC = () => {
                 </p>
               </div>
             ) : (
-              /* Status != TERBIT: Nilai & PDF dikunci sepenuhnya */
-              <div className="max-w-xl mx-auto bg-white rounded-2xl border-2 border-amber-300 p-6 sm:p-8 text-center shadow-xs space-y-4">
-                <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
-                  <Lock className="w-7 h-7" />
-                </div>
-                <div>
-                  <span className="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold mb-2">
-                    Rapor Belum Dapat Ditampilkan
-                  </span>
-                  <h2 className="text-xl font-bold text-slate-900">
-                    {statusMaster?.title ?? 'Rapor Ditahan Sementara'}
-                  </h2>
-                </div>
-                <p className="text-sm text-slate-700 leading-relaxed">
-                  {statusMaster?.message_body ??
-                    'Rapor santri yang bersangkutan saat ini belum diterbitkan.'}
-                </p>
-                {statusMaster?.action_instruction && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs sm:text-sm text-amber-900 text-left">
-                    <p className="font-bold mb-1">Arahan Tindak Lanjut:</p>
-                    <p>{statusMaster.action_instruction}</p>
+              /* Status != TERBIT: Nilai & PDF dikunci dengan ikon & desain spesifik per status */
+              (() => {
+                const statusVisual = getReportStatusVisual(statusCode, false);
+                return (
+                  <div
+                    className={`max-w-xl mx-auto bg-white rounded-2xl border-2 ${statusVisual.cardBorderClass} p-6 sm:p-8 text-center shadow-xs space-y-4`}
+                  >
+                    <div
+                      className={`w-14 h-14 rounded-2xl ${statusVisual.iconBoxClass} flex items-center justify-center mx-auto`}
+                    >
+                      {statusVisual.renderIcon('w-7 h-7')}
+                    </div>
+                    <div>
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-bold mb-2 ${statusVisual.badgeClass}`}
+                      >
+                        {statusVisual.renderIcon('w-3.5 h-3.5')}
+                        <span>Rapor Belum Dapat Ditampilkan</span>
+                      </span>
+                      <h2 className="text-xl font-bold text-slate-900">
+                        {statusMaster?.title ?? 'Rapor Ditahan Sementara'}
+                      </h2>
+                    </div>
+                    <p className="text-sm text-slate-700 leading-relaxed">
+                      {statusMaster?.message_body ??
+                        'Rapor santri yang bersangkutan saat ini belum diterbitkan.'}
+                    </p>
+                    {statusMaster?.action_instruction && (
+                      <div
+                        className={`border rounded-xl p-4 text-xs sm:text-sm text-left ${statusVisual.actionBoxClass}`}
+                      >
+                        <p className="font-bold mb-1">Arahan Tindak Lanjut:</p>
+                        <p>{statusMaster.action_instruction}</p>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
+                );
+              })()
             )}
           </div>
         )}

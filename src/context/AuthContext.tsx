@@ -1,8 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { SESSION_STORAGE_KEY } from '../constants';
 import { dataRepository } from '../repositories';
-import type { User, UserRole } from '../types';
+import type { ClassRoom, User, UserRole } from '../types';
 import { hashPassword } from '../utils/crypto';
+import { canUserAccessClass } from '../utils/roleHelper';
 
 interface AuthContextValue {
   user: User | null;
@@ -18,6 +19,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
+  const [classesCache, setClassesCache] = useState<ClassRoom[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -31,6 +33,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (found && found.is_active && mounted) {
             dataRepository.setActor(found);
             setUser(found);
+            const clsList = await dataRepository.list('classes');
+            if (mounted) setClassesCache(clsList);
           } else {
             sessionStorage.removeItem(SESSION_STORAGE_KEY);
           }
@@ -81,6 +85,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     dataRepository.setActor(matched);
     sessionStorage.setItem(SESSION_STORAGE_KEY, matched.id);
     setUser(matched);
+    const clsList = await dataRepository.list('classes');
+    setClassesCache(clsList);
     await dataRepository.logActivity('LOGIN', `Berhasil login sebagai ${matched.role}.`);
     return { ok: true };
   }, []);
@@ -97,10 +103,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const canAccessClass = useCallback(
     (classId: string) => {
       if (!user) return false;
-      if (user.role === 'SUPER_ADMIN') return true;
-      return (user.assigned_class_ids ?? []).includes(classId);
+      const cls = classesCache.find((c) => c.id === classId);
+      return canUserAccessClass(user, cls, classId);
     },
-    [user]
+    [user, classesCache]
   );
 
   return (

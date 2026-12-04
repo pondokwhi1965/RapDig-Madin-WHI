@@ -1115,3 +1115,85 @@ export async function parseSimpleStudentTextImportFile(
   }
   return preview;
 }
+
+export interface LedgerExportRow {
+  rank: number;
+  student: Student;
+  scoresBySubjectId: Record<string, number | null>;
+  total_score: number;
+  average_score: number;
+  filled_count: number;
+}
+
+export function exportClassLedgerToExcel(params: {
+  className: string;
+  academicYear: string;
+  semester: string;
+  institutionName: string;
+  foundationName?: string | null;
+  address?: string | null;
+  subjects: Subject[];
+  rows: LedgerExportRow[];
+}): void {
+  const {
+    className,
+    academicYear,
+    semester,
+    institutionName,
+    foundationName,
+    address,
+    subjects,
+    rows,
+  } = params;
+
+  const subjectHeaders = subjects.map((s) =>
+    s.kitab_name ? `${s.subject_name} (${s.kitab_name})` : s.subject_name
+  );
+  const tableHeaders = ['Rank', 'NIS', 'Nama Santri', ...subjectHeaders, 'Total', 'Rata-Rata', 'Status'];
+  const totalCols = tableHeaders.length;
+
+  const kopRows: unknown[][] = [
+    [foundationName ? foundationName.toUpperCase() : 'YAYASAN PONDOK PESANTREN WAHYU HIDAYATUL ISLAM'],
+    [institutionName.toUpperCase()],
+    [address || ''],
+    [`LEGER NILAI RAPOR DIGITAL — KELAS ${className.toUpperCase()}`],
+    [`Tahun Pelajaran ${academicYear} • Semester ${semester === '1' ? '1 (Ganjil)' : '2 (Genap)'}`],
+    [],
+    tableHeaders,
+  ];
+
+  const dataRows = rows.map((r) => [
+    r.rank,
+    r.student.nis,
+    r.student.full_name,
+    ...subjects.map((sub) => {
+      const val = r.scoresBySubjectId[sub.id];
+      return val !== null && val !== undefined ? val : '';
+    }),
+    r.total_score,
+    r.average_score,
+    subjects.length > 0 && r.filled_count === subjects.length
+      ? 'Lengkap'
+      : `${r.filled_count}/${subjects.length}`,
+  ]);
+
+  const ws = XLSX.utils.aoa_to_sheet([...kopRows, ...dataRows]);
+  ws['!merges'] = [0, 1, 2, 3, 4].map((rIdx) => ({
+    s: { r: rIdx, c: 0 },
+    e: { r: rIdx, c: Math.max(0, totalCols - 1) },
+  }));
+  ws['!cols'] = [
+    { wch: 7 },
+    { wch: 13 },
+    { wch: 28 },
+    ...subjects.map(() => ({ wch: 14 })),
+    { wch: 10 },
+    { wch: 11 },
+    { wch: 12 },
+  ];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Leger Nilai');
+  const safeClass = className.replace(/[^a-zA-Z0-9_-]/g, '_');
+  XLSX.writeFile(wb, `Leger_Nilai_${safeClass}_${academicYear.replace('/', '-')}_Smt${semester}.xlsx`);
+}

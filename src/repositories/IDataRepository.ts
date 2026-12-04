@@ -49,4 +49,10 @@ export interface IDataRepository {
   // Backup & Restore JSON per kategori
   exportCategory(category: BackupCategory): Promise<Record<string, unknown[]>>;
   importCategory(category: BackupCategory, payload: Record<string, unknown[]>): Promise<void>;
+
+  // Snapshot & Format Database
+  exportAllSnapshot(): Promise<string>;
+  importAllSnapshot(snapshotJson: string): Promise<void>;
+  formatGradesOnly(): Promise<void>;
+  resetAllExceptSuperAdmin(): Promise<void>;
 }

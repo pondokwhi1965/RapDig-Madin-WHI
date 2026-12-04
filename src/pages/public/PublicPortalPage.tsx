@@ -4,19 +4,25 @@ import {
   AlertCircle,
   Award,
   BookOpenCheck,
+  HelpCircle,
   Lock,
+  MessageCircle,
   Printer,
   RotateCcw,
   Search,
   ShieldCheck,
 } from 'lucide-react';
 import { PublicHeader } from '../../components/layout/PublicHeader';
+import { PrintCover } from '../../components/print/PrintCover';
+import { PrintIdentity } from '../../components/print/PrintIdentity';
 import { PrintTranscript } from '../../components/print/PrintTranscript';
 import { PrintPreviewModal } from '../../components/print/PrintPreviewModal';
 import { ClassLedgerModal } from '../../components/shared/ClassLedgerModal';
+import { EcoModal } from '../../components/shared/EcoModal';
 import { useAppData } from '../../context/AppDataContext';
 import type { Student } from '../../types';
-import { isValidNis } from '../../utils/validators';
+import { classifyStudentsResidu, isValidNis } from '../../utils/validators';
+import { buildWhatsappUrl } from '../../utils/whatsappHelper';
 
 export const PublicPortalPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -33,10 +39,20 @@ export const PublicPortalPage: React.FC = () => {
     reportStatusMasters,
     layoutSettings,
     qrSigners,
+    appSettings,
     kopDataUrl,
     logoDataUrl,
     footerDataUrl,
+    bgDataUrl,
   } = useAppData();
+
+  const residuIds = useMemo(() => classifyStudentsResidu(students).allResiduIds, [students]);
+  const [forgotNisOpen, setForgotNisOpen] = useState(false);
+
+  const showCustomBg =
+    Boolean(bgDataUrl) &&
+    (appSettings?.bg_target === 'PORTAL' || appSettings?.bg_target === 'BOTH');
+  const secretariatWa = appSettings?.secretariat_wa?.trim() || '';
 
   const activeClasses = useMemo(() => classes.filter((c) => c.is_active), [classes]);
 
@@ -57,6 +73,23 @@ export const PublicPortalPage: React.FC = () => {
         .sort((a, b) => a.full_name.localeCompare(b.full_name)),
     [students, selectedClassId]
   );
+
+  const selectedClassName =
+    activeClasses.find((c) => c.id === selectedClassId)?.name ?? '[Kelas]';
+  const selectedStudentName =
+    classActiveStudents.find((s) => s.id === selectedStudentId)?.full_name ?? '[Nama Santri]';
+  const forgotNisWaUrl = secretariatWa
+    ? buildWhatsappUrl(
+        secretariatWa,
+        `Halo Admin Sekretariat, saya ingin tanya NIS atas nama ${selectedStudentName} kelas ${selectedClassName}`
+      )
+    : '';
+  const generalHelpWaUrl = secretariatWa
+    ? buildWhatsappUrl(
+        secretariatWa,
+        `Halo Admin Sekretariat, saya mengalami kendala saat mengecek Rapor Digital.`
+      )
+    : '';
 
   // Dukungan Deep Link WhatsApp: /?kelas={classId}&nis={nis}
   useEffect(() => {
@@ -143,7 +176,9 @@ export const PublicPortalPage: React.FC = () => {
     reportStatusMasters.find((m) => m.code === 'TERBIT') ??
     null;
 
-  const isPublished = statusMaster ? statusMaster.is_published : statusCode === 'TERBIT';
+  const isVerifiedResidu = Boolean(verifiedStudent && residuIds.has(verifiedStudent.id));
+  const isPublished =
+    !isVerifiedResidu && (statusMaster ? statusMaster.is_published : statusCode === 'TERBIT');
 
   const verifiedClassSubjects = useMemo(
     () =>
@@ -189,7 +224,16 @@ export const PublicPortalPage: React.FC = () => {
   }, [periods, activePeriod]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#f6fbf6] via-[#f0f5f0] to-[#e8f4e8]">
+    <div
+      className="min-h-screen flex flex-col bg-gradient-to-br from-[#f6fbf6] via-[#f0f5f0] to-[#e8f4e8] bg-cover bg-center bg-fixed"
+      style={
+        showCustomBg && bgDataUrl
+          ? {
+              backgroundImage: `linear-gradient(rgba(10, 54, 26, 0.45), rgba(10, 54, 26, 0.45)), url(${bgDataUrl})`,
+            }
+          : undefined
+      }
+    >
       <div className="no-print">
         <PublicHeader />
       </div>
@@ -285,9 +329,19 @@ export const PublicPortalPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  3. Masukkan NIS (8 Digit Angka) *
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    3. Masukkan NIS (8 Digit Angka) *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setForgotNisOpen(true)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-whi-primary hover:underline"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5" />
+                    <span>Lupa NIS?</span>
+                  </button>
+                </div>
                 <input
                   type="text"
                   inputMode="numeric"
@@ -310,8 +364,68 @@ export const PublicPortalPage: React.FC = () => {
                 <span>Tampilkan Rapor</span>
               </button>
             </form>
+
+            {/* Bantuan Umum Sekretariat */}
+            <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+              <span className="text-slate-600 font-medium">Ada Kendala?</span>
+              {generalHelpWaUrl ? (
+                <a
+                  href={generalHelpWaUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold border border-emerald-200 transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Hubungi Admin Sekretariat</span>
+                </a>
+              ) : (
+                <span className="text-slate-400 italic">
+                  Nomor WA Sekretariat belum diatur admin.
+                </span>
+              )}
+            </div>
           </div>
         )}
+
+        {/* Pop-up Lupa NIS? */}
+        <EcoModal
+          open={forgotNisOpen}
+          onClose={() => setForgotNisOpen(false)}
+          title="Lupa NIS (Nomor Induk Santri)?"
+          subtitle="Informasi pengecekan NIS 8 digit"
+          icon={<HelpCircle className="w-5 h-5 text-[#a6f94b] shrink-0" />}
+          maxWidthClass="max-w-md"
+        >
+          <div className="space-y-4">
+            <div className="rounded-xl bg-[#f6fbf6] border border-[#d5e8d8] p-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
+              Silakan lihat <strong>KTS (Kartu Tanda Santri)</strong> Anda (NIS 8 Digit). Jika tetap mengalami kendala, silakan hubungi admin.
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setForgotNisOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs sm:text-sm font-semibold"
+              >
+                Tutup
+              </button>
+              {forgotNisWaUrl ? (
+                <a
+                  href={forgotNisWaUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs sm:text-sm font-semibold shadow-xs"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Tanya NIS ke Sekretariat</span>
+                </a>
+              ) : (
+                <span className="text-xs text-rose-600 self-center">
+                  Nomor WA Sekretariat belum diatur.
+                </span>
+              )}
+            </div>
+          </div>
+        </EcoModal>
 
         {/* Hasil Verifikasi Santri */}
         {verifiedStudent && activePeriod && (
@@ -364,21 +478,63 @@ export const PublicPortalPage: React.FC = () => {
             </div>
 
             {isPublished ? (
-              <PrintTranscript
-                student={verifiedStudent}
-                classRoom={verifiedClass}
-                period={activePeriod}
-                subjects={verifiedClassSubjects}
-                grades={subjectGrades}
-                record={verifiedRecord}
-                institution={institution}
-                layoutSettings={layoutSettings}
-                qrSigners={qrSigners}
-                kopDataUrl={kopDataUrl}
-                logoDataUrl={logoDataUrl}
-                footerDataUrl={footerDataUrl}
-                isPortalView={true}
-              />
+              <div className="space-y-6">
+                {layoutSettings?.show_cover_in_portal && (
+                  <PrintCover
+                    student={verifiedStudent}
+                    institution={institution}
+                    layoutSettings={layoutSettings}
+                    logoDataUrl={logoDataUrl}
+                    footerDataUrl={footerDataUrl}
+                  />
+                )}
+                {layoutSettings?.show_identity_in_portal && (
+                  <PrintIdentity
+                    student={verifiedStudent}
+                    classRoom={verifiedClass}
+                    institution={institution}
+                    layoutSettings={layoutSettings}
+                    qrSigners={qrSigners}
+                    kopDataUrl={kopDataUrl}
+                    logoDataUrl={logoDataUrl}
+                    footerDataUrl={footerDataUrl}
+                  />
+                )}
+                {(layoutSettings?.show_transcript_in_portal ?? true) && (
+                  <PrintTranscript
+                    student={verifiedStudent}
+                    classRoom={verifiedClass}
+                    period={activePeriod}
+                    subjects={verifiedClassSubjects}
+                    grades={subjectGrades}
+                    record={verifiedRecord}
+                    institution={institution}
+                    layoutSettings={layoutSettings}
+                    qrSigners={qrSigners}
+                    kopDataUrl={kopDataUrl}
+                    logoDataUrl={logoDataUrl}
+                    footerDataUrl={footerDataUrl}
+                    isPortalView={true}
+                  />
+                )}
+              </div>
+            ) : isVerifiedResidu ? (
+              <div className="max-w-xl mx-auto bg-white rounded-2xl border-2 border-rose-300 p-6 sm:p-8 text-center shadow-xs space-y-4">
+                <div className="w-14 h-14 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center mx-auto">
+                  <Lock className="w-7 h-7" />
+                </div>
+                <div>
+                  <span className="inline-block px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-bold mb-2">
+                    Status Data: RESIDU
+                  </span>
+                  <h2 className="text-xl font-bold text-slate-900">
+                    Rapor Belum Dapat Ditampilkan
+                  </h2>
+                </div>
+                <p className="text-sm text-slate-700 leading-relaxed">
+                  Data identitas santri pada sistem masih berstatus <strong>RESIDU</strong> (belum lengkap / format nomor belum sesuai / NIS ganda), sehingga penayangan rapor dikunci sementara. Silakan hubungi Admin Sekretariat untuk melengkapi data.
+                </p>
+              </div>
             ) : (
               /* Status != TERBIT: Nilai & PDF dikunci sepenuhnya */
               <div className="max-w-xl mx-auto bg-white rounded-2xl border-2 border-amber-300 p-6 sm:p-8 text-center shadow-xs space-y-4">

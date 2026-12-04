@@ -1,0 +1,288 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Check, ImagePlus, MessageCircle, Settings, Trash2 } from 'lucide-react';
+import { useAppData } from '../../../context/AppDataContext';
+import { dataRepository } from '../../../repositories';
+import type { BgTarget } from '../../../types';
+import { normalizeAndValidateWa } from '../../../utils/validators';
+
+export const AppSettingsPage: React.FC = () => {
+  const { appSettings, bgDataUrl, refresh } = useAppData();
+
+  const [appName, setAppName] = useState('Rapor Digital');
+  const [appSubtitle, setAppSubtitle] = useState('Madin PP. Wahyu Hidayatul Islam');
+  const [secretariatWa, setSecretariatWa] = useState('');
+  const [bgTarget, setBgTarget] = useState<BgTarget>('NONE');
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (appSettings) {
+      setAppName(appSettings.app_name || 'Rapor Digital');
+      setAppSubtitle(appSettings.app_subtitle || 'Madin PP. Wahyu Hidayatul Islam');
+      setSecretariatWa(appSettings.secretariat_wa || '');
+      setBgTarget(appSettings.bg_target || 'NONE');
+    }
+  }, [appSettings]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setFeedback(null);
+
+    const waRes = normalizeAndValidateWa(secretariatWa);
+    if (!waRes.valid) {
+      setError(waRes.error || 'Format nomor WhatsApp tidak valid.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload = {
+        app_name: appName.trim() || 'Rapor Digital',
+        app_subtitle: appSubtitle.trim() || 'Madin PP. Wahyu Hidayatul Islam',
+        secretariat_wa: waRes.normalized ?? '',
+        bg_target: bgTarget,
+      };
+      if (appSettings) {
+        await dataRepository.update('app_settings', appSettings.id, payload);
+      } else {
+        await dataRepository.create('app_settings', {
+          ...payload,
+          bg_image_ref: null,
+        });
+      }
+      await dataRepository.logActivity(
+        'UPDATE_APP_SETTINGS',
+        `Memperbarui pengaturan aplikasi (${payload.app_name}, target background: ${bgTarget}).`
+      );
+      setFeedback('Pengaturan aplikasi berhasil disimpan.');
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan aplikasi.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUploadBg = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setFeedback(null);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = String(reader.result ?? '');
+      if (!dataUrl) return;
+      const assetKey = 'app-custom-bg-photo';
+      await dataRepository.saveImageAsset(assetKey, dataUrl);
+      const nextTarget = bgTarget === 'NONE' ? 'BOTH' : bgTarget;
+      if (appSettings) {
+        await dataRepository.update('app_settings', appSettings.id, {
+          bg_image_ref: assetKey,
+          bg_target: nextTarget,
+        });
+      } else {
+        await dataRepository.create('app_settings', {
+          app_name: appName.trim() || 'Rapor Digital',
+          app_subtitle: appSubtitle.trim() || 'Madin PP. Wahyu Hidayatul Islam',
+          secretariat_wa: secretariatWa,
+          bg_image_ref: assetKey,
+          bg_target: nextTarget,
+        });
+      }
+      setBgTarget(nextTarget);
+      await dataRepository.logActivity('UPLOAD_APP_BG', 'Mengunggah foto background aplikasi.');
+      setFeedback('Foto background berhasil diunggah.');
+      await refresh();
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleRemoveBg = async () => {
+    if (!appSettings?.bg_image_ref) return;
+    await dataRepository.deleteImageAsset(appSettings.bg_image_ref);
+    await dataRepository.update('app_settings', appSettings.id, {
+      bg_image_ref: null,
+      bg_target: 'NONE',
+    });
+    setBgTarget('NONE');
+    await dataRepository.logActivity('REMOVE_APP_BG', 'Menghapus foto background aplikasi.');
+    setFeedback('Foto background berhasil dihapus.');
+    await refresh();
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <div>
+        <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+          <Settings className="w-6 h-6 text-whi-primary" />
+          <span>Pengaturan Aplikasi</span>
+        </h1>
+        <p className="text-sm text-slate-500">
+          Atur nama aplikasi, nomor WhatsApp sekretariat (untuk tombol bantuan Portal Wali Santri), serta foto background halaman Login &amp; Portal.
+        </p>
+      </div>
+
+      {error && (
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+          {error}
+        </div>
+      )}
+      {feedback && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
+          {feedback}
+        </div>
+      )}
+
+      <form onSubmit={handleSave} className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Nama Aplikasi
+            </label>
+            <input
+              type="text"
+              value={appName}
+              onChange={(e) => setAppName(e.target.value)}
+              placeholder="Rapor Digital"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Subjudul / Keterangan Lembaga
+            </label>
+            <input
+              type="text"
+              value={appSubtitle}
+              onChange={(e) => setAppSubtitle(e.target.value)}
+              placeholder="Madin PP. Wahyu Hidayatul Islam"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Nomor WhatsApp Admin Sekretariat (Portal Bantuan &amp; Lupa NIS)
+            </label>
+            <div className="relative">
+              <MessageCircle className="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={secretariatWa}
+                onChange={(e) => setSecretariatWa(e.target.value)}
+                placeholder="Contoh: 085854772280 atau 6285854772280"
+                className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-sm"
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Digunakan untuk tombol &ldquo;Tanya NIS ke Sekretariat&rdquo; dan &ldquo;Hubungi Admin Sekretariat&rdquo; di Portal Cek Rapor.
+            </p>
+          </div>
+        </div>
+
+        {/* Upload Background Foto */}
+        <div className="pt-4 border-t border-slate-100 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Upload Background Foto</h2>
+              <p className="text-xs text-slate-500">
+                Terapkan foto latar belakang kustom ke Halaman Login, Portal Wali Santri, atau Keduanya.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-whi-soft hover:bg-emerald-100 text-whi-dark text-xs font-semibold border border-emerald-200 cursor-pointer">
+                <ImagePlus className="w-4 h-4" />
+                <span>Pilih Foto Background</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleUploadBg}
+                  className="hidden"
+                />
+              </label>
+              {bgDataUrl && (
+                <button
+                  type="button"
+                  onClick={handleRemoveBg}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Hapus</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {bgDataUrl && (
+            <div className="rounded-xl overflow-hidden border border-slate-200 max-h-48">
+              <img
+                src={bgDataUrl}
+                alt="Preview Background"
+                className="w-full h-48 object-cover"
+              />
+            </div>
+          )}
+
+          <div>
+            <p className="text-xs font-semibold text-slate-700 mb-2">Target Penerapan Background:</p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {(
+                [
+                  ['NONE', 'Nonaktif'],
+                  ['LOGIN', 'Halaman Login'],
+                  ['PORTAL', 'Portal Wali Santri'],
+                  ['BOTH', 'Keduanya'],
+                ] as Array<[BgTarget, string]>
+              ).map(([val, label]) => (
+                <label
+                  key={val}
+                  className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs font-semibold cursor-pointer ${
+                    bgTarget === val
+                      ? 'bg-whi-soft border-whi-primary text-whi-dark'
+                      : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="bgTarget"
+                    checked={bgTarget === val}
+                    onChange={() => setBgTarget(val)}
+                    className="accent-whi-primary"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-slate-500">
+            Untuk mengubah Logo, Kop, &amp; Informasi Lembaga resmi, buka{' '}
+            <Link to="/admin/master/lembaga" className="text-whi-primary font-semibold hover:underline">
+              Identitas Lembaga
+            </Link>{' '}
+            atau{' '}
+            <Link to="/admin/pengaturan/layout" className="text-whi-primary font-semibold hover:underline">
+              Layout &amp; QR Signer
+            </Link>
+            .
+          </div>
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold disabled:opacity-50"
+          >
+            <Check className="w-4 h-4" />
+            <span>{saving ? 'Menyimpan...' : 'Simpan Pengaturan Aplikasi'}</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};

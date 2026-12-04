@@ -3,13 +3,17 @@ import { dataRepository } from '../repositories';
 import type {
   AcademicPeriod,
   ActivityLog,
+  AppSettings,
+  ApprovalRequest,
   ClassRoom,
   ExamSettings,
+  GradeLock,
   HomeroomTeacher,
   Institution,
   LayoutSettings,
   QrSigner,
   ReportStatusMaster,
+  RestorePoint,
   Student,
   StudentReportRecord,
   Subject,
@@ -36,9 +40,14 @@ interface AppDataContextValue {
   qrSigners: QrSigner[];
   reportStatusMasters: ReportStatusMaster[];
   activityLogs: ActivityLog[];
+  approvalRequests: ApprovalRequest[];
+  gradeLocks: GradeLock[];
+  restorePoints: RestorePoint[];
+  appSettings: AppSettings | null;
   logoDataUrl: string | null;
   kopDataUrl: string | null;
   footerDataUrl: string | null;
+  bgDataUrl: string | null;
   refresh: () => Promise<void>;
 }
 
@@ -61,9 +70,14 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [qrSigners, setQrSigners] = useState<QrSigner[]>([]);
   const [reportStatusMasters, setReportStatusMasters] = useState<ReportStatusMaster[]>([]);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
+  const [approvalRequests, setApprovalRequests] = useState<ApprovalRequest[]>([]);
+  const [gradeLocks, setGradeLocks] = useState<GradeLock[]>([]);
+  const [restorePoints, setRestorePoints] = useState<RestorePoint[]>([]);
+  const [appSettings, setAppSettings] = useState<AppSettings | null>(null);
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
   const [kopDataUrl, setKopDataUrl] = useState<string | null>(null);
   const [footerDataUrl, setFooterDataUrl] = useState<string | null>(null);
+  const [bgDataUrl, setBgDataUrl] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -84,6 +98,10 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         qrList,
         statusList,
         logList,
+        approvalList,
+        lockList,
+        restoreList,
+        appSettingList,
       ] = await Promise.all([
         dataRepository.list('institutions'),
         dataRepository.list('academic_periods'),
@@ -99,6 +117,10 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         dataRepository.list('qr_signers'),
         dataRepository.list('report_status_masters'),
         dataRepository.list('activity_logs'),
+        dataRepository.list('approval_requests'),
+        dataRepository.list('grade_locks'),
+        dataRepository.list('restore_points'),
+        dataRepository.list('app_settings'),
       ]);
 
       setInstitution(instList[0] ?? null);
@@ -118,17 +140,34 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
           (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
         )
       );
+      setApprovalRequests(
+        [...approvalList].sort(
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        )
+      );
+      setGradeLocks(lockList);
+      setRestorePoints(
+        [...restoreList].sort(
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        )
+      );
+      const currentAppSetting = appSettingList[0] ?? null;
+      setAppSettings(currentAppSetting);
 
       const layout = layoutList[0] ?? null;
       setLayoutSettings(layout);
-      const [logoImg, kopImg, footerImg] = await Promise.all([
+      const [logoImg, kopImg, footerImg, bgImg] = await Promise.all([
         layout?.logo_image_ref ? dataRepository.getImageAsset(layout.logo_image_ref) : Promise.resolve(null),
         layout?.kop_image_ref ? dataRepository.getImageAsset(layout.kop_image_ref) : Promise.resolve(null),
         layout?.footer_image_ref ? dataRepository.getImageAsset(layout.footer_image_ref) : Promise.resolve(null),
+        currentAppSetting?.bg_image_ref
+          ? dataRepository.getImageAsset(currentAppSetting.bg_image_ref)
+          : Promise.resolve(null),
       ]);
       setLogoDataUrl(logoImg);
       setKopDataUrl(kopImg);
       setFooterDataUrl(footerImg);
+      setBgDataUrl(bgImg);
     } finally {
       setLoading(false);
     }
@@ -162,9 +201,14 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         qrSigners,
         reportStatusMasters,
         activityLogs,
+        approvalRequests,
+        gradeLocks,
+        restorePoints,
+        appSettings,
         logoDataUrl,
         kopDataUrl,
         footerDataUrl,
+        bgDataUrl,
         refresh,
       }}
     >

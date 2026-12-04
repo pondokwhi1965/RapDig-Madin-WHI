@@ -2,11 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   AlertCircle,
+  AlertTriangle,
   Check,
   Download,
   FileDown,
   FileSpreadsheet,
   FileUp,
+  Lock,
+  Unlock,
   X,
 } from 'lucide-react';
 import {
@@ -32,6 +35,8 @@ import {
   type TargetImportPreviewRow,
 } from '../../utils/excelHelper';
 import { calculateFinalScore, resolvePredicate } from '../../utils/gradeCalculator';
+import { classifyStudentsResidu } from '../../utils/validators';
+import { isUnitApproverRole } from '../../utils/roleHelper';
 
 type GradeTab = 'grades' | 'targets' | 'homeroom' | 'decision';
 
@@ -65,7 +70,7 @@ const DEFAULT_TARGET_DRAFT: TargetDraft = {
 
 export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => {
   const { classId } = useParams<{ classId: string }>();
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const {
     activePeriod,
     classes,
@@ -75,8 +80,11 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
     subjectGrades,
     reportRecords,
     layoutSettings,
+    gradeLocks,
     refresh,
   } = useAppData();
+
+  const residuIds = useMemo(() => classifyStudentsResidu(students).allResiduIds, [students]);
 
   const currentClass = classes.find((c) => c.id === classId) ?? null;
   const isSemester2 = activePeriod?.semester === '2';
@@ -129,6 +137,13 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
 
   const [activeTab, setActiveTab] = useState<GradeTab>(mode ?? 'grades');
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
+  const [bulkExamCode, setBulkExamCode] = useState<string>('');
+  const [bulkExamScore, setBulkExamScore] = useState<string>('');
+
+  const selectedSubject = useMemo(
+    () => classSubjects.find((s) => s.id === selectedSubjectId) ?? null,
+    [classSubjects, selectedSubjectId]
+  );
 
   // Draft Tab 1: studentId -> { componentCode: number | null }
   const [scoreDrafts, setScoreDrafts] = useState<Record<string, Record<string, number | null>>>({});
@@ -268,13 +283,113 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
     }));
   };
 
+  useEffect(() => {
+    if (activeComponents.length > 0 && !activeComponents.some((c) => c.code === bulkExamCode)) {
+      setBulkExamCode(activeComponents[0].code);
+    }
+  }, [activeComponents, bulkExamCode]);
+
+  const handleApplyAllForExam = () => {
+    if (!bulkExamCode) return;
+    setError(null);
+    if (bulkExamScore.trim() === '') {
+      setScoreDrafts((prev) => {
+        const next = { ...prev };
+        for (const st of activeStudents) {
+          next[st.id] = { ...(next[st.id] ?? {}), [bulkExamCode]: null };
+        }
+        return next;
+      });
+      return;
+    }
+    const num = Number(bulkExamScore);
+    if (Number.isNaN(num)) {
+      setError('Masukkan angka nilai yang valid (0 - 100).');
+      return;
+    }
+    const clamped = Math.max(0, Math.min(100, Math.round(num * 100) / 100));
+    setScoreDrafts((prev) => {
+      const next = { ...prev };
+      for (const st of activeStudents) {
+        next[st.id] = { ...(next[st.id] ?? {}), [bulkExamCode]: clamped };
+      }
+      return next;
+    });
+    const compLabel =
+      activeComponents.find((c) => c.code === bulkExamCode)?.label ?? bulkExamCode;
+    setSuccessMsg(
+      `Nilai ${compLabel} seluruh santri (${activeStudents.length} anak) diisi ${clamped}. Klik "Simpan Nilai Mapel" untuk menyimpan permanen.`
+    );
+  };
+
+  const currentLock = useMemo(
+    () =>
+      gradeLocks.find(
+        (l) =>
+          l.period_id === activePeriod?.id &&
+          l.class_id === currentClass?.id &&
+          l.subject_id === selectedSubjectId
+      ) ?? null,
+    [gradeLocks, activePeriod?.id, currentClass?.id, selectedSubjectId]
+  );
+  const isGradeLocked = Boolean(currentLock?.is_locked);
+  const canUnlockGrade = isUnitApproverRole(role);
+
+  const handleToggleGradeLock = async () => {
+    if (!activePeriod || !currentClass || !selectedSubjectId) return;
+    if (isGradeLocked && !canUnlockGrade) {
+      setError('Hanya Admin Unit atau Super Admin yang dapat membuka kunci nilai.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const nextLocked = !isGradeLocked;
+      if (currentLock) {
+        await dataRepository.update('grade_locks', currentLock.id, {
+          is_locked: nextLocked,
+          locked_by_user_id: user?.id ?? null,
+          locked_by_name: user?.full_name ?? null,
+          locked_at: nextLocked ? new Date().toISOString() : null,
+        });
+      } else {
+        await dataRepository.create('grade_locks', {
+          period_id: activePeriod.id,
+          class_id: currentClass.id,
+          subject_id: selectedSubjectId,
+          is_locked: nextLocked,
+          locked_by_user_id: user?.id ?? null,
+          locked_by_name: user?.full_name ?? null,
+          locked_at: new Date().toISOString(),
+        });
+      }
+      const subName = selectedSubject ? formatSubjectDisplayName(selectedSubject) : selectedSubjectId;
+      await dataRepository.logActivity(
+        nextLocked ? 'LOCK_GRADE' : 'UNLOCK_GRADE',
+        `${nextLocked ? 'Mengunci' : 'Membuka kunci'} nilai mapel ${subName} kelas ${currentClass.name}.`
+      );
+      setSuccessMsg(
+        nextLocked
+          ? `Nilai mapel "${subName}" telah dikunci. Perubahan oleh Admin Kelas memerlukan persetujuan Admin Unit / Super Admin.`
+          : `Kunci nilai mapel "${subName}" telah dibuka.`
+      );
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengubah status kunci nilai.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSaveSubjectGrades = async () => {
     if (!activePeriod || !selectedSubjectId) return;
     setSaving(true);
     setError(null);
     setSuccessMsg(null);
     try {
-      const items: Array<Partial<SubjectGrade>> = activeStudents.map((st) => {
+      const eligibleStudents = activeStudents.filter((st) => !residuIds.has(st.id));
+      const items: Array<Partial<SubjectGrade>> = eligibleStudents.map((st) => {
         const scores = scoreDrafts[st.id] ?? {};
         const finalScore = calculateFinalScore(
           scores,
@@ -299,6 +414,38 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
         };
       });
 
+      const subObj = classSubjects.find((s) => s.id === selectedSubjectId);
+      const subName = subObj ? formatSubjectDisplayName(subObj) : selectedSubjectId;
+
+      if (isGradeLocked && role === 'ADMIN_CLASS') {
+        await dataRepository.create('approval_requests', {
+          request_type: 'UNLOCK_GRADE_EDIT',
+          status: 'PENDING',
+          requested_by_user_id: user?.id ?? '',
+          requested_by_name: user?.full_name ?? 'Admin Kelas',
+          class_id: currentClass.id,
+          student_id: null,
+          subject_id: selectedSubjectId,
+          period_id: activePeriod.id,
+          title: `Pengajuan Ubah Nilai Terkunci: ${subName}`,
+          description: `Admin Kelas mengajukan perubahan nilai mapel ${subName} kelas ${currentClass.name} (${eligibleStudents.length} santri).`,
+          payload_json: JSON.stringify({ items }),
+          reviewed_by_user_id: null,
+          reviewed_by_name: null,
+          reviewed_at: null,
+          review_note: null,
+        });
+        await dataRepository.logActivity(
+          'REQUEST_GRADE_EDIT',
+          `Mengajukan perubahan nilai terkunci mapel ${subName} kelas ${currentClass.name}.`
+        );
+        setSuccessMsg(
+          `Nilai mapel "${subName}" sedang dikunci. Pengajuan perubahan nilai telah dikirim ke Admin Unit / Super Admin.`
+        );
+        await refresh();
+        return;
+      }
+
       const res = await dataRepository.batchUpsert(
         'subject_grades',
         items,
@@ -308,13 +455,11 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           ex.subject_id === inc.subject_id
       );
 
-      const subObj = classSubjects.find((s) => s.id === selectedSubjectId);
-      const subName = subObj ? formatSubjectDisplayName(subObj) : selectedSubjectId;
       await dataRepository.logActivity(
         'UPDATE_GRADE',
         `Menyimpan nilai mapel ${subName} kelas ${currentClass.name} (${res.inserted} baru, ${res.updated} diperbarui).`
       );
-      setSuccessMsg(`Nilai mapel "${subName}" berhasil disimpan untuk ${activeStudents.length} santri.`);
+      setSuccessMsg(`Nilai mapel "${subName}" berhasil disimpan untuk ${eligibleStudents.length} santri valid.`);
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan nilai mapel.');
@@ -651,13 +796,36 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
 
         <div className="flex flex-wrap items-center gap-2">
           {activeTab === 'grades' ? (
-            <div className="text-xs bg-[#e8f4e8] text-[#0f4624] border border-[#d5e8d8] px-3.5 py-2 rounded-xl font-medium">
-              Rumus Aktif:{' '}
-              <strong>
-                {effectiveExamSettings.calculation_mode === 'AVERAGE'
-                  ? 'Rata-Rata Komponen'
-                  : 'Bobot Persentase (%)'}
-              </strong>
+            <div className="flex flex-col sm:items-end gap-1">
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-semibold text-slate-600">Pilih Mapel:</label>
+                <select
+                  value={selectedSubjectId}
+                  onChange={(e) => {
+                    setSelectedSubjectId(e.target.value);
+                    setError(null);
+                    setSuccessMsg(null);
+                  }}
+                  className="rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-semibold text-[#0f4624] focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                >
+                  {classSubjects.map((sub) => (
+                    <option key={sub.id} value={sub.id}>
+                      {sub.subject_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {selectedSubject && (
+                <div className="text-[11px] bg-[#e8f4e8] text-[#0f4624] border border-[#d5e8d8] px-3 py-1 rounded-lg font-medium flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span>
+                    Kitab: <strong>{selectedSubject.kitab_name || '-'}</strong>
+                  </span>
+                  <span className="text-emerald-400">•</span>
+                  <span>
+                    Pengampu: <strong>{selectedSubject.teacher_name || '-'}</strong>
+                  </span>
+                </div>
+              )}
             </div>
           ) : (
             <button
@@ -1100,6 +1268,48 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                     </div>
                   )}
 
+                  {/* Set Semua Nilai per Jenis Ujian */}
+                  {activeComponents.length > 0 && (
+                    <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-[#0f4624]">
+                          Set Semua Nilai per Jenis Ujian:
+                        </span>
+                        <select
+                          value={bulkExamCode}
+                          onChange={(e) => setBulkExamCode(e.target.value)}
+                          className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
+                        >
+                          {activeComponents.map((comp) => (
+                            <option key={comp.code} value={comp.code}>
+                              {comp.label}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step="0.01"
+                          value={bulkExamScore}
+                          onChange={(e) => setBulkExamScore(e.target.value)}
+                          placeholder="0 - 100"
+                          className="w-24 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs text-center font-semibold"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleApplyAllForExam}
+                          className="px-3 py-1.5 rounded-lg bg-[#0f4624] hover:bg-[#0b351b] text-white text-xs font-semibold"
+                        >
+                          Set Semua ({activeStudents.length} Santri)
+                        </button>
+                      </div>
+                      <span className="text-[11px] text-slate-500">
+                        Kosongkan angka lalu klik Set Semua untuk mereset kolom ujian tersebut.
+                      </span>
+                    </div>
+                  )}
+
                   {/* Tabel Input Manual Nilai */}
                   <div className="bg-white rounded-xl border border-emerald-100 shadow-xs overflow-hidden">
                     <div className="overflow-x-auto">
@@ -1128,6 +1338,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {activeStudents.map((st, idx) => {
+                            const isResidu = residuIds.has(st.id);
                             const draft = scoreDrafts[st.id] ?? {};
                             const finalScore = calculateFinalScore(
                               draft,
@@ -1140,13 +1351,27 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                             );
 
                             return (
-                              <tr key={st.id} className="hover:bg-whi-soft/30">
+                              <tr
+                                key={st.id}
+                                className={isResidu ? 'bg-rose-50/40' : 'hover:bg-whi-soft/30'}
+                              >
                                 <td className="py-2.5 px-3 text-slate-500">{idx + 1}</td>
                                 <td className="py-2.5 px-3 font-mono text-xs text-slate-600">
                                   {st.nis}
                                 </td>
                                 <td className="py-2.5 px-3 font-semibold text-slate-900">
-                                  {st.full_name}
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span>{st.full_name}</span>
+                                    {isResidu && (
+                                      <span
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200"
+                                        title="Santri RESIDU tidak bisa ikut ujian & tidak bisa input E-Raport"
+                                      >
+                                        <AlertTriangle className="w-3 h-3" />
+                                        RESIDU (Tidak Bisa Input Nilai)
+                                      </span>
+                                    )}
+                                  </div>
                                 </td>
                                 {activeComponents.map((comp) => (
                                   <td key={comp.code} className="py-2 px-3 text-center">
@@ -1155,12 +1380,13 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                       min={0}
                                       max={100}
                                       step="0.5"
+                                      disabled={isResidu}
                                       value={draft[comp.code] ?? ''}
                                       onChange={(e) =>
                                         handleScoreChange(st.id, comp.code, e.target.value)
                                       }
-                                      placeholder="0-100"
-                                      className="w-20 text-center rounded-lg border border-slate-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary"
+                                      placeholder={isResidu ? 'RESIDU' : '0-100'}
+                                      className="w-20 text-center rounded-lg border border-slate-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary disabled:bg-rose-50 disabled:text-rose-400 disabled:cursor-not-allowed"
                                     />
                                   </td>
                                 ))}
@@ -1180,16 +1406,64 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                       </table>
                     </div>
 
-                    <div className="p-4 border-t border-slate-100 flex justify-end bg-slate-50/60">
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={handleSaveSubjectGrades}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold disabled:opacity-60"
-                      >
-                        <Check className="w-4 h-4" />
-                        <span>{saving ? 'Menyimpan...' : 'Simpan Nilai Mapel Ini'}</span>
-                      </button>
+                    <div className="p-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60">
+                      <div className="flex items-center gap-2 text-xs">
+                        {isGradeLocked ? (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 font-semibold border border-amber-200">
+                            <Lock className="w-3.5 h-3.5" />
+                            Nilai Mapel Terkunci
+                            {currentLock?.locked_by_name ? ` oleh ${currentLock.locked_by_name}` : ''}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 font-medium border border-emerald-200">
+                            <Unlock className="w-3.5 h-3.5" />
+                            Status: Terbuka (Dapat Diisi/Diubah)
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {(!isGradeLocked || canUnlockGrade) && (
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={handleToggleGradeLock}
+                            className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold border transition-colors ${
+                              isGradeLocked
+                                ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                            }`}
+                          >
+                            {isGradeLocked ? (
+                              <>
+                                <Unlock className="w-4 h-4" />
+                                <span>Buka Kunci Nilai</span>
+                              </>
+                            ) : (
+                              <>
+                                <Lock className="w-4 h-4" />
+                                <span>Kunci Nilai</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={handleSaveSubjectGrades}
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold disabled:opacity-60"
+                        >
+                          <Check className="w-4 h-4" />
+                          <span>
+                            {saving
+                              ? 'Menyimpan...'
+                              : isGradeLocked && role === 'ADMIN_CLASS'
+                                ? 'Ajukan Perubahan Nilai'
+                                : 'Simpan Nilai Mapel Ini'}
+                          </span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </>

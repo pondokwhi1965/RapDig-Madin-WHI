@@ -1,8 +1,10 @@
 import React from 'react';
-import { DEFAULT_TARGET_ASPECTS_CONFIG } from '../../constants';
+import { DEFAULT_EXAM_COMPONENTS, DEFAULT_TARGET_ASPECTS_CONFIG } from '../../constants';
+import { useAppData } from '../../context/AppDataContext';
 import type {
   AcademicPeriod,
   ClassRoom,
+  ExamSettings,
   Institution,
   LayoutSettings,
   QrSigner,
@@ -27,6 +29,7 @@ interface PrintTranscriptProps {
   kopDataUrl: string | null;
   logoDataUrl: string | null;
   footerDataUrl: string | null;
+  examSettings?: ExamSettings | null;
   isPortalView?: boolean;
 }
 
@@ -43,8 +46,21 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
   kopDataUrl,
   logoDataUrl,
   footerDataUrl,
+  examSettings: propExamSettings,
   isPortalView = false,
 }) => {
+  const { allExamSettings, examSettings: contextExamSettings } = useAppData();
+  const effectiveExamSettings =
+    propExamSettings ??
+    allExamSettings.find((e) => e.period_id === period.id) ??
+    contextExamSettings;
+  const showComponentBreakdown = effectiveExamSettings?.show_components_in_transcript ?? true;
+  const activeExamComponents = showComponentBreakdown
+    ? [...(effectiveExamSettings?.components ?? DEFAULT_EXAM_COMPONENTS)]
+        .filter((c) => c.active)
+        .sort((a, b) => a.sort_order - b.sort_order)
+    : [];
+
   const orderedSubjects = [...subjects]
     .filter((s) => s.is_active)
     .sort((a, b) => a.sort_order - b.sort_order);
@@ -169,6 +185,11 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
               <tr>
                 <th className="py-2 px-3 w-10 text-center">No</th>
                 <th className="py-2 px-3">Mata Pelajaran / Kitab</th>
+                {activeExamComponents.map((comp) => (
+                  <th key={comp.code} className="py-2 px-2 w-16 text-center">
+                    {comp.label}
+                  </th>
+                ))}
                 <th className="py-2 px-3 w-20 text-center">Nilai</th>
                 <th className="py-2 px-3 w-20 text-center">Predikat</th>
                 <th className="py-2 px-3">Keterangan</th>
@@ -177,7 +198,7 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
             <tbody className="divide-y divide-slate-200">
               {orderedSubjects.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-4 text-center text-slate-500">
+                  <td colSpan={5 + activeExamComponents.length} className="py-4 text-center text-slate-500">
                     Belum ada mata pelajaran aktif.
                   </td>
                 </tr>
@@ -190,6 +211,14 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                       <td className="py-2 px-3 font-medium text-slate-900">
                         {formatSubjectDisplayName(sub)}
                       </td>
+                      {activeExamComponents.map((comp) => {
+                        const val = g?.component_scores?.[comp.code];
+                        return (
+                          <td key={comp.code} className="py-2 px-2 text-center text-slate-700 font-medium">
+                            {typeof val === 'number' ? val : '—'}
+                          </td>
+                        );
+                      })}
                       <td className="py-2 px-3 text-center font-bold text-slate-900">
                         {g?.final_score !== null && g?.final_score !== undefined
                           ? g.final_score
@@ -206,7 +235,7 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
             </tbody>
             <tfoot className="bg-whi-soft border-t-2 border-whi-dark/30 font-bold text-xs sm:text-sm">
               <tr>
-                <td colSpan={2} className="py-2 px-3 text-right text-whi-dark">
+                <td colSpan={2 + activeExamComponents.length} className="py-2 px-3 text-right text-whi-dark">
                   Total Jumlah Nilai
                 </td>
                 <td className="py-2 px-3 text-center text-whi-dark">
@@ -217,7 +246,7 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                 </td>
               </tr>
               <tr>
-                <td colSpan={2} className="py-2 px-3 text-right text-whi-dark">
+                <td colSpan={2 + activeExamComponents.length} className="py-2 px-3 text-right text-whi-dark">
                   Rata-Rata Nilai
                 </td>
                 <td className="py-2 px-3 text-center text-whi-primary">

@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, CheckCircle2, Filter, AlertTriangle } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import { BarChart3, CheckCircle2, Filter, AlertTriangle, Download, Printer } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { computeClassLedger, formatSubjectDisplayName } from '../../../utils/gradeCalculator';
 
 export const GradeRecapPage: React.FC = () => {
   const { canAccessClass } = useAuth();
-  const { activePeriod, classes, students, subjects, subjectGrades } = useAppData();
+  const { activePeriod, classes, students, subjects, subjectGrades, institution, kopDataUrl, logoDataUrl } =
+    useAppData();
 
   const visibleClasses = useMemo(
     () => classes.filter((c) => c.is_active && canAccessClass(c.id)),
@@ -56,9 +58,71 @@ export const GradeRecapPage: React.FC = () => {
     ? ledgerRows.filter((row) => row.filled_count < classSubjects.length)
     : ledgerRows;
 
+  const selectedClass = visibleClasses.find((c) => c.id === selectedClassId) ?? null;
+
+  const handleDownloadLegerExcel = () => {
+    const colCount = 6 + classSubjects.length;
+    const headerRow = [
+      'Rank',
+      'NIS',
+      'Nama Santri',
+      ...classSubjects.map((s) => formatSubjectDisplayName(s)),
+      'Jumlah',
+      'Rata-Rata',
+      'Status',
+    ];
+    const dataRows = displayedRows.map((row) => [
+      row.rank,
+      row.student.nis,
+      row.student.full_name,
+      ...classSubjects.map((sub) => {
+        const sc = row.scoresBySubjectId[sub.id];
+        return typeof sc === 'number' ? sc : '';
+      }),
+      row.total_score,
+      row.average_score,
+      row.filled_count >= classSubjects.length
+        ? 'Lengkap'
+        : `${row.filled_count}/${classSubjects.length}`,
+    ]);
+
+    const aoa: (string | number)[][] = [
+      [institution?.foundation_name || 'YAYASAN WAHYU HIDAYATUL ISLAM'],
+      [institution?.school_name || 'MADRASAH DINIYAH WAHYU HIDAYATUL ISLAM'],
+      [institution?.address || ''],
+      [],
+      [`LEGER NILAI RAPOR — KELAS ${selectedClass?.name ?? ''}`],
+      [
+        `Tahun Pelajaran: ${activePeriod?.academic_year ?? '-'} | Semester: ${
+          activePeriod?.semester === '2' ? '2 (Genap)' : '1 (Ganjil)'
+        }`,
+      ],
+      [],
+      headerRow,
+      ...dataRows,
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!merges'] = [0, 1, 2, 4, 5].map((r) => ({
+      s: { r, c: 0 },
+      e: { r, c: Math.max(0, colCount - 1) },
+    }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Leger Rapor');
+    const safeClass = (selectedClass?.name || 'Kelas').replace(/[^a-zA-Z0-9_-]+/g, '_');
+    const safeYear = (activePeriod?.academic_year || '').replace(/[^0-9-]+/g, '-');
+    XLSX.writeFile(wb, `Leger_Rapor_${safeClass}_${safeYear}.xlsx`);
+  };
+
+  const handlePrintLegerPdf = () => {
+    window.print();
+  };
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <style>{`@media print { @page { size: landscape; margin: 10mm; } }`}</style>
+
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 no-print">
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <BarChart3 className="w-6 h-6 text-whi-primary" />
@@ -94,11 +158,31 @@ export const GradeRecapPage: React.FC = () => {
             <Filter className="w-3.5 h-3.5" />
             <span>Tampilkan yang Belum Lengkap / Kosong</span>
           </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadLegerExcel}
+            disabled={displayedRows.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Download Leger Excel</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePrintLegerPdf}
+            disabled={displayedRows.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-whi-primary text-white hover:bg-whi-dark disabled:opacity-50"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Download / Cetak Leger PDF</span>
+          </button>
         </div>
       </div>
 
       {/* Progres Pengisian per Mata Pelajaran */}
-      <div className="bg-white rounded-xl border border-emerald-100 p-4 shadow-xs space-y-3">
+      <div className="bg-white rounded-xl border border-emerald-100 p-4 shadow-xs space-y-3 no-print">
         <div className="flex items-center justify-between">
           <h2 className="font-bold text-sm text-slate-800">
             Progres Pengisian per Mata Pelajaran / Kitab
@@ -154,6 +238,35 @@ export const GradeRecapPage: React.FC = () => {
             })}
           </div>
         )}
+      </div>
+
+      {/* Kop Lembaga khusus Cetak / PDF Leger */}
+      <div className="hidden print:block mb-4 border-b-2 border-slate-800 pb-3">
+        {kopDataUrl ? (
+          <img src={kopDataUrl} alt="Kop Lembaga" className="w-full max-h-28 object-contain mx-auto mb-2" />
+        ) : (
+          <div className="flex items-center justify-center gap-4 text-center">
+            {logoDataUrl && <img src={logoDataUrl} alt="Logo" className="w-16 h-16 object-contain" />}
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+                {institution?.foundation_name || 'YAYASAN WAHYU HIDAYATUL ISLAM'}
+              </p>
+              <p className="text-base font-bold uppercase text-slate-900">
+                {institution?.school_name || 'MADRASAH DINIYAH WAHYU HIDAYATUL ISLAM'}
+              </p>
+              {institution?.address && <p className="text-xs text-slate-600">{institution.address}</p>}
+            </div>
+          </div>
+        )}
+        <div className="text-center mt-2">
+          <p className="text-sm font-bold uppercase text-slate-900">
+            LEGER NILAI RAPOR — KELAS {selectedClass?.name ?? '-'}
+          </p>
+          <p className="text-xs text-slate-700">
+            Tahun Pelajaran: {activePeriod?.academic_year ?? '-'} | Semester:{' '}
+            {activePeriod?.semester === '2' ? '2 (Genap)' : '1 (Ganjil)'}
+          </p>
+        </div>
       </div>
 
       {/* Matriks Rekap Nilai Kelas */}

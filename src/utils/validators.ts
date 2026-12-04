@@ -283,3 +283,121 @@ export function validateAndNormalizeStudent(
     },
   };
 }
+
+export interface ResiduClassification {
+  nisDuplicateIds: Set<string>;
+  incompleteDataIds: Set<string>;
+  invalidFormatIds: Set<string>;
+  allResiduIds: Set<string>;
+}
+
+/**
+ * Mengelompokkan santri berdasarkan penyebab RESIDU:
+ * 1. NIS Ganda (1 santri = 1 NIS unik)
+ * 2. Data Belum Lengkap (kolom wajib kosong: NIS, Nama, NIK, KK, Tempat/Tgl Lahir, Ayah, Ibu)
+ * 3. Format Tidak Sesuai (NIS != 8 digit, NIK != 16 digit, KK != 16 digit, atau NISN != 10 digit)
+ */
+export function classifyStudentsResidu(students: Student[]): ResiduClassification {
+  const nisDuplicateIds = new Set<string>();
+  const incompleteDataIds = new Set<string>();
+  const invalidFormatIds = new Set<string>();
+  const allResiduIds = new Set<string>();
+
+  const nisCounts = new Map<string, number>();
+  for (const s of students) {
+    const cleanNis = (s.nis ?? '').trim();
+    if (cleanNis) {
+      nisCounts.set(cleanNis, (nisCounts.get(cleanNis) ?? 0) + 1);
+    }
+  }
+
+  for (const s of students) {
+    const cleanNis = (s.nis ?? '').trim();
+    const isDup = cleanNis.length > 0 && (nisCounts.get(cleanNis) ?? 0) > 1;
+    if (isDup) nisDuplicateIds.add(s.id);
+
+    const missingRequired =
+      !cleanNis ||
+      !s.full_name?.trim() ||
+      !s.nik?.trim() ||
+      !s.kk_number?.trim() ||
+      !s.birth_place?.trim() ||
+      !s.birth_date?.trim() ||
+      !s.father_name?.trim() ||
+      !s.mother_name?.trim();
+    if (missingRequired) incompleteDataIds.add(s.id);
+
+    const badFormat =
+      (cleanNis.length > 0 && !isValidNis(cleanNis)) ||
+      (Boolean(s.nik?.trim()) && !isValidNikOrKk(s.nik)) ||
+      (Boolean(s.kk_number?.trim()) && !isValidNikOrKk(s.kk_number)) ||
+      (Boolean(s.nisn?.trim()) && !isValidNisn(s.nisn));
+    if (badFormat) invalidFormatIds.add(s.id);
+
+    if (isDup || missingRequired || badFormat || s.validation_status === 'RESIDU') {
+      allResiduIds.add(s.id);
+    }
+  }
+
+  return {
+    nisDuplicateIds,
+    incompleteDataIds,
+    invalidFormatIds,
+    allResiduIds,
+  };
+}
+
+export interface ResiduClassification {
+  nisDuplicateIds: Set<string>;
+  incompleteDataIds: Set<string>;
+  invalidFormatIds: Set<string>;
+  allResiduIds: Set<string>;
+}
+
+export function classifyStudentResidu(students: Student[]): ResiduClassification {
+  const nisCounts = new Map<string, number>();
+  for (const s of students) {
+    const clean = (s.nis ?? '').trim();
+    if (clean) nisCounts.set(clean, (nisCounts.get(clean) ?? 0) + 1);
+  }
+
+  const nisDuplicateIds = new Set<string>();
+  const incompleteDataIds = new Set<string>();
+  const invalidFormatIds = new Set<string>();
+  const allResiduIds = new Set<string>();
+
+  for (const s of students) {
+    const nis = (s.nis ?? '').trim();
+    const isDup = Boolean(nis && (nisCounts.get(nis) ?? 0) > 1);
+    if (isDup) nisDuplicateIds.add(s.id);
+
+    const isIncomplete =
+      !nis ||
+      !s.full_name?.trim() ||
+      !s.nik?.trim() ||
+      !s.kk_number?.trim() ||
+      !s.birth_place?.trim() ||
+      !s.birth_date?.trim() ||
+      !s.father_name?.trim() ||
+      !s.mother_name?.trim();
+    if (isIncomplete) incompleteDataIds.add(s.id);
+
+    const hasBadNis = Boolean(nis && !/^\d{8}$/.test(nis));
+    const hasBadNik = Boolean(s.nik?.trim() && !/^\d{16}$/.test(s.nik.trim()));
+    const hasBadKk = Boolean(s.kk_number?.trim() && !/^\d{16}$/.test(s.kk_number.trim()));
+    const hasBadNisn = Boolean(s.nisn?.trim() && !/^\d{10}$/.test(s.nisn.trim()));
+    const isInvalidFmt = hasBadNis || hasBadNik || hasBadKk || hasBadNisn;
+    if (isInvalidFmt) invalidFormatIds.add(s.id);
+
+    if (s.validation_status === 'RESIDU' || isDup || isIncomplete || isInvalidFmt) {
+      allResiduIds.add(s.id);
+    }
+  }
+
+  return {
+    nisDuplicateIds,
+    incompleteDataIds,
+    invalidFormatIds,
+    allResiduIds,
+  };
+}

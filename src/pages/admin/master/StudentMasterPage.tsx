@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowRightLeft,
   ArrowUpDown,
   Check,
@@ -23,7 +24,8 @@ import { dataRepository } from '../../../repositories';
 import { EcoModal } from '../../../components/shared/EcoModal';
 import { ValidationBadge } from '../../../components/shared/ValidationBadge';
 import type { ActiveStatus, Gender, Student } from '../../../types';
-import { validateAndNormalizeStudent } from '../../../utils/validators';
+import { classifyStudentsResidu, validateAndNormalizeStudent } from '../../../utils/validators';
+import { isUnitApproverRole } from '../../../utils/roleHelper';
 import {
   downloadStudentTemplate,
   exportStudentsToSpreadsheet,
@@ -124,14 +126,29 @@ const emptyStudentForm = (defaultClassId: string): Partial<Student> => ({
 });
 
 export const StudentMasterPage: React.FC = () => {
-  const { role, canAccessClass } = useAuth();
+  const { user, role, canAccessClass } = useAuth();
   const { classes, students, refresh } = useAppData();
   const isSuperAdmin = role === 'SUPER_ADMIN';
+  const canDirectMutate = isUnitApproverRole(role);
 
   const visibleClasses = classes.filter((c) => canAccessClass(c.id));
   const [filterClassId, setFilterClassId] = useState<string>('ALL');
   const [filterStatus, setFilterStatus] = useState<string>('AKTIF');
+  const [filterResidu, setFilterResidu] = useState<
+    'ALL' | 'RESIDU' | 'NIS_DUP' | 'INCOMPLETE' | 'INVALID_FORMAT'
+  >('ALL');
   const [search, setSearch] = useState('');
+
+  const scopedStudents = useMemo(
+    () => students.filter((s) => canAccessClass(s.class_id)),
+    [students, canAccessClass]
+  );
+  const residuStats = useMemo(() => classifyStudentsResidu(scopedStudents), [scopedStudents]);
+
+  const [pendingEditPayload, setPendingEditPayload] = useState<{
+    editingStudent: Student;
+    payload: Omit<Student, 'id' | 'created_at' | 'updated_at'>;
+  } | null>(null);
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Student | null>(null);
@@ -239,6 +256,17 @@ export const StudentMasterPage: React.FC = () => {
       return;
     }
 
+    const nextStatus = (form.active_status as ActiveStatus) ?? 'AKTIF';
+    const isResiduTarget =
+      validation.validationStatus === 'RESIDU' ||
+      (editing ? residuStats.nisDuplicateIds.has(editing.id) : false);
+    if (isResiduTarget && (nextStatus === 'MUTASI' || nextStatus === 'LULUS')) {
+      setFormErrors([
+        'Santri berstatus RESIDU tidak dapat dimutasi atau diluluskan. Lengkapi dan perbaiki data identitas terlebih dahulu.',
+      ]);
+      return;
+    }
+
     const n = validation.normalized;
     const payload = {
       e_id: n.e_id || null,
@@ -296,25 +324,72 @@ export const StudentMasterPage: React.FC = () => {
       guardian_wa: n.guardian_wa ?? null,
       email: n.email ?? null,
       class_id: form.class_id!,
-      active_status: (form.active_status as ActiveStatus) ?? 'AKTIF',
+      active_status: nextStatus,
       validation_status: validation.validationStatus,
       document_verified: Boolean(form.document_verified),
     };
 
+    if (editing) {
+      setPendingEditPayload({ editingStudent: editing, payload });
+      return;
+    }
+
     try {
-      if (editing) {
-        await dataRepository.update('students', editing.id, payload);
-        await dataRepository.logActivity('UPDATE_STUDENT', `Memperbarui santri ${payload.full_name} (${payload.nis}).`);
-        setFeedback(`Data santri ${payload.full_name} berhasil diperbarui (${payload.validation_status}).`);
-      } else {
-        await dataRepository.create('students', payload);
-        await dataRepository.logActivity('CREATE_STUDENT', `Menambahkan santri ${payload.full_name} (${payload.nis}).`);
-        setFeedback(`Santri ${payload.full_name} berhasil ditambahkan (${payload.validation_status}).`);
-      }
+      await dataRepository.create('students', payload);
+      await dataRepository.logActivity('CREATE_STUDENT', `Menambahkan santri ${payload.full_name} (${payload.nis}).`);
+      setFeedback(`Santri ${payload.full_name} berhasil ditambahkan (${payload.validation_status}).`);
       setShowForm(false);
       await refresh();
     } catch (err) {
       setFormErrors([err instanceof Error ? err.message : 'Gagal menyimpan data santri.']);
+    }
+  };
+
+  const handleConfirmPendingEdit = async () => {
+    if (!pendingEditPayload) return;
+    const { editingStudent, payload } = pendingEditPayload;
+    try {
+      if (role === 'ADMIN_CLASS') {
+        const isMutasi = payload.active_status === 'MUTASI' && editingStudent.active_status !== 'MUTASI';
+        await dataRepository.create('approval_requests', {
+          request_type: isMutasi ? 'MUTASI_STUDENT' : 'EDIT_STUDENT',
+          status: 'PENDING',
+          requested_by_user_id: user?.id ?? '',
+          requested_by_name: user?.full_name ?? 'Admin Kelas',
+          class_id: editingStudent.class_id,
+          student_id: editingStudent.id,
+          subject_id: null,
+          period_id: null,
+          title: isMutasi
+            ? `Pengajuan Mutasi Santri: ${editingStudent.full_name}`
+            : `Pengajuan Perubahan Data Santri: ${editingStudent.full_name}`,
+          description: isMutasi
+            ? `Admin Kelas mengajukan mutasi santri ${editingStudent.full_name} (${editingStudent.nis}).`
+            : `Admin Kelas mengajukan perubahan data identitas santri ${editingStudent.full_name} (${editingStudent.nis}).`,
+          payload_json: JSON.stringify({ studentId: editingStudent.id, patch: payload }),
+          reviewed_by_user_id: null,
+          reviewed_by_name: null,
+          reviewed_at: null,
+          review_note: null,
+        });
+        await dataRepository.logActivity(
+          isMutasi ? 'REQUEST_MUTASI_STUDENT' : 'REQUEST_EDIT_STUDENT',
+          `Mengajukan persetujuan ${isMutasi ? 'mutasi' : 'ubah data'} santri ${editingStudent.full_name} (${editingStudent.nis}).`
+        );
+        setFeedback(
+          `Pengajuan ${isMutasi ? 'mutasi' : 'perubahan data'} ${editingStudent.full_name} telah dikirim ke Admin Unit / Super Admin untuk disetujui.`
+        );
+      } else {
+        await dataRepository.update('students', editingStudent.id, payload);
+        await dataRepository.logActivity('UPDATE_STUDENT', `Memperbarui santri ${payload.full_name} (${payload.nis}).`);
+        setFeedback(`Data santri ${payload.full_name} berhasil diperbarui (${payload.validation_status}).`);
+      }
+      setPendingEditPayload(null);
+      setShowForm(false);
+      await refresh();
+    } catch (err) {
+      setFormErrors([err instanceof Error ? err.message : 'Gagal menyimpan perubahan data santri.']);
+      setPendingEditPayload(null);
     }
   };
 
@@ -369,6 +444,10 @@ export const StudentMasterPage: React.FC = () => {
     const list = students.filter((s) => {
       if (filterClassId !== 'ALL' && s.class_id !== filterClassId) return false;
       if (filterStatus !== 'ALL' && s.active_status !== filterStatus) return false;
+      if (filterResidu === 'RESIDU' && !residuStats.allResiduIds.has(s.id)) return false;
+      if (filterResidu === 'NIS_DUP' && !residuStats.nisDuplicateIds.has(s.id)) return false;
+      if (filterResidu === 'INCOMPLETE' && !residuStats.incompleteDataIds.has(s.id)) return false;
+      if (filterResidu === 'INVALID_FORMAT' && !residuStats.invalidFormatIds.has(s.id)) return false;
       const q = search.trim().toLowerCase();
       if (q) {
         const matchName = s.full_name.toLowerCase().includes(q);
@@ -498,16 +577,57 @@ export const StudentMasterPage: React.FC = () => {
 
   const handleBulkUpdateStatus = async () => {
     if (selectedInFilter.length === 0) return;
+    if (bulkStatus === 'MUTASI' || bulkStatus === 'LULUS') {
+      const residuBlocked = selectedInFilter.filter((st) => residuStats.allResiduIds.has(st.id));
+      if (residuBlocked.length > 0) {
+        setFeedback(
+          `Ditolak: ${residuBlocked.length} santri berstatus RESIDU (${residuBlocked
+            .slice(0, 3)
+            .map((s) => s.full_name)
+            .join(', ')}${residuBlocked.length > 3 ? ', ...' : ''}) tidak dapat dimutasi atau diluluskan.`
+        );
+        return;
+      }
+    }
     setBulkBusy(true);
     try {
-      for (const st of selectedInFilter) {
-        await dataRepository.update('students', st.id, { active_status: bulkStatus });
+      if (!canDirectMutate && bulkStatus === 'MUTASI') {
+        for (const st of selectedInFilter) {
+          await dataRepository.create('approval_requests', {
+            request_type: 'MUTASI_STUDENT',
+            status: 'PENDING',
+            requested_by_user_id: user?.id ?? '',
+            requested_by_name: user?.full_name ?? 'Admin Kelas',
+            class_id: st.class_id,
+            student_id: st.id,
+            subject_id: null,
+            period_id: null,
+            title: `Pengajuan Mutasi Santri: ${st.full_name}`,
+            description: `Admin Kelas mengajukan mutasi santri ${st.full_name} (${st.nis}).`,
+            payload_json: JSON.stringify({ studentId: st.id, patch: { active_status: 'MUTASI' } }),
+            reviewed_by_user_id: null,
+            reviewed_by_name: null,
+            reviewed_at: null,
+            review_note: null,
+          });
+        }
+        await dataRepository.logActivity(
+          'REQUEST_MUTASI_STUDENT',
+          `Mengajukan persetujuan mutasi untuk ${selectedInFilter.length} santri.`
+        );
+        setFeedback(
+          `Pengajuan mutasi ${selectedInFilter.length} santri telah dikirim ke Admin Unit / Super Admin untuk disetujui.`
+        );
+      } else {
+        for (const st of selectedInFilter) {
+          await dataRepository.update('students', st.id, { active_status: bulkStatus });
+        }
+        await dataRepository.logActivity(
+          'BULK_STATUS_STUDENT',
+          `Mengubah status keaktifan ${selectedInFilter.length} santri menjadi ${bulkStatus}.`
+        );
+        setFeedback(`Status ${selectedInFilter.length} santri berhasil diubah menjadi ${bulkStatus}.`);
       }
-      await dataRepository.logActivity(
-        'BULK_STATUS_STUDENT',
-        `Mengubah status keaktifan ${selectedInFilter.length} santri menjadi ${bulkStatus}.`
-      );
-      setFeedback(`Status ${selectedInFilter.length} santri berhasil diubah menjadi ${bulkStatus}.`);
       setSelectedIds([]);
       await refresh();
     } finally {
@@ -568,7 +688,7 @@ export const StudentMasterPage: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <GraduationCap className="w-6 h-6 text-whi-primary" />
-            <span>Data Santri (Standar MyWHI)</span>
+            <span>Data Santri</span>
           </h1>
           <p className="text-sm text-slate-500">
             Validasi ketat NIS 8 digit, NIK/KK 16 digit, No. WA opsional sementara, dan Auto-Uppercase.
@@ -798,15 +918,15 @@ export const StudentMasterPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Identitas Pokok */}
+          {/* 1. IDENTITAS SANTRI */}
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-whi-primary mb-3">
-              1. Identitas Pokok
+            <h3 className="text-xs font-bold uppercase tracking-wider text-whi-primary border-b border-[#d5e8d8] pb-1.5 mb-3">
+              1. Identitas Santri
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  NIS (8 Digit Angka) *
+                  NIS (Nomor Induk Santri) *
                 </label>
                 <input
                   type="text"
@@ -839,52 +959,9 @@ export const StudentMasterPage: React.FC = () => {
                   onChange={(e) => setForm({ ...form, gender: e.target.value as Gender })}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
                 >
-                  <option value="L">Laki-laki (L)</option>
-                  <option value="P">Perempuan (P)</option>
+                  <option value="L">LAKI-LAKI (L)</option>
+                  <option value="P">PEREMPUAN (P)</option>
                 </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">E-ID (Opsional)</label>
-                <input
-                  type="text"
-                  value={form.e_id ?? ''}
-                  onChange={(e) => setForm({ ...form, e_id: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">NIK (16 Digit)</label>
-                <input
-                  type="text"
-                  maxLength={16}
-                  value={form.nik ?? ''}
-                  onChange={(e) => setForm({ ...form, nik: e.target.value.replace(/\D/g, '') })}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">No. KK (16 Digit)</label>
-                <input
-                  type="text"
-                  maxLength={16}
-                  value={form.kk_number ?? ''}
-                  onChange={(e) =>
-                    setForm({ ...form, kk_number: e.target.value.replace(/\D/g, '') })
-                  }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  NISN (10 Digit, Opsional)
-                </label>
-                <input
-                  type="text"
-                  maxLength={10}
-                  value={form.nisn ?? ''}
-                  onChange={(e) => setForm({ ...form, nisn: e.target.value.replace(/\D/g, '') })}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-                />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Tempat Lahir</label>
@@ -936,8 +1013,45 @@ export const StudentMasterPage: React.FC = () => {
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  NIK (Nomor Induk Kependudukan)
+                </label>
+                <input
+                  type="text"
+                  maxLength={16}
+                  value={form.nik ?? ''}
+                  onChange={(e) => setForm({ ...form, nik: e.target.value.replace(/\D/g, '') })}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  No. Kartu Keluarga (KK)
+                </label>
+                <input
+                  type="text"
+                  maxLength={16}
+                  value={form.kk_number ?? ''}
+                  onChange={(e) =>
+                    setForm({ ...form, kk_number: e.target.value.replace(/\D/g, '') })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 2. KEPESANTRENAN */}
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-whi-primary border-b border-[#d5e8d8] pb-1.5 mb-3">
+              2. Kepesantrenan
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Tanggal Registrasi</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Tanggal Masuk / Registrasi
+                </label>
                 <input
                   type="date"
                   value={form.entry_date ?? ''}
@@ -946,15 +1060,59 @@ export const StudentMasterPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Asrama</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Kelas Diniyah *
+                </label>
+                <select
+                  value={form.class_id ?? ''}
+                  onChange={(e) => setForm({ ...form, class_id: e.target.value })}
+                  required
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                >
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Asrama Kesantrian
+                </label>
                 <input
                   type="text"
                   value={form.asrama ?? ''}
                   onChange={(e) => setForm({ ...form, asrama: e.target.value })}
-                  placeholder="Contoh: HAFSHOH, UTSMAN BIN AFFAN"
+                  placeholder="Contoh: PP. PUTRA / HAFSHOH"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Status Keaktifan *
+                </label>
+                <select
+                  value={form.active_status ?? 'AKTIF'}
+                  onChange={(e) =>
+                    setForm({ ...form, active_status: e.target.value as ActiveStatus })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                >
+                  <option value="AKTIF">AKTIF</option>
+                  <option value="MUTASI">MUTASI</option>
+                  <option value="LULUS">LULUS</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* 3. KELEMBAGAAN FORMAL */}
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-whi-primary border-b border-[#d5e8d8] pb-1.5 mb-3">
+              3. Kelembagaan Formal
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Asal Sekolah</label>
                 <input
@@ -983,12 +1141,24 @@ export const StudentMasterPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Jenjang Pendidikan Formal</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  NISN (10 Digit, Opsional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={10}
+                  value={form.nisn ?? ''}
+                  onChange={(e) => setForm({ ...form, nisn: e.target.value.replace(/\D/g, '') })}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Jenjang Pendidikan</label>
                 <input
                   type="text"
                   value={form.formal_education_level ?? ''}
                   onChange={(e) => setForm({ ...form, formal_education_level: e.target.value })}
-                  placeholder="MTS / MA / SMP"
+                  placeholder="MTS / MA / NON FORMAL"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
@@ -998,17 +1168,17 @@ export const StudentMasterPage: React.FC = () => {
                   type="text"
                   value={form.formal_class ?? ''}
                   onChange={(e) => setForm({ ...form, formal_class: e.target.value })}
-                  placeholder="Contoh: VII A, X B"
+                  placeholder="Contoh: VII A / NON FORMAL"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
             </div>
           </div>
 
-          {/* Alamat Terstruktur */}
+          {/* 4. ALAMAT LENGKAP */}
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-whi-primary mb-3">
-              2. Alamat Terstruktur
+            <h3 className="text-xs font-bold uppercase tracking-wider text-whi-primary border-b border-[#d5e8d8] pb-1.5 mb-3">
+              4. Alamat Lengkap
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="sm:col-span-2">
@@ -1086,10 +1256,10 @@ export const StudentMasterPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Orang Tua, Wali & Akademik */}
+          {/* 5. DATA ORANG TUA KANDUNG */}
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-whi-primary mb-3">
-              3. Orang Tua / Wali & Akademik
+            <h3 className="text-xs font-bold uppercase tracking-wider text-whi-primary border-b border-[#d5e8d8] pb-1.5 mb-3">
+              5. Data Orang Tua Kandung &amp; Wali
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
@@ -1303,6 +1473,15 @@ export const StudentMasterPage: React.FC = () => {
                   />
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* 6. KONTAK */}
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-whi-primary border-b border-[#d5e8d8] pb-1.5 mb-3">
+              6. Kontak
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Nomor WhatsApp Aktif
@@ -1311,7 +1490,7 @@ export const StudentMasterPage: React.FC = () => {
                   type="text"
                   value={form.guardian_wa ?? ''}
                   onChange={(e) => setForm({ ...form, guardian_wa: e.target.value })}
-                  placeholder="08... (boleh kosong)"
+                  placeholder="+62 8... (boleh kosong)"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
@@ -1324,39 +1503,6 @@ export const StudentMasterPage: React.FC = () => {
                   placeholder="email@contoh.com"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Kelas Diniyah *
-                </label>
-                <select
-                  value={form.class_id ?? ''}
-                  onChange={(e) => setForm({ ...form, class_id: e.target.value })}
-                  required
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-                >
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Status Keaktifan *
-                </label>
-                <select
-                  value={form.active_status ?? 'AKTIF'}
-                  onChange={(e) =>
-                    setForm({ ...form, active_status: e.target.value as ActiveStatus })
-                  }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-                >
-                  <option value="AKTIF">AKTIF</option>
-                  <option value="MUTASI">MUTASI</option>
-                  <option value="LULUS">LULUS</option>
-                </select>
               </div>
               <div className="flex items-end pb-2 sm:col-span-2">
                 <label className="inline-flex items-center gap-2 text-sm text-slate-700">
@@ -1391,6 +1537,118 @@ export const StudentMasterPage: React.FC = () => {
           </div>
         </form>
       )}
+
+      {/* Pop-up Peringatan Perubahan Data Induk */}
+      <EcoModal
+        open={Boolean(pendingEditPayload)}
+        onClose={() => setPendingEditPayload(null)}
+        title="Peringatan Sinkronisasi Data Induk"
+        subtitle={pendingEditPayload?.editingStudent.full_name}
+        icon={<AlertTriangle className="w-5 h-5 text-amber-300 shrink-0" />}
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4">
+          <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-xs sm:text-sm text-amber-950 leading-relaxed">
+            Anda mengubah data di aplikasi Rapor Digital, hal ini menyebabkan data santri tidak sesuai dengan data Induk. Setelah melakukan perubahan ini, tolong lakukan perubahan pada data induk.
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setPendingEditPayload(null)}
+              className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs sm:text-sm font-semibold hover:bg-slate-50"
+            >
+              Batalkan
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmPendingEdit}
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] text-white text-xs sm:text-sm font-semibold shadow-xs"
+            >
+              Baik
+            </button>
+          </div>
+        </div>
+      </EcoModal>
+
+      {/* Ringkasan Residu Data Santri */}
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <button
+            type="button"
+            onClick={() => setFilterResidu(filterResidu === 'RESIDU' ? 'ALL' : 'RESIDU')}
+            className={`text-left rounded-2xl border p-4 transition-all ${
+              filterResidu === 'RESIDU'
+                ? 'bg-rose-50 border-rose-400 ring-2 ring-rose-200'
+                : 'bg-white border-rose-200/80 hover:border-rose-300'
+            }`}
+          >
+            <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Total Residu</p>
+            <p className="text-2xl font-extrabold text-rose-800 mt-1">{residuStats.allResiduIds.size}</p>
+            <p className="text-[11px] text-rose-600 mt-0.5">Santri bermasalah</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterResidu(filterResidu === 'NIS_DUP' ? 'ALL' : 'NIS_DUP')}
+            className={`text-left rounded-2xl border p-4 transition-all ${
+              filterResidu === 'NIS_DUP'
+                ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-200'
+                : 'bg-white border-amber-200/80 hover:border-amber-300'
+            }`}
+          >
+            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">NIS Ganda</p>
+            <p className="text-2xl font-extrabold text-amber-800 mt-1">{residuStats.nisDuplicateIds.size}</p>
+            <p className="text-[11px] text-amber-600 mt-0.5">1 siswa = 1 NIS unik</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterResidu(filterResidu === 'INCOMPLETE' ? 'ALL' : 'INCOMPLETE')}
+            className={`text-left rounded-2xl border p-4 transition-all ${
+              filterResidu === 'INCOMPLETE'
+                ? 'bg-orange-50 border-orange-400 ring-2 ring-orange-200'
+                : 'bg-white border-orange-200/80 hover:border-orange-300'
+            }`}
+          >
+            <p className="text-[11px] font-bold uppercase tracking-wider text-orange-700">Data Belum Lengkap</p>
+            <p className="text-2xl font-extrabold text-orange-800 mt-1">{residuStats.incompleteDataIds.size}</p>
+            <p className="text-[11px] text-orange-600 mt-0.5">Kolom wajib kosong</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterResidu(filterResidu === 'INVALID_FORMAT' ? 'ALL' : 'INVALID_FORMAT')}
+            className={`text-left rounded-2xl border p-4 transition-all ${
+              filterResidu === 'INVALID_FORMAT'
+                ? 'bg-purple-50 border-purple-400 ring-2 ring-purple-200'
+                : 'bg-white border-purple-200/80 hover:border-purple-300'
+            }`}
+          >
+            <p className="text-[11px] font-bold uppercase tracking-wider text-purple-700">Format Tidak Sesuai</p>
+            <p className="text-2xl font-extrabold text-purple-800 mt-1">{residuStats.invalidFormatIds.size}</p>
+            <p className="text-[11px] text-purple-600 mt-0.5">NIK / NIS / KK / NISN</p>
+          </button>
+        </div>
+
+        <div className="rounded-xl bg-rose-50/70 border border-rose-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-900">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold inline-flex items-center gap-1 text-rose-800">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              4 Pembatasan Sistem Bagi Santri RESIDU:
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-white border border-rose-200 font-semibold">1. Tidak Bisa Dimutasi</span>
+            <span className="px-2 py-0.5 rounded-full bg-white border border-rose-200 font-semibold">2. Tidak Bisa Diluluskan</span>
+            <span className="px-2 py-0.5 rounded-full bg-white border border-rose-200 font-semibold">3. Tidak Bisa Ikut Ujian</span>
+            <span className="px-2 py-0.5 rounded-full bg-white border border-rose-200 font-semibold">4. Tidak Bisa Input &amp; Cetak E-Raport</span>
+          </div>
+          {filterResidu !== 'ALL' && (
+            <button
+              type="button"
+              onClick={() => setFilterResidu('ALL')}
+              className="text-xs font-bold text-rose-700 underline"
+            >
+              Reset Filter Residu
+            </button>
+          )}
+        </div>
+      </div>
 
       {/* Filter & Tabel Santri */}
       <div className="bg-white rounded-2xl border border-emerald-100/90 p-4 sm:p-5 shadow-xs space-y-4">
@@ -1676,56 +1934,99 @@ export const StudentMasterPage: React.FC = () => {
       >
         {viewingStudent && (
           <div className="space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#f6fbf6] border border-[#d5e8d8] rounded-xl p-4">
-              <div><span className="text-[#4d6a55]">NIS:</span> <strong className="font-mono">{viewingStudent.nis}</strong></div>
-              <div><span className="text-[#4d6a55]">NIK / No. KK:</span> <strong className="font-mono">{viewingStudent.nik || '—'} / {viewingStudent.kk_number || '—'}</strong></div>
-              <div><span className="text-[#4d6a55]">TTL:</span> <strong>{formatBirthInfo(viewingStudent.birth_place, viewingStudent.birth_date)}</strong></div>
-              <div><span className="text-[#4d6a55]">Anak ke / Saudara:</span> <strong>{viewingStudent.child_order ?? '—'} dari {viewingStudent.siblings_count ?? '—'}</strong></div>
-              <div><span className="text-[#4d6a55]">Asrama:</span> <strong>{viewingStudent.asrama || '—'}</strong></div>
-              <div><span className="text-[#4d6a55]">Pendidikan Formal:</span> <strong>{`${viewingStudent.formal_education_level ?? ''} ${viewingStudent.formal_class ?? ''}`.trim() || '—'}</strong></div>
-              <div><span className="text-[#4d6a55]">Asal Sekolah:</span> <strong>{viewingStudent.previous_school || '—'}</strong></div>
-              <div><span className="text-[#4d6a55]">NISN / Tgl Registrasi:</span> <strong>{viewingStudent.nisn || '—'} / {viewingStudent.entry_date || '—'}</strong></div>
-            </div>
-
-            <div className="bg-[#f6fbf6] border border-[#d5e8d8] rounded-xl p-4 space-y-1">
-              <p className="font-bold text-[#0f4624] uppercase tracking-wider mb-1">Alamat Lengkap</p>
-              <p className="text-[#171d1a]">
-                {[
-                  viewingStudent.address_street,
-                  viewingStudent.address_rt || viewingStudent.address_rw
-                    ? `RT ${viewingStudent.address_rt ?? '-'}/RW ${viewingStudent.address_rw ?? '-'}`
-                    : null,
-                  viewingStudent.address_village ? `Desa ${viewingStudent.address_village}` : null,
-                  viewingStudent.address_district ? `Kec. ${viewingStudent.address_district}` : null,
-                  viewingStudent.address_city,
-                  viewingStudent.address_province,
-                  viewingStudent.address_postal_code,
-                ]
-                  .filter(Boolean)
-                  .join(', ') || '—'}
+            {/* 1. IDENTITAS SANTRI */}
+            <div className="bg-[#f6fbf6] border border-[#d5e8d8] rounded-xl p-4 space-y-2">
+              <p className="font-bold text-[#0f4624] uppercase tracking-wider border-b border-[#d5e8d8] pb-1">
+                1. Identitas Santri
               </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5">
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">NIS (Nomor Induk Santri)</span><strong className="font-mono text-[#0f4624]">{viewingStudent.nis}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Nama Lengkap</span><strong>{viewingStudent.full_name}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Tempat Lahir</span><strong>{viewingStudent.birth_place || '—'}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Tanggal Lahir</span><strong>{formatBirthInfo(null, viewingStudent.birth_date)}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Jenis Kelamin</span><strong>{viewingStudent.gender === 'L' ? 'LAKI-LAKI' : 'PEREMPUAN'}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Anak Ke / Jumlah Saudara</span><strong>{viewingStudent.child_order ? `Anak ke-${viewingStudent.child_order} dari ${viewingStudent.siblings_count ?? '-'} bersaudara` : '—'}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">NIK</span><strong className="font-mono">{viewingStudent.nik || '—'}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">No. Kartu Keluarga (KK)</span><strong className="font-mono">{viewingStudent.kk_number || '—'}</strong></div>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="bg-white border border-[#d5e8d8] rounded-xl p-3 space-y-1">
-                <p className="font-bold text-[#0f4624]">Data Ayah</p>
-                <p><strong>{viewingStudent.father_name || '—'}</strong></p>
-                <p className="text-[#4d6a55]">NIK: {viewingStudent.father_nik || '—'}</p>
-                <p className="text-[#4d6a55]">Pekerjaan: {viewingStudent.father_occupation || '—'}</p>
-                <p className="text-[#4d6a55]">HP: {viewingStudent.father_phone || '—'}</p>
+            {/* 2. KEPESANTRENAN & 3. KELEMBAGAAN FORMAL */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="bg-[#f6fbf6] border border-[#d5e8d8] rounded-xl p-4 space-y-1.5">
+                <p className="font-bold text-[#0f4624] uppercase tracking-wider border-b border-[#d5e8d8] pb-1">
+                  2. Kepesantrenan
+                </p>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Tgl Masuk / Registrasi</span><strong>{formatBirthInfo(null, viewingStudent.entry_date)}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Kelas Diniyah</span><strong>{classMap.get(viewingStudent.class_id) ?? viewingStudent.class_id}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Asrama Kesantrian</span><strong>{viewingStudent.asrama || '—'}</strong></div>
               </div>
-              <div className="bg-white border border-[#d5e8d8] rounded-xl p-3 space-y-1">
-                <p className="font-bold text-[#0f4624]">Data Ibu</p>
-                <p><strong>{viewingStudent.mother_name || '—'}</strong></p>
-                <p className="text-[#4d6a55]">NIK: {viewingStudent.mother_nik || '—'}</p>
-                <p className="text-[#4d6a55]">Pekerjaan: {viewingStudent.mother_occupation || '—'}</p>
-                <p className="text-[#4d6a55]">HP: {viewingStudent.mother_phone || '—'}</p>
+              <div className="bg-[#f6fbf6] border border-[#d5e8d8] rounded-xl p-4 space-y-1.5">
+                <p className="font-bold text-[#0f4624] uppercase tracking-wider border-b border-[#d5e8d8] pb-1">
+                  3. Kelembagaan Formal
+                </p>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Asal Sekolah</span><strong>{viewingStudent.previous_school || '—'}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">NPSN Asal</span><strong className="font-mono">{viewingStudent.previous_school_npsn || '—'}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Alamat Sekolah Asal</span><strong>{viewingStudent.previous_school_address || '—'}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">NISN</span><strong className="font-mono">{viewingStudent.nisn || '—'}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Jenjang / Kelas Formal</span><strong>{`${viewingStudent.formal_education_level ?? '—'} / ${viewingStudent.formal_class ?? '—'}`}</strong></div>
               </div>
-              <div className="bg-white border border-[#d5e8d8] rounded-xl p-3 space-y-1">
-                <p className="font-bold text-[#0f4624]">Wali &amp; Kontak</p>
-                <p><strong>{viewingStudent.guardian_name || '—'}</strong></p>
-                <p className="text-[#4d6a55]">WA Aktif: <span className="font-mono">{viewingStudent.guardian_wa || '—'}</span></p>
-                <p className="text-[#4d6a55]">Email: {viewingStudent.email || '—'}</p>
+            </div>
+
+            {/* 4. ALAMAT LENGKAP */}
+            <div className="bg-[#f6fbf6] border border-[#d5e8d8] rounded-xl p-4 space-y-1.5">
+              <p className="font-bold text-[#0f4624] uppercase tracking-wider border-b border-[#d5e8d8] pb-1">
+                4. Alamat Lengkap
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Alamat Rumah</span><strong>{viewingStudent.address_street || '—'}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">RT / RW</span><strong>{`RT ${viewingStudent.address_rt ?? '-'} / RW ${viewingStudent.address_rw ?? '-'}`}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Desa / Kelurahan</span><strong>{viewingStudent.address_village || '—'}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Kecamatan</span><strong>{viewingStudent.address_district || '—'}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Kabupaten / Kota</span><strong>{viewingStudent.address_city || '—'}</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#4d6a55]">Provinsi / Kode Pos</span><strong>{`${viewingStudent.address_province ?? '—'} (${viewingStudent.address_postal_code ?? '-'})`}</strong></div>
+              </div>
+            </div>
+
+            {/* 5. DATA ORANG TUA KANDUNG */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="bg-white border border-[#d5e8d8] rounded-xl p-4 space-y-1">
+                <p className="font-bold text-[#0f4624] uppercase tracking-wider border-b border-[#e8f4e8] pb-1">
+                  5a. Identitas Ayah Kandung
+                </p>
+                <p>Nama: <strong>{viewingStudent.father_name || '—'}</strong></p>
+                <p className="text-[#4d6a55]">NIK: <strong className="font-mono text-[#171d1a]">{viewingStudent.father_nik || '—'}</strong></p>
+                <p className="text-[#4d6a55]">Status: <strong className="text-[#171d1a]">{viewingStudent.father_status || '—'}</strong></p>
+                <p className="text-[#4d6a55]">No. HP: <strong className="text-[#171d1a]">{viewingStudent.father_phone || '—'}</strong></p>
+                <p className="text-[#4d6a55]">TTL: <strong className="text-[#171d1a]">{formatBirthInfo(viewingStudent.father_birth_place, viewingStudent.father_birth_date)}</strong></p>
+                <p className="text-[#4d6a55]">Pendidikan / Pekerjaan: <strong className="text-[#171d1a]">{`${viewingStudent.father_education ?? '—'} / ${viewingStudent.father_occupation ?? '—'}`}</strong></p>
+                <p className="text-[#4d6a55]">Penghasilan: <strong className="text-[#171d1a]">{viewingStudent.father_income || '—'}</strong></p>
+              </div>
+              <div className="bg-white border border-[#d5e8d8] rounded-xl p-4 space-y-1">
+                <p className="font-bold text-[#0f4624] uppercase tracking-wider border-b border-[#e8f4e8] pb-1">
+                  5b. Identitas Ibu Kandung
+                </p>
+                <p>Nama: <strong>{viewingStudent.mother_name || '—'}</strong></p>
+                <p className="text-[#4d6a55]">NIK: <strong className="font-mono text-[#171d1a]">{viewingStudent.mother_nik || '—'}</strong></p>
+                <p className="text-[#4d6a55]">Status: <strong className="text-[#171d1a]">{viewingStudent.mother_status || '—'}</strong></p>
+                <p className="text-[#4d6a55]">No. HP: <strong className="text-[#171d1a]">{viewingStudent.mother_phone || '—'}</strong></p>
+                <p className="text-[#4d6a55]">TTL: <strong className="text-[#171d1a]">{formatBirthInfo(viewingStudent.mother_birth_place, viewingStudent.mother_birth_date)}</strong></p>
+                <p className="text-[#4d6a55]">Pendidikan / Pekerjaan: <strong className="text-[#171d1a]">{`${viewingStudent.mother_education ?? '—'} / ${viewingStudent.mother_occupation ?? '—'}`}</strong></p>
+                <p className="text-[#4d6a55]">Penghasilan: <strong className="text-[#171d1a]">{viewingStudent.mother_income || '—'}</strong></p>
+              </div>
+            </div>
+
+            {/* 6. KONTAK */}
+            <div className="bg-[#f6fbf6] border border-[#d5e8d8] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-bold text-[#0f4624] uppercase tracking-wider">6. Kontak &amp; Wali</p>
+                <p className="text-[#4d6a55] mt-0.5">
+                  Wali: <strong className="text-[#171d1a]">{viewingStudent.guardian_name || '—'}</strong> • Email: <strong className="text-[#171d1a]">{viewingStudent.email || '—'}</strong>
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[11px] text-[#4d6a55]">Nomor WhatsApp Aktif</p>
+                <p className="font-mono font-bold text-sm text-[#1b7e3c]">{viewingStudent.guardian_wa || '—'}</p>
               </div>
             </div>
           </div>

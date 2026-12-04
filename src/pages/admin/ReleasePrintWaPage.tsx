@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Edit3,
   Eye,
@@ -23,6 +24,7 @@ import {
   buildReportWhatsappMessage,
   buildWhatsappUrl,
 } from '../../utils/whatsappHelper';
+import { classifyStudentsResidu } from '../../utils/validators';
 
 type ReleaseTab = 'status' | 'whatsapp' | 'print';
 
@@ -93,10 +95,12 @@ export const ReleasePrintWaPage: React.FC = () => {
     [students, selectedClassId]
   );
 
+  const residuIds = useMemo(() => classifyStudentsResidu(students).allResiduIds, [students]);
+
   useEffect(() => {
-    setSelectedPrintStudentIds(activeStudents.map((s) => s.id));
+    setSelectedPrintStudentIds(activeStudents.filter((s) => !residuIds.has(s.id)).map((s) => s.id));
     setQueueIndex(null);
-  }, [selectedClassId, activeStudents]);
+  }, [selectedClassId, activeStudents, residuIds]);
 
   const currentClass = classes.find((c) => c.id === selectedClassId) ?? null;
   const activeStatuses = reportStatusMasters.filter((s) => s.is_active);
@@ -136,11 +140,24 @@ export const ReleasePrintWaPage: React.FC = () => {
 
   const handleApplyBulkStatus = async () => {
     if (!activePeriod || !selectedClassId || activeStudents.length === 0) return;
+    const isTargetPublished = statusMap.get(bulkStatusCode)?.is_published ?? bulkStatusCode === 'TERBIT';
+    const eligibleStudents = isTargetPublished
+      ? activeStudents.filter((st) => !residuIds.has(st.id))
+      : activeStudents;
+    const skippedCount = activeStudents.length - eligibleStudents.length;
+
+    if (eligibleStudents.length === 0) {
+      setError(
+        'Seluruh santri di kelas ini berstatus RESIDU sehingga rapor tidak dapat diterbitkan. Lengkapi data identitas santri terlebih dahulu.'
+      );
+      return;
+    }
+
     setSaving(true);
     setError(null);
     setFeedback(null);
     try {
-      const payloads = activeStudents.map((st) =>
+      const payloads = eligibleStudents.map((st) =>
         buildRecordPayload(st, getRecordForStudent(st.id), {
           release_status_code: bulkStatusCode,
         })
@@ -152,10 +169,14 @@ export const ReleasePrintWaPage: React.FC = () => {
       );
       await dataRepository.logActivity(
         'RELEASE_STATUS',
-        `Menerapkan status "${bulkStatusCode}" massal untuk ${activeStudents.length} santri kelas ${currentClass?.name ?? ''}.`
+        `Menerapkan status "${bulkStatusCode}" massal untuk ${eligibleStudents.length} santri kelas ${currentClass?.name ?? ''}.`
       );
       setFeedback(
-        `Status "${statusMap.get(bulkStatusCode)?.title ?? bulkStatusCode}" berhasil diterapkan ke seluruh santri kelas ${currentClass?.name}.`
+        `Status "${statusMap.get(bulkStatusCode)?.title ?? bulkStatusCode}" berhasil diterapkan ke ${eligibleStudents.length} santri kelas ${currentClass?.name}.${
+          skippedCount > 0
+            ? ` (${skippedCount} santri RESIDU dilewati karena belum boleh tayang/cetak rapor).`
+            : ''
+        }`
       );
       await refresh();
     } finally {
@@ -165,7 +186,15 @@ export const ReleasePrintWaPage: React.FC = () => {
 
   const handleIndividualStatusChange = async (student: Student, nextCode: string) => {
     if (!activePeriod) return;
+    const isTargetPublished = statusMap.get(nextCode)?.is_published ?? nextCode === 'TERBIT';
+    if (isTargetPublished && residuIds.has(student.id)) {
+      setError(
+        `Santri ${student.full_name} berstatus RESIDU sehingga rapor tidak dapat diterbitkan atau dicetak. Lengkapi data santri terlebih dahulu.`
+      );
+      return;
+    }
     setSaving(true);
+    setError(null);
     setFeedback(null);
     try {
       const payload = buildRecordPayload(student, getRecordForStudent(student.id), {
@@ -195,6 +224,24 @@ export const ReleasePrintWaPage: React.FC = () => {
     await dataRepository.logActivity(
       'UPDATE_LAYOUT',
       `${next ? 'Mengaktifkan' : 'Menonaktifkan'} tombol Lihat Leger Satu Kelas di Portal Wali Santri.`
+    );
+    await refresh();
+  };
+
+  const handleTogglePortalDisplay = async (
+    field: 'show_cover_in_portal' | 'show_identity_in_portal' | 'show_transcript_in_portal',
+    label: string,
+    defaultVal: boolean
+  ) => {
+    if (!layoutSettings) return;
+    const current = layoutSettings[field] ?? defaultVal;
+    const next = !current;
+    await dataRepository.update('layout_settings', layoutSettings.id, {
+      [field]: next,
+    });
+    await dataRepository.logActivity(
+      'UPDATE_LAYOUT',
+      `${next ? 'Menampilkan' : 'Menyembunyikan'} ${label} saat status rapor TERBIT.`
     );
     await refresh();
   };
@@ -455,6 +502,47 @@ export const ReleasePrintWaPage: React.FC = () => {
               )}
             </div>
 
+            {isSuperAdmin && (
+              <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-3 flex flex-wrap items-center gap-3">
+                <span className="text-xs font-semibold text-[#0f4624]">
+                  Tampilkan Saat Status TERBIT:
+                </span>
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer bg-white px-3 py-1.5 rounded-lg border border-emerald-200">
+                  <input
+                    type="checkbox"
+                    checked={layoutSettings?.show_cover_in_portal ?? false}
+                    onChange={() =>
+                      handleTogglePortalDisplay('show_cover_in_portal', 'Cover Rapor', false)
+                    }
+                    className="accent-whi-primary"
+                  />
+                  <span>Cover Rapor</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer bg-white px-3 py-1.5 rounded-lg border border-emerald-200">
+                  <input
+                    type="checkbox"
+                    checked={layoutSettings?.show_identity_in_portal ?? false}
+                    onChange={() =>
+                      handleTogglePortalDisplay('show_identity_in_portal', 'Identitas Santri', false)
+                    }
+                    className="accent-whi-primary"
+                  />
+                  <span>Identitas Santri</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer bg-white px-3 py-1.5 rounded-lg border border-emerald-200">
+                  <input
+                    type="checkbox"
+                    checked={layoutSettings?.show_transcript_in_portal ?? true}
+                    onChange={() =>
+                      handleTogglePortalDisplay('show_transcript_in_portal', 'Transkrip Nilai', true)
+                    }
+                    className="accent-whi-primary"
+                  />
+                  <span>Transkrip Nilai</span>
+                </label>
+              </div>
+            )}
+
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
                 <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
@@ -475,28 +563,43 @@ export const ReleasePrintWaPage: React.FC = () => {
                   ) : (
                     activeStudents.map((st) => {
                       const rec = getRecordForStudent(st.id);
+                      const isResidu = residuIds.has(st.id);
                       const currentCode = rec?.release_status_code ?? 'TERBIT';
                       const master = statusMap.get(currentCode);
-                      const isPub = master?.is_published ?? currentCode === 'TERBIT';
+                      const isPub = (master?.is_published ?? currentCode === 'TERBIT') && !isResidu;
 
                       return (
-                        <tr key={st.id} className="hover:bg-whi-soft/30">
+                        <tr key={st.id} className={isResidu ? 'bg-rose-50/40' : 'hover:bg-whi-soft/30'}>
                           <td className="py-2.5 px-3 font-mono text-xs text-slate-600">
                             {st.nis}
                           </td>
                           <td className="py-2.5 px-3 font-semibold text-slate-900">
-                            {st.full_name}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span>{st.full_name}</span>
+                              {isResidu && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                                  <AlertTriangle className="w-3 h-3" />
+                                  RESIDU (Tidak Bisa Tayang/Cetak)
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="py-2.5 px-3">
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                                isPub
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-amber-100 text-amber-800'
-                              }`}
-                            >
-                              {master?.title ?? currentCode}
-                            </span>
+                            {isResidu ? (
+                              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">
+                                Terkunci (RESIDU)
+                              </span>
+                            ) : (
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                                  isPub
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-amber-100 text-amber-800'
+                                }`}
+                              >
+                                {master?.title ?? currentCode}
+                              </span>
+                            )}
                           </td>
                           <td className="py-2.5 px-3">
                             <select
@@ -877,10 +980,14 @@ export const ReleasePrintWaPage: React.FC = () => {
                   <div className="flex gap-2 text-xs">
                     <button
                       type="button"
-                      onClick={() => setSelectedPrintStudentIds(activeStudents.map((s) => s.id))}
+                      onClick={() =>
+                        setSelectedPrintStudentIds(
+                          activeStudents.filter((s) => !residuIds.has(s.id)).map((s) => s.id)
+                        )
+                      }
                       className="text-whi-primary font-semibold hover:underline"
                     >
-                      Pilih Semua
+                      Pilih Semua Valid
                     </button>
                     <button
                       type="button"
@@ -899,15 +1006,21 @@ export const ReleasePrintWaPage: React.FC = () => {
                     </p>
                   ) : (
                     activeStudents.map((st) => {
-                      const checked = selectedPrintStudentIds.includes(st.id);
+                      const isResidu = residuIds.has(st.id);
+                      const checked = !isResidu && selectedPrintStudentIds.includes(st.id);
                       return (
                         <label
                           key={st.id}
-                          className="flex items-center justify-between px-3 py-2 text-xs cursor-pointer hover:bg-whi-soft/40"
+                          className={`flex items-center justify-between px-3 py-2 text-xs ${
+                            isResidu
+                              ? 'bg-rose-50/50 text-rose-700 cursor-not-allowed'
+                              : 'cursor-pointer hover:bg-whi-soft/40'
+                          }`}
                         >
                           <span className="flex items-center gap-2">
                             <input
                               type="checkbox"
+                              disabled={isResidu}
                               checked={checked}
                               onChange={() =>
                                 setSelectedPrintStudentIds((prev) =>
@@ -916,9 +1029,14 @@ export const ReleasePrintWaPage: React.FC = () => {
                                     : [...prev, st.id]
                                 )
                               }
-                              className="accent-whi-primary"
+                              className="accent-whi-primary disabled:opacity-50"
                             />
                             <span className="font-semibold text-slate-800">{st.full_name}</span>
+                            {isResidu && (
+                              <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">
+                                RESIDU
+                              </span>
+                            )}
                           </span>
                           <span className="font-mono text-slate-500">{st.nis}</span>
                         </label>

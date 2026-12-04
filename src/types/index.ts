@@ -1,4 +1,9 @@
-export type UserRole = 'SUPER_ADMIN' | 'ADMIN_CLASS';
+export type UserRole =
+  | 'SUPER_ADMIN'
+  | 'ADMIN_UNIT'
+  | 'ADMIN_UNIT_PUTRA'
+  | 'ADMIN_UNIT_PUTRI'
+  | 'ADMIN_CLASS';
 export type Gender = 'L' | 'P';
 export type ClassGenderCategory = 'PUTRA' | 'PUTRI' | 'CAMPUR';
 export type ActiveStatus = 'AKTIF' | 'MUTASI' | 'LULUS';
@@ -33,6 +38,7 @@ export interface User extends BaseTimestamps {
   id: string;
   username: string;
   password_hash: string;
+  plain_password?: string | null;
   full_name: string;
   role: UserRole;
   assigned_class_ids: string[] | null;
@@ -151,6 +157,7 @@ export interface ExamSettings extends BaseTimestamps {
   calculation_mode: CalculationMode;
   components: ExamComponentConfig[];
   predicate_rules: PredicateRule[];
+  show_components_in_transcript?: boolean;
 }
 
 export interface SubjectGrade extends BaseTimestamps {
@@ -242,6 +249,9 @@ export interface LayoutSettings extends BaseTimestamps {
   paper_size: PaperSize;
   print_margin_mm: number;
   show_class_ledger_in_portal: boolean;
+  show_cover_in_portal?: boolean;
+  show_identity_in_portal?: boolean;
+  show_transcript_in_portal?: boolean;
   identity_fields_config: IdentityFieldConfig[];
   target_aspects_config: TargetAspectConfig[];
 }
@@ -254,6 +264,57 @@ export interface ActivityLog {
   description: string;
   created_at: string;
   updated_at: string;
+}
+
+export type ApprovalRequestType = 'MUTASI_STUDENT' | 'EDIT_STUDENT' | 'UNLOCK_GRADE_EDIT';
+export type ApprovalRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface ApprovalRequest extends BaseTimestamps {
+  id: string;
+  request_type: ApprovalRequestType;
+  status: ApprovalRequestStatus;
+  requested_by_user_id: string;
+  requested_by_name: string;
+  class_id: string;
+  student_id: string | null;
+  subject_id: string | null;
+  period_id: string | null;
+  title: string;
+  description: string;
+  payload_json: string;
+  reviewed_by_user_id: string | null;
+  reviewed_by_name: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+}
+
+export interface GradeLock extends BaseTimestamps {
+  id: string;
+  period_id: string;
+  class_id: string;
+  subject_id: string;
+  is_locked: boolean;
+  locked_by_user_id: string | null;
+  locked_by_name: string | null;
+  locked_at: string | null;
+}
+
+export interface RestorePoint extends BaseTimestamps {
+  id: string;
+  label: string;
+  created_by_name: string;
+  snapshot_json: string;
+}
+
+export type BgTarget = 'NONE' | 'PORTAL' | 'LOGIN' | 'BOTH';
+
+export interface AppSettings extends BaseTimestamps {
+  id: string;
+  app_name: string;
+  app_subtitle: string;
+  secretariat_wa: string;
+  bg_image_ref: string | null;
+  bg_target: BgTarget;
 }
 
 export type EntityName =
@@ -270,7 +331,11 @@ export type EntityName =
   | 'report_status_masters'
   | 'qr_signers'
   | 'layout_settings'
-  | 'activity_logs';
+  | 'activity_logs'
+  | 'approval_requests'
+  | 'grade_locks'
+  | 'restore_points'
+  | 'app_settings';
 
 export interface EntityMap {
   institutions: Institution;
@@ -287,6 +352,10 @@ export interface EntityMap {
   qr_signers: QrSigner;
   layout_settings: LayoutSettings;
   activity_logs: ActivityLog;
+  approval_requests: ApprovalRequest;
+  grade_locks: GradeLock;
+  restore_points: RestorePoint;
+  app_settings: AppSettings;
 }
 
 export type BackupCategory = 'MASTER_DATA' | 'GRADES_AND_TARGETS' | 'SYSTEM_SETTINGS';

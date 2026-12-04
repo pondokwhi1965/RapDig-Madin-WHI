@@ -60,4 +60,16 @@ export class CloudRepository implements IDataRepository {
   async importCategory(_category: BackupCategory, _payload: Record<string, unknown[]>): Promise<void> {
     throw new Error(NOT_ENABLED_MSG);
   }
+  async exportAllSnapshot(): Promise<string> {
+    throw new Error(NOT_ENABLED_MSG);
+  }
+  async importAllSnapshot(_snapshotJson: string): Promise<void> {
+    throw new Error(NOT_ENABLED_MSG);
+  }
+  async formatGradesOnly(): Promise<void> {
+    throw new Error(NOT_ENABLED_MSG);
+  }
+  async resetAllExceptSuperAdmin(): Promise<void> {
+    throw new Error(NOT_ENABLED_MSG);
+  }
 }

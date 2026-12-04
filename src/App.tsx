@@ -73,6 +73,21 @@ const BackupRestorePage = lazy(() =>
     default: m.BackupRestorePage,
   }))
 );
+const ApprovalRequestsPage = lazy(() =>
+  import('./pages/admin/pengolahan/ApprovalRequestsPage').then((m) => ({
+    default: m.ApprovalRequestsPage,
+  }))
+);
+const ActivityLogPage = lazy(() =>
+  import('./pages/admin/pengaturan/ActivityLogPage').then((m) => ({
+    default: m.ActivityLogPage,
+  }))
+);
+const AppSettingsPage = lazy(() =>
+  import('./pages/admin/pengaturan/AppSettingsPage').then((m) => ({
+    default: m.AppSettingsPage,
+  }))
+);
 
 const PageLoader: React.FC = () => (
   <div className="min-h-[40vh] flex items-center justify-center text-whi-dark text-sm font-medium">
@@ -212,6 +227,7 @@ export const App: React.FC = () => {
                 />
 
                 {/* Pengolahan & Rilis */}
+                <Route path="pengolahan/persetujuan" element={<ApprovalRequestsPage />} />
                 <Route path="pengolahan/rekap" element={<GradeRecapPage />} />
                 <Route path="pengolahan/validasi" element={<ReportValidationPage />} />
                 <Route path="rilis-cetak" element={<ReleasePrintWaPage />} />
@@ -234,10 +250,26 @@ export const App: React.FC = () => {
                   }
                 />
                 <Route
+                  path="pengaturan/log"
+                  element={
+                    <RequireSuperAdmin>
+                      <ActivityLogPage />
+                    </RequireSuperAdmin>
+                  }
+                />
+                <Route
                   path="pengaturan/backup"
                   element={
                     <RequireSuperAdmin>
                       <BackupRestorePage />
+                    </RequireSuperAdmin>
+                  }
+                />
+                <Route
+                  path="pengaturan/aplikasi"
+                  element={
+                    <RequireSuperAdmin>
+                      <AppSettingsPage />
                     </RequireSuperAdmin>
                   }
                 />

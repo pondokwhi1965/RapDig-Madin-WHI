@@ -31,6 +31,7 @@ export const ExamConfigPage: React.FC = () => {
   const [mode, setMode] = useState<CalculationMode>('AVERAGE');
   const [components, setComponents] = useState<ExamComponentConfig[]>(DEFAULT_EXAM_COMPONENTS);
   const [predicateRules, setPredicateRules] = useState<PredicateRule[]>(DEFAULT_PREDICATE_RULES);
+  const [showInTranscript, setShowInTranscript] = useState(true);
 
   // Tambah komponen baru
   const [newCode, setNewCode] = useState('');
@@ -47,6 +48,7 @@ export const ExamConfigPage: React.FC = () => {
         [...currentPeriodSetting.components].sort((a, b) => a.sort_order - b.sort_order)
       );
       setPredicateRules([...currentPeriodSetting.predicate_rules]);
+      setShowInTranscript(currentPeriodSetting.show_components_in_transcript ?? true);
     } else {
       const fallback = allExamSettings[0];
       setMode(fallback?.calculation_mode ?? 'AVERAGE');
@@ -56,6 +58,7 @@ export const ExamConfigPage: React.FC = () => {
           : DEFAULT_EXAM_COMPONENTS
       );
       setPredicateRules(fallback ? [...fallback.predicate_rules] : DEFAULT_PREDICATE_RULES);
+      setShowInTranscript(fallback?.show_components_in_transcript ?? true);
     }
   }, [currentPeriodSetting, allExamSettings, activePeriod?.id]);
 
@@ -202,6 +205,7 @@ export const ExamConfigPage: React.FC = () => {
           calculation_mode: mode,
           components: normalizedComponents,
           predicate_rules: normalizedRules,
+          show_components_in_transcript: showInTranscript,
         });
       } else {
         await dataRepository.create('exam_settings', {
@@ -209,6 +213,7 @@ export const ExamConfigPage: React.FC = () => {
           calculation_mode: mode,
           components: normalizedComponents,
           predicate_rules: normalizedRules,
+          show_components_in_transcript: showInTranscript,
         });
       }
 
@@ -340,13 +345,13 @@ export const ExamConfigPage: React.FC = () => {
           </div>
         </section>
 
-        {/* 2. Daftar Komponen Pengolahan Ujian */}
-        <section className="bg-white rounded-xl border border-emerald-100 p-5 shadow-xs space-y-4">
+        {/* 2. Daftar Jenis Ujian */}
+        <section className="eco-card rounded-2xl p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
-              <h2 className="font-bold text-slate-900">2. Komponen Pengolahan Ujian</h2>
+              <h2 className="font-bold text-slate-900">2. Jenis Ujian</h2>
               <p className="text-xs text-slate-500">
-                Aktifkan komponen yang digunakan pada periode ini (bawaan Madin: Musyafahah & Kitabah).
+                Aktifkan jenis ujian yang digunakan pada periode ini (misal: Musyafahah, Kitabah / Katabah, UH).
               </p>
             </div>
             {mode === 'WEIGHTED' && (
@@ -369,7 +374,7 @@ export const ExamConfigPage: React.FC = () => {
                   <th className="py-2.5 px-3 w-20">Urut</th>
                   <th className="py-2.5 px-3">Aktif</th>
                   <th className="py-2.5 px-3">Kode</th>
-                  <th className="py-2.5 px-3">Label Komponen</th>
+                  <th className="py-2.5 px-3">Jenis Ujian</th>
                   {mode === 'WEIGHTED' && <th className="py-2.5 px-3 w-32">Bobot (%)</th>}
                   {isSuperAdmin && <th className="py-2.5 px-3 text-right">Hapus</th>}
                 </tr>
@@ -466,6 +471,21 @@ export const ExamConfigPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
+          </div>
+
+          <div className="pt-2">
+            <label className="inline-flex items-center gap-2.5 cursor-pointer select-none bg-emerald-50/70 border border-emerald-200 px-3.5 py-2.5 rounded-xl">
+              <input
+                type="checkbox"
+                checked={showInTranscript}
+                onChange={(e) => setShowInTranscript(e.target.checked)}
+                disabled={!isSuperAdmin}
+                className="w-4 h-4 accent-[#0f4624] rounded"
+              />
+              <span className="text-xs font-medium text-slate-800">
+                Tampilkan rincian nilai Jenis Ujian (Musyafahah, Kitabah, UH, dll.) di Transkrip Rapor
+              </span>
+            </label>
           </div>
 
           {isSuperAdmin && (

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
+  Activity,
   Award,
   BookOpenCheck,
   Building2,
@@ -10,12 +11,14 @@ import {
   ClipboardCheck,
   ClipboardList,
   DatabaseBackup,
+  FileCheck2,
   FileSpreadsheet,
   GraduationCap,
   LayoutDashboard,
   MessageSquareText,
   Palette,
   Printer,
+  Settings,
   Settings2,
   ShieldCheck,
   UserCheck,
@@ -32,7 +35,10 @@ interface AdminSidebarProps {
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseMobile }) => {
   const { role, canAccessClass } = useAuth();
-  const { classes, logoDataUrl } = useAppData();
+  const { classes, logoDataUrl, appSettings, approvalRequests } = useAppData();
+  const pendingApprovalCount = approvalRequests.filter(
+    (r) => r.status === 'PENDING' && canAccessClass(r.class_id)
+  ).length;
   const location = useLocation();
   const [masterMenuOpen, setMasterMenuOpen] = useState(true);
   const [openMenus, setOpenMenus] = useState<{
@@ -86,8 +92,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
             </div>
           )}
           <div className="min-w-0">
-            <p className="font-extrabold text-sm tracking-tight truncate">RAPDIG MyWHI</p>
-            <p className="text-[11px] text-[#98f7a7] truncate">Eco-Santri • PP. WHI</p>
+            <p className="font-extrabold text-sm tracking-tight truncate">
+              {appSettings?.app_name || 'Rapor Digital'}
+            </p>
           </div>
         </div>
         <button
@@ -241,6 +248,15 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
           <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300/90">
             Pengolahan & Publikasi
           </p>
+          <NavLink to="/admin/pengolahan/persetujuan" className={linkClass} onClick={onCloseMobile}>
+            <FileCheck2 className="w-4 h-4 shrink-0" />
+            <span className="flex-1 truncate">Pengajuan &amp; Persetujuan</span>
+            {pendingApprovalCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-900">
+                {pendingApprovalCount}
+              </span>
+            )}
+          </NavLink>
           <NavLink to="/admin/pengolahan/rekap" className={linkClass} onClick={onCloseMobile}>
             <FileSpreadsheet className="w-4 h-4 shrink-0" />
             <span>Rekap & Progres</span>
@@ -267,11 +283,19 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
             </NavLink>
             <NavLink to="/admin/pengaturan/pengguna" className={linkClass} onClick={onCloseMobile}>
               <ShieldCheck className="w-4 h-4 shrink-0" />
-              <span>Pengguna & Log</span>
+              <span>Manajemen Pengguna</span>
+            </NavLink>
+            <NavLink to="/admin/pengaturan/log" className={linkClass} onClick={onCloseMobile}>
+              <Activity className="w-4 h-4 shrink-0" />
+              <span>Log Aktivitas</span>
             </NavLink>
             <NavLink to="/admin/pengaturan/backup" className={linkClass} onClick={onCloseMobile}>
               <DatabaseBackup className="w-4 h-4 shrink-0" />
               <span>Backup & Restore</span>
+            </NavLink>
+            <NavLink to="/admin/pengaturan/aplikasi" className={linkClass} onClick={onCloseMobile}>
+              <Settings className="w-4 h-4 shrink-0" />
+              <span>Pengaturan Aplikasi</span>
             </NavLink>
           </div>
         )}
@@ -282,7 +306,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="hidden lg:block shrink-0">{sidebarContent}</aside>
+      <aside className="hidden lg:block shrink-0 lg:sticky lg:top-0 lg:h-screen">{sidebarContent}</aside>
 
       {/* Mobile overlay */}
       {mobileOpen && (

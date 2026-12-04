@@ -16,6 +16,7 @@ import { DEFAULT_SUBJECTS } from '../constants/initialSubjects';
 import type {
   AcademicPeriod,
   ActivityLog,
+  AppSettings,
   BackupCategory,
   ClassRoom,
   EntityMap,
@@ -33,6 +34,7 @@ import type {
 } from '../types';
 import { generateUuid, hashPassword } from '../utils/crypto';
 import { parseStudentCsvText } from '../utils/excelHelper';
+import { canUserAccessClass } from '../utils/roleHelper';
 import type { IDataRepository, ListFilter } from './IDataRepository';
 
 interface LocalDbSchema {
@@ -62,6 +64,10 @@ function createEmptyDb(): LocalDbSchema {
       qr_signers: [],
       layout_settings: [],
       activity_logs: [],
+      approval_requests: [],
+      grade_locks: [],
+      restore_points: [],
+      app_settings: [],
     },
   };
 }
@@ -95,6 +101,9 @@ const SYSTEM_SETTINGS_ENTITIES: EntityName[] = [
   'qr_signers',
   'layout_settings',
   'activity_logs',
+  'approval_requests',
+  'grade_locks',
+  'app_settings',
 ];
 
 export class LocalRepository implements IDataRepository {
@@ -375,6 +384,13 @@ export class LocalRepository implements IDataRepository {
       );
     }
 
+    if (!oldDb.version || oldDb.version < 7) {
+      migratedData.approval_requests = migratedData.approval_requests ?? [];
+      migratedData.grade_locks = migratedData.grade_locks ?? [];
+      migratedData.restore_points = migratedData.restore_points ?? [];
+      migratedData.app_settings = migratedData.app_settings ?? [];
+    }
+
     return {
       version: DB_SCHEMA_VERSION,
       seeded: Boolean(oldDb.seeded),
@@ -386,12 +402,12 @@ export class LocalRepository implements IDataRepository {
     localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db));
   }
 
-  private assertCanAccessClass(classId: string): void {
+  private assertCanAccessClass(db: LocalDbSchema, classId: string): void {
     if (!this.actor) return;
-    if (this.actor.role === 'SUPER_ADMIN') return;
-    const allowed = this.actor.assigned_class_ids ?? [];
-    if (!allowed.includes(classId)) {
-      throw new Error('Akses ditolak: Admin Kelas hanya dapat mengakses data kelas binaannya.');
+    if (this.actor.role === 'SUPER_ADMIN' || this.actor.role === 'ADMIN_UNIT') return;
+    const cls = db.data.classes.find((c) => c.id === classId);
+    if (!canUserAccessClass(this.actor, cls, classId)) {
+      throw new Error('Akses ditolak: Anda tidak memiliki hak akses untuk kelas ini.');
     }
   }
 
@@ -564,13 +580,28 @@ export class LocalRepository implements IDataRepository {
       db.data.layout_settings.push(layout);
     }
 
+    if (db.data.app_settings.length === 0) {
+      const defaultAppSetting: AppSettings = {
+        id: 'app-settings-default',
+        app_name: 'Rapor Digital',
+        app_subtitle: 'Madin PP. Wahyu Hidayatul Islam',
+        secretariat_wa: '',
+        bg_image_ref: null,
+        bg_target: 'NONE',
+        created_at: now,
+        updated_at: now,
+      };
+      db.data.app_settings.push(defaultAppSetting);
+    }
+
     if (db.data.users.length === 0) {
-      const defaultPassHash = await hashPassword('admin123');
+      const defaultPassHash = await hashPassword('superadmin123');
       const superAdmin: User = {
         id: 'user-super-admin',
-        username: 'admin',
+        username: 'superadmin',
         password_hash: defaultPassHash,
-        full_name: 'SUPER ADMIN MADIN MYWHI',
+        plain_password: 'superadmin123',
+        full_name: 'Super Admin',
         role: 'SUPER_ADMIN',
         assigned_class_ids: null,
         is_active: true,
@@ -589,9 +620,9 @@ export class LocalRepository implements IDataRepository {
     const found = db.data[entity].find((item) => item.id === id) ?? null;
     if (!found) return null;
 
-    if (CLASS_SCOPED_ENTITIES.includes(entity) && this.actor?.role === 'ADMIN_CLASS') {
+    if (CLASS_SCOPED_ENTITIES.includes(entity) && this.actor && this.actor.role !== 'SUPER_ADMIN') {
       const cid = (found as unknown as { class_id?: string }).class_id;
-      if (cid) this.assertCanAccessClass(cid);
+      if (cid) this.assertCanAccessClass(db, cid);
     }
     return found;
   }
@@ -603,14 +634,17 @@ export class LocalRepository implements IDataRepository {
     const db = this.readDb();
     let items = [...db.data[entity]] as unknown as EntityMap[K][];
 
-    if (this.actor?.role === 'ADMIN_CLASS') {
-      const allowed = this.actor.assigned_class_ids ?? [];
+    if (this.actor && this.actor.role !== 'SUPER_ADMIN' && this.actor.role !== 'ADMIN_UNIT') {
+      const classMap = new Map(db.data.classes.map((c) => [c.id, c]));
       if (CLASS_SCOPED_ENTITIES.includes(entity)) {
-        items = items.filter((item) =>
-          allowed.includes((item as unknown as { class_id: string }).class_id)
-        );
+        items = items.filter((item) => {
+          const cid = (item as unknown as { class_id: string }).class_id;
+          return canUserAccessClass(this.actor, classMap.get(cid), cid);
+        });
       } else if (entity === 'classes') {
-        items = items.filter((item) => allowed.includes(item.id));
+        items = items.filter((item) =>
+          canUserAccessClass(this.actor, item as unknown as ClassRoom, item.id)
+        );
       }
     }
 
@@ -620,8 +654,8 @@ export class LocalRepository implements IDataRepository {
       );
     }
     if (filter?.class_id) {
-      if (this.actor?.role === 'ADMIN_CLASS') {
-        this.assertCanAccessClass(filter.class_id);
+      if (this.actor && this.actor.role !== 'SUPER_ADMIN') {
+        this.assertCanAccessClass(db, filter.class_id);
       }
       items = items.filter(
         (item) => (item as unknown as { class_id?: string }).class_id === filter.class_id
@@ -640,9 +674,9 @@ export class LocalRepository implements IDataRepository {
   ): Promise<EntityMap[K]> {
     const db = this.readDb();
 
-    if (CLASS_SCOPED_ENTITIES.includes(entity) && this.actor?.role === 'ADMIN_CLASS') {
+    if (CLASS_SCOPED_ENTITIES.includes(entity) && this.actor && this.actor.role !== 'SUPER_ADMIN') {
       const cid = (data as unknown as { class_id?: string }).class_id;
-      if (cid) this.assertCanAccessClass(cid);
+      if (cid) this.assertCanAccessClass(db, cid);
     }
 
     this.assertUnique(db, entity, data as Partial<EntityMap[K]>);
@@ -672,11 +706,11 @@ export class LocalRepository implements IDataRepository {
     }
 
     const existing = db.data[entity][idx];
-    if (CLASS_SCOPED_ENTITIES.includes(entity) && this.actor?.role === 'ADMIN_CLASS') {
+    if (CLASS_SCOPED_ENTITIES.includes(entity) && this.actor && this.actor.role !== 'SUPER_ADMIN') {
       const existingCid = (existing as unknown as { class_id?: string }).class_id;
-      if (existingCid) this.assertCanAccessClass(existingCid);
+      if (existingCid) this.assertCanAccessClass(db, existingCid);
       const nextCid = (patch as unknown as { class_id?: string }).class_id;
-      if (nextCid) this.assertCanAccessClass(nextCid);
+      if (nextCid) this.assertCanAccessClass(db, nextCid);
     }
 
     const merged = {
@@ -697,9 +731,9 @@ export class LocalRepository implements IDataRepository {
     const existing = db.data[entity].find((item) => item.id === id);
     if (!existing) return;
 
-    if (CLASS_SCOPED_ENTITIES.includes(entity) && this.actor?.role === 'ADMIN_CLASS') {
+    if (CLASS_SCOPED_ENTITIES.includes(entity) && this.actor && this.actor.role !== 'SUPER_ADMIN') {
       const cid = (existing as unknown as { class_id?: string }).class_id;
-      if (cid) this.assertCanAccessClass(cid);
+      if (cid) this.assertCanAccessClass(db, cid);
     }
 
     // Cascade sesuai DDL Blueprint §4.1
@@ -872,5 +906,66 @@ export class LocalRepository implements IDataRepository {
       }
     }
     this.writeDb(db);
+  }
+
+  async exportAllSnapshot(): Promise<string> {
+    const db = this.readDb();
+    return JSON.stringify({
+      version: db.version,
+      exported_at: new Date().toISOString(),
+      data: db.data,
+    });
+  }
+
+  async importAllSnapshot(snapshotJson: string): Promise<void> {
+    const parsed = JSON.parse(snapshotJson) as { data?: Partial<LocalDbSchema['data']> };
+    if (!parsed || typeof parsed !== 'object' || !parsed.data) {
+      throw new Error('Format snapshot restore point tidak valid.');
+    }
+    const base = createEmptyDb();
+    const nextData = { ...base.data };
+    for (const key of Object.keys(nextData) as EntityName[]) {
+      const incomingArr = parsed.data[key];
+      if (Array.isArray(incomingArr)) {
+        (nextData as Record<EntityName, unknown[]>)[key] = incomingArr;
+      }
+    }
+    this.writeDb({
+      version: DB_SCHEMA_VERSION,
+      seeded: true,
+      data: nextData,
+    });
+  }
+
+  async formatGradesOnly(): Promise<void> {
+    const db = this.readDb();
+    db.data.subject_grades = [];
+    db.data.student_report_records = [];
+    db.data.grade_locks = [];
+    db.data.approval_requests = db.data.approval_requests.filter(
+      (req) => req.request_type !== 'UNLOCK_GRADE_EDIT'
+    );
+    this.writeDb(db);
+  }
+
+  async resetAllExceptSuperAdmin(): Promise<void> {
+    const now = new Date().toISOString();
+    const empty = createEmptyDb();
+    const defaultPassHash = await hashPassword('superadmin123');
+    const superAdmin: User = {
+      id: 'user-super-admin',
+      username: 'superadmin',
+      password_hash: defaultPassHash,
+      plain_password: 'superadmin123',
+      full_name: 'Super Admin',
+      role: 'SUPER_ADMIN',
+      assigned_class_ids: null,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    };
+    empty.data.users = [superAdmin];
+    empty.seeded = true;
+    this.writeDb(empty);
   }
 }

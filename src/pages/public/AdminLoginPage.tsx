@@ -6,8 +6,12 @@ import { useAppData } from '../../context/AppDataContext';
 
 export const AdminLoginPage: React.FC = () => {
   const { user, login } = useAuth();
-  const { institution, logoDataUrl } = useAppData();
+  const { institution, logoDataUrl, appSettings, bgDataUrl } = useAppData();
   const navigate = useNavigate();
+
+  const showCustomBg =
+    Boolean(bgDataUrl) &&
+    (appSettings?.bg_target === 'LOGIN' || appSettings?.bg_target === 'BOTH');
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -40,7 +44,16 @@ export const AdminLoginPage: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#f6fbf6] via-[#f0f5f0] to-[#e8f4e8] flex flex-col justify-center items-center px-4 py-10">
+    <div
+      className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#f6fbf6] via-[#f0f5f0] to-[#e8f4e8] flex flex-col justify-center items-center px-4 py-10 bg-cover bg-center"
+      style={
+        showCustomBg && bgDataUrl
+          ? {
+              backgroundImage: `linear-gradient(rgba(10, 54, 26, 0.55), rgba(10, 54, 26, 0.55)), url(${bgDataUrl})`,
+            }
+          : undefined
+      }
+    >
       {/* Dekorasi lembut Eco-Santri (GPU-friendly) */}
       <div
         aria-hidden="true"
@@ -65,7 +78,7 @@ export const AdminLoginPage: React.FC = () => {
             </div>
           )}
           <h1 className="text-lg sm:text-xl font-extrabold leading-snug tracking-tight">
-            Login Admin Rapor Digital
+            Login Admin {appSettings?.app_name || 'Rapor Digital'}
           </h1>
           <p className="text-xs text-[#c8ffcb] mt-1 font-medium uppercase">
             {(institution?.school_name ?? 'MADRASAH DINIYAH PP. WAHYU HIDAYATUL ISLAM').replace(

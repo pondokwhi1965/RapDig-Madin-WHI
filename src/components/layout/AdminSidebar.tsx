@@ -35,7 +35,7 @@ interface AdminSidebarProps {
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseMobile }) => {
   const { role, canAccessClass } = useAuth();
-  const { classes, logoDataUrl, appSettings, approvalRequests } = useAppData();
+  const { classes, appSettings, approvalRequests } = useAppData();
   const pendingApprovalCount = approvalRequests.filter(
     (r) => r.status === 'PENDING' && canAccessClass(r.class_id)
   ).length;
@@ -80,17 +80,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
     <div className="flex flex-col h-full bg-gradient-to-b from-[#0a361a] via-[#0f4624] to-[#005322] text-white w-[260px] select-none border-r border-[#1b7e3c]/30 shadow-xl">
       <div className="px-4 py-4 border-b border-white/10 bg-[#072913]/50 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          {logoDataUrl ? (
-            <img
-              src={logoDataUrl}
-              alt="Logo"
-              className="w-9 h-9 rounded-xl object-contain bg-white p-0.5 shrink-0 shadow-sm"
-            />
-          ) : (
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#1b7e3c] to-[#84d325] flex items-center justify-center shrink-0 shadow-md shadow-[#002109]/40">
-              <BookOpenCheck className="w-5 h-5 text-white" />
-            </div>
-          )}
+          <img
+            src="/pwa-192x192.png"
+            alt="Logo RapDig WHI"
+            className="w-9 h-9 rounded-xl object-contain bg-white p-0.5 shrink-0 shadow-sm"
+          />
           <div className="min-w-0 leading-tight">
             <p className="font-extrabold text-lg tracking-tight truncate">
               {appSettings?.app_name || 'Rapor Digital'}

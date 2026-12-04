@@ -13,6 +13,67 @@ const PAPER_DIMENSIONS_MM: Record<PaperSize, { width: number; height: number }> 
   F4: { width: 215, height: 330 },
 };
 
+function overlaySearchableTextLayer(
+  pdf: jsPDF,
+  node: HTMLElement,
+  offsetXMm: number,
+  offsetYMm: number,
+  renderWMm: number,
+  renderHMm: number
+): void {
+  const nodeRect = node.getBoundingClientRect();
+  if (nodeRect.width <= 0 || nodeRect.height <= 0) return;
+
+  const scaleX = renderWMm / nodeRect.width;
+  const scaleY = renderHMm / nodeRect.height;
+
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  let current = walker.nextNode();
+
+  while (current) {
+    const raw = current.nodeValue ?? '';
+    const trimmed = raw.replace(/\s+/g, ' ').trim();
+    const parent = current.parentElement;
+
+    if (trimmed && parent) {
+      const style = window.getComputedStyle(parent);
+      if (
+        style.display !== 'none' &&
+        style.visibility !== 'hidden' &&
+        style.opacity !== '0'
+      ) {
+        try {
+          const range = document.createRange();
+          range.selectNodeContents(current);
+          const rects = range.getClientRects();
+          const rect = rects.length > 0 ? rects[0] : range.getBoundingClientRect();
+
+          if (rect.width > 0 && rect.height > 0) {
+            const fontSizePx = parseFloat(style.fontSize) || 12;
+            const fontSizePt = Math.max(4, Math.min(48, fontSizePx * scaleY * 2.83465));
+            const xMm = offsetXMm + Math.max(0, rect.left - nodeRect.left) * scaleX;
+            const baselineMm =
+              offsetYMm +
+              Math.max(0, rect.bottom - nodeRect.top) * scaleY -
+              fontSizePx * scaleY * 0.18;
+
+            pdf.setFont('helvetica', Number(style.fontWeight) >= 600 ? 'bold' : 'normal');
+            pdf.setFontSize(fontSizePt);
+            pdf.text(trimmed, xMm, baselineMm, {
+              renderingMode: 'invisible',
+              maxWidth: Math.max(10, (nodeRect.right - rect.left) * scaleX),
+            });
+          }
+        } catch {
+          // Ignore individual text node measurement errors so export stays resilient
+        }
+      }
+    }
+
+    current = walker.nextNode();
+  }
+}
+
 async function renderSheetsToJsPdf(
   targets: HTMLElement[],
   paperSize: PaperSize,
@@ -44,7 +105,8 @@ async function renderSheetsToJsPdf(
     if (i > 0) {
       pdf.addPage([pageWidthMm, pageHeightMm], 'portrait');
     }
-    pdf.addImage(dataUrl, 'PNG', offsetX, 0, renderW, renderH, undefined, 'FAST');
+    pdf.addImage(dataUrl, 'PNG', offsetX, 0, renderW, renderH, undefined, 'MEDIUM');
+    overlaySearchableTextLayer(pdf, node, offsetX, 0, renderW, renderH);
     onStepDone?.();
   }
 
@@ -100,7 +162,7 @@ export async function exportReportSheetsToPdf(
   const targets = sheetNodes.length > 0 ? sheetNodes : [containerEl];
 
   const restore = temporarilyResetContainerAndBorders(containerEl, targets);
-  const pixelRatio = targets.length <= 4 ? 3 : 2;
+  const pixelRatio = targets.length <= 6 ? 3 : 2.5;
   let doneCount = 0;
 
   try {

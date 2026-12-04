@@ -312,7 +312,11 @@ export interface ActivityLog {
   updated_at: string;
 }
 
-export type ApprovalRequestType = 'MUTASI_STUDENT' | 'EDIT_STUDENT' | 'UNLOCK_GRADE_EDIT';
+export type ApprovalRequestType =
+  | 'MUTASI_STUDENT'
+  | 'EDIT_STUDENT'
+  | 'UNLOCK_GRADE_EDIT'
+  | 'PARENT_DATA_CORRECTION';
 export type ApprovalRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export interface ApprovalRequest extends BaseTimestamps {
@@ -372,6 +376,8 @@ export interface AppSettings extends BaseTimestamps {
   show_footer_text?: boolean;
   enable_portal_manual?: boolean;
   enable_portal_qr_scan?: boolean;
+  cutoff_locked?: boolean;
+  cutoff_deadline_at?: string | null;
 }
 
 export type EntityName =

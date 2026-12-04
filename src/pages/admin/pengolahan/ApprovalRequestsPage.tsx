@@ -183,7 +183,9 @@ export const ApprovalRequestsPage: React.FC = () => {
                       ? 'Mutasi Santri'
                       : req.request_type === 'EDIT_STUDENT'
                         ? 'Ubah Data Santri'
-                        : 'Ubah Nilai Terkunci'}
+                        : req.request_type === 'PARENT_DATA_CORRECTION'
+                          ? 'Pengajuan Perbaikan Data'
+                          : 'Ubah Nilai Terkunci'}
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">
                     {classNameMap.get(req.class_id) ?? req.class_id}
@@ -220,7 +222,10 @@ export const ApprovalRequestsPage: React.FC = () => {
                 </p>
               </div>
 
-              {canApprove && req.status === 'PENDING' && (
+              {(req.request_type === 'PARENT_DATA_CORRECTION'
+                ? role === 'SUPER_ADMIN'
+                : canApprove) &&
+                req.status === 'PENDING' && (
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"

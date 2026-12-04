@@ -1,9 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ImagePlus, MessageCircle, Settings, Trash2 } from 'lucide-react';
+import { Check, Clock, ImagePlus, Lock, MessageCircle, Settings, Trash2, Unlock } from 'lucide-react';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
 import type { BgTarget, FooterLogoLayout, FooterPlacementMode } from '../../../types';
+import {
+  formatCutOffCountdown,
+  getCutOffRemainingMs,
+  isCutOffLocked,
+  toDateTimeLocalValue,
+} from '../../../utils/cutoffHelper';
 import { normalizeAndValidateWa } from '../../../utils/validators';
 
 export const AppSettingsPage: React.FC = () => {
@@ -21,6 +27,9 @@ export const AppSettingsPage: React.FC = () => {
   const [footerLogoLayout, setFooterLogoLayout] = useState<FooterLogoLayout>('AUTO');
   const [footerLogoSizePx, setFooterLogoSizePx] = useState<number>(28);
   const [showFooterText, setShowFooterText] = useState<boolean>(false);
+  const [cutoffLocked, setCutoffLocked] = useState<boolean>(false);
+  const [cutoffDeadlineLocal, setCutoffDeadlineLocal] = useState<string>('');
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -38,8 +47,16 @@ export const AppSettingsPage: React.FC = () => {
       setFooterLogoLayout(appSettings.footer_logo_layout ?? 'AUTO');
       setFooterLogoSizePx(appSettings.footer_logo_size_px ?? 28);
       setShowFooterText(appSettings.show_footer_text ?? false);
+      setCutoffLocked(Boolean(appSettings.cutoff_locked));
+      setCutoffDeadlineLocal(toDateTimeLocalValue(appSettings.cutoff_deadline_at));
     }
   }, [appSettings]);
+
+  useEffect(() => {
+    if (!cutoffDeadlineLocal) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [cutoffDeadlineLocal]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,6 +88,10 @@ export const AppSettingsPage: React.FC = () => {
         show_footer_text: showFooterText,
         enable_portal_manual: enableManual,
         enable_portal_qr_scan: enableQrScan,
+        cutoff_locked: cutoffLocked,
+        cutoff_deadline_at: cutoffDeadlineLocal
+          ? new Date(cutoffDeadlineLocal).toISOString()
+          : null,
       };
       if (appSettings) {
         await dataRepository.update('app_settings', appSettings.id, payload);
@@ -640,6 +661,107 @@ export const AppSettingsPage: React.FC = () => {
                   <span>{label}</span>
                 </label>
               ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-4 border-t border-slate-100 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                {isCutOffLocked(
+                  {
+                    ...(appSettings ?? ({} as NonNullable<typeof appSettings>)),
+                    cutoff_locked: cutoffLocked,
+                    cutoff_deadline_at: cutoffDeadlineLocal
+                      ? new Date(cutoffDeadlineLocal).toISOString()
+                      : null,
+                  },
+                  nowMs
+                ) ? (
+                  <Lock className="w-4 h-4 text-rose-600" />
+                ) : (
+                  <Unlock className="w-4 h-4 text-whi-primary" />
+                )}
+                <span>Kunci Input Nilai Admin (CutOff)</span>
+              </h2>
+              <p className="text-xs text-slate-500">
+                Jika dikunci, nilai rapor tidak dapat diubah. Data identitas santri tetap bisa diperbarui.
+              </p>
+            </div>
+            {(() => {
+              const previewSettings = {
+                ...(appSettings ?? ({} as NonNullable<typeof appSettings>)),
+                cutoff_locked: cutoffLocked,
+                cutoff_deadline_at: cutoffDeadlineLocal
+                  ? new Date(cutoffDeadlineLocal).toISOString()
+                  : null,
+              };
+              const lockedNow = isCutOffLocked(previewSettings, nowMs);
+              const remMs = getCutOffRemainingMs(previewSettings, nowMs);
+              if (lockedNow) {
+                return (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold">
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>TERKUNCI (CUTOFF AKTIF)</span>
+                  </span>
+                );
+              }
+              if (remMs !== null) {
+                return (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold font-mono">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>Hitung Mundur: {formatCutOffCountdown(remMs)}</span>
+                  </span>
+                );
+              }
+              return (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold">
+                  <Unlock className="w-3.5 h-3.5" />
+                  <span>TERBUKA</span>
+                </span>
+              );
+            })()}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={cutoffLocked}
+                onChange={(e) => setCutoffLocked(e.target.checked)}
+                className="mt-0.5 accent-rose-600"
+              />
+              <span className="text-xs text-slate-700 leading-relaxed">
+                <strong className="block text-slate-900">Kunci Input Nilai Sekarang (Manual)</strong>
+                Kunci langsung seluruh pengisian &amp; perubahan nilai oleh admin/wali kelas.
+              </span>
+            </label>
+
+            <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-slate-800">
+                  Jadwal Hitung Mundur CutOff (Opsional)
+                </label>
+                {cutoffDeadlineLocal && (
+                  <button
+                    type="button"
+                    onClick={() => setCutoffDeadlineLocal('')}
+                    className="text-[11px] font-semibold text-rose-600 hover:underline"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+              <input
+                type="datetime-local"
+                value={cutoffDeadlineLocal}
+                onChange={(e) => setCutoffDeadlineLocal(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              />
+              <p className="text-[11px] text-slate-500">
+                Hitung mundur tampil di halaman input nilai dan otomatis mengunci saat waktu habis.
+              </p>
             </div>
           </div>
         </div>

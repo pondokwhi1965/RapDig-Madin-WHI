@@ -4,6 +4,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Check,
+  Clock,
   Download,
   FileDown,
   FileSpreadsheet,
@@ -36,6 +37,11 @@ import {
   type TargetImportPreviewRow,
 } from '../../utils/excelHelper';
 import { calculateFinalScore, resolvePredicate } from '../../utils/gradeCalculator';
+import {
+  formatCutOffCountdown,
+  getCutOffRemainingMs,
+  isCutOffLocked,
+} from '../../utils/cutoffHelper';
 import { classifyStudentsResidu } from '../../utils/validators';
 import { isUnitApproverRole } from '../../utils/roleHelper';
 
@@ -82,8 +88,19 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
     reportRecords,
     layoutSettings,
     gradeLocks,
+    appSettings,
     refresh,
   } = useAppData();
+
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    if (!appSettings?.cutoff_deadline_at || appSettings?.cutoff_locked) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [appSettings?.cutoff_deadline_at, appSettings?.cutoff_locked]);
+
+  const cutOffLocked = isCutOffLocked(appSettings, nowMs);
+  const cutOffRemainingMs = getCutOffRemainingMs(appSettings, nowMs);
 
   const residuIds = useMemo(() => classifyStudentsResidu(students).allResiduIds, [students]);
 
@@ -394,6 +411,10 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
   };
 
   const handleSaveSubjectGrades = async () => {
+    if (cutOffLocked) {
+      setError('Input nilai sedang dikunci (CutOff aktif). Hubungi Superadmin untuk membuka kunci.');
+      return;
+    }
     if (!activePeriod || !selectedSubjectId) return;
     setSaving(true);
     setError(null);
@@ -522,6 +543,10 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
   };
 
   const handleCommitGradeImport = async () => {
+    if (cutOffLocked) {
+      setError('Input nilai sedang dikunci (CutOff aktif). Hubungi Superadmin untuk membuka kunci.');
+      return;
+    }
     if (!gradeImportPreview || !activePeriod) return;
     const validRows = gradeImportPreview.rows.filter((r) => r.validToImport && r.studentId);
     if (validRows.length === 0) return;
@@ -577,6 +602,10 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
     description: string,
     successText: string
   ) => {
+    if (cutOffLocked) {
+      setError('Perubahan data nilai rapor sedang dikunci (CutOff aktif).');
+      return;
+    }
     if (!activePeriod) return;
     setSaving(true);
     setError(null);
@@ -833,6 +862,30 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           )}
         </div>
       </div>
+
+      {cutOffLocked ? (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs sm:text-sm flex items-start gap-2.5">
+          <Lock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold">CutOff Aktif — Input &amp; Perubahan Nilai Dikunci</p>
+            <p className="text-xs text-rose-800 mt-0.5">
+              Seluruh perubahan nilai rapor saat ini dikunci oleh Superadmin melalui Pengaturan Aplikasi. Data identitas santri di Data Master tetap dapat diperbarui.
+            </p>
+          </div>
+        </div>
+      ) : cutOffRemainingMs !== null ? (
+        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Clock className="w-4 h-4 text-amber-700 shrink-0" />
+            <span className="font-semibold">
+              Batas Waktu Input Nilai (CutOff): segera lengkapi &amp; simpan nilai sebelum terkunci otomatis.
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 font-mono text-xs font-extrabold text-amber-950">
+            {formatCutOffCountdown(cutOffRemainingMs)}
+          </span>
+        </div>
+      ) : null}
 
       {/* Pilih Mapel (Kiri bawah judul) + Nama Kitab & Pengampu setelahnya */}
       {activeTab === 'grades' && classSubjects.length > 0 && (
@@ -1507,7 +1560,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
 
                         <button
                           type="button"
-                          disabled={saving}
+                          disabled={saving || cutOffLocked}
                           onClick={handleSaveSubjectGrades}
                           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold disabled:opacity-60"
                         >
@@ -1515,9 +1568,11 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                           <span>
                             {saving
                               ? 'Menyimpan...'
-                              : isGradeLocked && role === 'ADMIN_CLASS'
-                                ? 'Ajukan Perubahan Nilai'
-                                : 'Simpan Nilai Mapel Ini'}
+                              : cutOffLocked
+                                ? 'Terkunci (CutOff)'
+                                : isGradeLocked && role === 'ADMIN_CLASS'
+                                  ? 'Ajukan Perubahan Nilai'
+                                  : 'Simpan Nilai Mapel Ini'}
                           </span>
                         </button>
                       </div>
@@ -1759,12 +1814,12 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
               <div className="flex justify-end">
                 <button
                   type="button"
-                  disabled={saving}
+                  disabled={saving || cutOffLocked}
                   onClick={handleSaveTargets}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold disabled:opacity-60"
                 >
                   <Check className="w-4 h-4" />
-                  <span>{saving ? 'Menyimpan...' : 'Simpan Aspek Nilai Target'}</span>
+                  <span>{saving ? 'Menyimpan...' : cutOffLocked ? 'Terkunci (CutOff)' : 'Simpan Aspek Nilai Target'}</span>
                 </button>
               </div>
             </div>
@@ -1797,12 +1852,12 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
               <div className="p-4 border-t border-slate-100 flex justify-end bg-slate-50/60">
                 <button
                   type="button"
-                  disabled={saving}
+                  disabled={saving || cutOffLocked}
                   onClick={handleSaveHomeroomNotes}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold disabled:opacity-60"
                 >
                   <Check className="w-4 h-4" />
-                  <span>{saving ? 'Menyimpan...' : 'Simpan Catatan Wali Kelas'}</span>
+                  <span>{saving ? 'Menyimpan...' : cutOffLocked ? 'Terkunci (CutOff)' : 'Simpan Catatan Wali Kelas'}</span>
                 </button>
               </div>
             </div>
@@ -1946,12 +2001,12 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
               <div className="p-4 border-t border-slate-100 flex justify-end bg-slate-50/60">
                 <button
                   type="button"
-                  disabled={saving || !isSemester2}
+                  disabled={saving || !isSemester2 || cutOffLocked}
                   onClick={handleSaveDecisions}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] hover:from-[#0f4624] hover:to-[#229548] text-white text-sm font-semibold shadow-sm transition-all duration-200 disabled:opacity-60"
                 >
                   <Check className="w-4 h-4" />
-                  <span>{saving ? 'Menyimpan...' : 'Simpan Keputusan Semester 2'}</span>
+                  <span>{saving ? 'Menyimpan...' : cutOffLocked ? 'Terkunci (CutOff)' : 'Simpan Keputusan Semester 2'}</span>
                 </button>
               </div>
             </div>

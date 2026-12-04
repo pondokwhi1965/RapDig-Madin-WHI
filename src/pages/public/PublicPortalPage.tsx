@@ -22,13 +22,13 @@ import { PublicHeader } from '../../components/layout/PublicHeader';
 import { PrintCover } from '../../components/print/PrintCover';
 import { PrintIdentity } from '../../components/print/PrintIdentity';
 import { PrintTranscript } from '../../components/print/PrintTranscript';
-import { PrintPreviewModal } from '../../components/print/PrintPreviewModal';
 import { ClassLedgerModal } from '../../components/shared/ClassLedgerModal';
 import { EcoModal } from '../../components/shared/EcoModal';
 import { useAppData } from '../../context/AppDataContext';
 import type { Student } from '../../types';
 import { classifyStudentsResidu, isValidNis } from '../../utils/validators';
 import { buildWhatsappUrl } from '../../utils/whatsappHelper';
+import { exportReportSheetsToPdf } from '../../utils/pdfExporter';
 import {
   clearFailedAttempts,
   getLockRemainingSeconds,
@@ -41,7 +41,6 @@ export const PublicPortalPage: React.FC = () => {
     loading,
     institution,
     activePeriod,
-    periods,
     classes,
     students,
     subjects,
@@ -251,7 +250,8 @@ export const PublicPortalPage: React.FC = () => {
   const activeClasses = useMemo(() => classes.filter((c) => c.is_active), [classes]);
 
   const [ledgerOpen, setLedgerOpen] = useState(false);
-  const [printOpen, setPrintOpen] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const portalSheetsRef = useRef<HTMLDivElement | null>(null);
   const [autoHandledParams, setAutoHandledParams] = useState(false);
 
   const classActiveStudents = useMemo(
@@ -419,17 +419,24 @@ export const PublicPortalPage: React.FC = () => {
     [subjectGrades, verifiedStudent, activePeriod]
   );
 
-  const periodsForStudentPdf = useMemo(() => {
-    if (!activePeriod) return [];
-    const sameYear = periods
-      .filter(
-        (p) =>
-          p.academic_year === activePeriod.academic_year &&
-          Number(p.semester) <= Number(activePeriod.semester)
-      )
-      .sort((a, b) => Number(a.semester) - Number(b.semester));
-    return sameYear.length > 0 ? sameYear : [activePeriod];
-  }, [periods, activePeriod]);
+  const handleDownloadPdf = async () => {
+    if (!verifiedStudent || !portalSheetsRef.current || downloadingPdf) return;
+    setDownloadingPdf(true);
+    try {
+      const safeName = verifiedStudent.full_name
+        .replace(/[^a-zA-Z0-9\s]/g, '')
+        .trim()
+        .replace(/\s+/g, '_');
+      await exportReportSheetsToPdf(
+        portalSheetsRef.current,
+        `Rapor_${verifiedStudent.nis}_${safeName}.pdf`
+      );
+    } catch {
+      triggerFormError('Gagal membuat file PDF. Silakan coba lagi.');
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   return (
     <div
@@ -771,11 +778,12 @@ export const PublicPortalPage: React.FC = () => {
                   <>
                     <button
                       type="button"
-                      onClick={() => setPrintOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold"
+                      onClick={handleDownloadPdf}
+                      disabled={downloadingPdf}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark disabled:opacity-60 text-white text-xs sm:text-sm font-semibold"
                     >
                       <Download className="w-4 h-4" />
-                      <span>Simpan PDF</span>
+                      <span>{downloadingPdf ? 'Menyimpan PDF...' : 'Simpan PDF'}</span>
                     </button>
 
                     {(layoutSettings?.show_class_ledger_in_portal ?? true) && (
@@ -842,6 +850,7 @@ export const PublicPortalPage: React.FC = () => {
 
                 <div className="overflow-auto rounded-2xl bg-slate-100 border border-emerald-100 p-3 sm:p-6 shadow-inner">
                   <div
+                    ref={portalSheetsRef}
                     className="space-y-6 mx-auto"
                     style={{
                       width: '210mm',
@@ -982,27 +991,6 @@ export const PublicPortalPage: React.FC = () => {
           activeStudents={verifiedClassStudents}
           classSubjects={verifiedClassSubjects}
           periodGrades={verifiedClassPeriodGrades}
-        />
-      )}
-
-      {/* Modal Unduh / Cetak PDF Rapor Anak */}
-      {verifiedStudent && isPublished && (
-        <PrintPreviewModal
-          open={printOpen}
-          onClose={() => setPrintOpen(false)}
-          packageMode="TRANSCRIPT_FROM_S1"
-          targetStudents={[verifiedStudent]}
-          classes={classes}
-          periodsToPrint={periodsForStudentPdf}
-          subjects={subjects}
-          subjectGrades={subjectGrades}
-          reportRecords={reportRecords}
-          institution={institution}
-          layoutSettings={layoutSettings}
-          qrSigners={qrSigners}
-          kopDataUrl={kopDataUrl}
-          logoDataUrl={logoDataUrl}
-          footerDataUrl={footerDataUrl}
         />
       )}
     </div>

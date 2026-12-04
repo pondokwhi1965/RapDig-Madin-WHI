@@ -4,6 +4,7 @@ import {
   AlertCircle,
   Award,
   Camera,
+  Clock,
   HelpCircle,
   Lock,
   MessageCircle,
@@ -23,6 +24,11 @@ import { useAppData } from '../../context/AppDataContext';
 import type { Student } from '../../types';
 import { classifyStudentsResidu, isValidNis } from '../../utils/validators';
 import { buildWhatsappUrl } from '../../utils/whatsappHelper';
+import {
+  clearFailedAttempts,
+  getLockRemainingSeconds,
+  recordFailedAttempt,
+} from '../../utils/loginRateLimit';
 
 export const PublicPortalPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -62,6 +68,21 @@ export const PublicPortalPage: React.FC = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [verifiedStudent, setVerifiedStudent] = useState<Student | null>(null);
   const [checkMethod, setCheckMethod] = useState<'MANUAL' | 'QR'>('MANUAL');
+  const [nisLockRemaining, setNisLockRemaining] = useState<number>(() =>
+    getLockRemainingSeconds('portal_nis')
+  );
+
+  useEffect(() => {
+    if (nisLockRemaining <= 0) return;
+    const timer = window.setInterval(() => {
+      const rem = getLockRemainingSeconds('portal_nis');
+      setNisLockRemaining(rem);
+      if (rem <= 0) {
+        setFormError(null);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [nisLockRemaining]);
 
   // QR Scanner refs & state
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -262,6 +283,11 @@ export const PublicPortalPage: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const currentLock = getLockRemainingSeconds('portal_nis');
+    if (currentLock > 0) {
+      setNisLockRemaining(currentLock);
+      return;
+    }
     setFormError(null);
     setVerifiedStudent(null);
 
@@ -275,16 +301,31 @@ export const PublicPortalPage: React.FC = () => {
     }
     const cleanNis = nisInput.trim();
     if (!isValidNis(cleanNis)) {
-      setFormError('NIS wajib diisi tepat 8 digit angka.');
+      const rate = recordFailedAttempt('portal_nis');
+      if (rate.lockedSeconds > 0) {
+        setNisLockRemaining(rate.lockedSeconds);
+      } else {
+        setFormError(
+          `NIS wajib diisi tepat 8 digit angka. (Percobaan salah ${rate.attempts}/${rate.maxAttempts})`
+        );
+      }
       return;
     }
 
     const candidate = classActiveStudents.find((s) => s.id === selectedStudentId);
     if (!candidate || candidate.nis !== cleanNis) {
-      setFormError('NIS 8 digit tidak sesuai dengan santri yang dipilih. Silakan periksa kembali.');
+      const rate = recordFailedAttempt('portal_nis');
+      if (rate.lockedSeconds > 0) {
+        setNisLockRemaining(rate.lockedSeconds);
+      } else {
+        setFormError(
+          `NIS 8 digit tidak sesuai dengan santri yang dipilih. (Percobaan salah ${rate.attempts}/${rate.maxAttempts})`
+        );
+      }
       return;
     }
 
+    clearFailedAttempts('portal_nis');
     setVerifiedStudent(candidate);
   };
 
@@ -467,7 +508,16 @@ export const PublicPortalPage: React.FC = () => {
               </div>
             )}
 
-            {formError && (
+            {nisLockRemaining > 0 && (
+              <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs sm:text-sm font-semibold flex items-center gap-2 mb-4">
+                <Clock className="w-4 h-4 shrink-0 text-amber-700" />
+                <span>
+                  3 kali salah memasukkan NIS. Silakan tunggu{' '}
+                  <strong className="font-mono">{nisLockRemaining} detik</strong> sebelum mencoba lagi.
+                </span>
+              </div>
+            )}
+            {formError && nisLockRemaining <= 0 && (
               <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm flex items-start gap-2 mb-4">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{formError}</span>
@@ -584,7 +634,8 @@ export const PublicPortalPage: React.FC = () => {
 
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold transition-colors shadow-xs"
+                disabled={nisLockRemaining > 0}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold transition-colors shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Search className="w-4 h-4" />
                 <span>Tampilkan Rapor</span>

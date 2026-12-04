@@ -1,8 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Eye, EyeOff, Lock, LogIn, User as UserIcon } from 'lucide-react';
+import { ArrowLeft, Clock, Eye, EyeOff, Lock, LogIn, User as UserIcon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
+import {
+  clearFailedAttempts,
+  getLockRemainingSeconds,
+  recordFailedAttempt,
+} from '../../utils/loginRateLimit';
 
 export const AdminLoginPage: React.FC = () => {
   const { user, login } = useAuth();
@@ -18,6 +23,21 @@ export const AdminLoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [lockRemaining, setLockRemaining] = useState<number>(() =>
+    getLockRemainingSeconds('admin_login')
+  );
+
+  useEffect(() => {
+    if (lockRemaining <= 0) return;
+    const timer = window.setInterval(() => {
+      const rem = getLockRemainingSeconds('admin_login');
+      setLockRemaining(rem);
+      if (rem <= 0) {
+        setError(null);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [lockRemaining]);
 
   if (user) {
     return <Navigate to="/admin" replace />;
@@ -25,6 +45,11 @@ export const AdminLoginPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const currentLock = getLockRemainingSeconds('admin_login');
+    if (currentLock > 0) {
+      setLockRemaining(currentLock);
+      return;
+    }
     setError(null);
     if (!username.trim() || !password) {
       setError('Username dan password wajib diisi.');
@@ -34,9 +59,18 @@ export const AdminLoginPage: React.FC = () => {
     try {
       const res = await login(username, password);
       if (res.ok) {
+        clearFailedAttempts('admin_login');
         navigate('/admin', { replace: true });
       } else {
-        setError(res.error ?? 'Login gagal.');
+        const rate = recordFailedAttempt('admin_login');
+        if (rate.lockedSeconds > 0) {
+          setLockRemaining(rate.lockedSeconds);
+          setError(null);
+        } else {
+          setError(
+            `${res.error ?? 'Login gagal.'} (Percobaan salah ${rate.attempts}/${rate.maxAttempts})`
+          );
+        }
       }
     } finally {
       setSubmitting(false);
@@ -111,7 +145,16 @@ export const AdminLoginPage: React.FC = () => {
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 sm:p-7 space-y-4 bg-white">
-          {error && (
+          {lockRemaining > 0 && (
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs sm:text-sm font-semibold flex items-center gap-2 animate-scale-in">
+              <Clock className="w-4 h-4 shrink-0 text-amber-700" />
+              <span>
+                3 kali salah login. Silakan tunggu{' '}
+                <strong className="font-mono">{lockRemaining} detik</strong> sebelum mencoba lagi.
+              </span>
+            </div>
+          )}
+          {error && lockRemaining <= 0 && (
             <div className="p-3 rounded-xl bg-[#ffdad6]/75 border border-[#ba1a1a]/30 text-[#93000a] text-xs sm:text-sm font-semibold animate-scale-in">
               {error}
             </div>
@@ -157,7 +200,7 @@ export const AdminLoginPage: React.FC = () => {
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || lockRemaining > 0}
             className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-[#00632a] to-[#1b7e3c] hover:from-[#0f4624] hover:to-[#229548] text-white text-sm font-bold shadow-md shadow-[#0f4624]/15 transition-all duration-200 hover:-translate-y-0.5 disabled:opacity-60"
           >
             <LogIn className="w-4 h-4" />

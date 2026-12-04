@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   Cloud,
@@ -12,6 +13,13 @@ import {
 } from 'lucide-react';
 import { dataRepository } from '../../repositories';
 import { useAppData } from '../../context/AppDataContext';
+import {
+  clearDbQuotaWarning,
+  DB_QUOTA_EVENT,
+  getStoredDbQuotaWarning,
+  isFirestoreQuotaError,
+  reportDbQuotaWarning,
+} from '../../utils/dbQuotaHelper';
 
 export const ConnectivityStatusBadge: React.FC = () => {
   const { refresh } = useAppData();
@@ -19,6 +27,9 @@ export const ConnectivityStatusBadge: React.FC = () => {
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [isDbConnected, setIsDbConnected] = useState<boolean>(true);
+  const [dbQuotaWarning, setDbQuotaWarning] = useState<string | null>(() =>
+    getStoredDbQuotaWarning()
+  );
   const [checking, setChecking] = useState<boolean>(false);
   const [popoverOpen, setPopoverOpen] = useState<boolean>(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState<boolean>(false);
@@ -37,8 +48,17 @@ export const ConnectivityStatusBadge: React.FC = () => {
       await dataRepository.list('institutions');
       setIsOnline(true);
       setIsDbConnected(true);
-    } catch {
-      setIsDbConnected(false);
+    } catch (err) {
+      if (isFirestoreQuotaError(err)) {
+        const msg =
+          err instanceof Error ? err.message : 'Kuota / kapasitas Firebase Firestore penuh.';
+        reportDbQuotaWarning(msg);
+        setDbQuotaWarning(msg);
+        setIsOnline(true);
+        setIsDbConnected(false);
+      } else {
+        setIsDbConnected(false);
+      }
     } finally {
       setChecking(false);
     }
@@ -55,9 +75,14 @@ export const ConnectivityStatusBadge: React.FC = () => {
       setIsOnline(false);
       setIsDbConnected(false);
     };
+    const handleQuotaEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ reason?: string | null }>).detail;
+      setDbQuotaWarning(detail?.reason ?? null);
+    };
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    window.addEventListener(DB_QUOTA_EVENT, handleQuotaEvent);
     const interval = window.setInterval(() => {
       void checkDatabaseConnection();
     }, 45000);
@@ -65,6 +90,7 @@ export const ConnectivityStatusBadge: React.FC = () => {
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      window.removeEventListener(DB_QUOTA_EVENT, handleQuotaEvent);
       window.clearInterval(interval);
     };
   }, [checkDatabaseConnection]);
@@ -86,8 +112,8 @@ export const ConnectivityStatusBadge: React.FC = () => {
     };
   }, [popoverOpen]);
 
-  const allHealthy = isOnline && isDbConnected;
-  const hasWarning = !isOnline || !isDbConnected;
+  const allHealthy = isOnline && isDbConnected && !dbQuotaWarning;
+  const hasWarning = !isOnline || !isDbConnected || Boolean(dbQuotaWarning);
 
   const handleRefresh = async () => {
     await checkDatabaseConnection();
@@ -145,7 +171,9 @@ export const ConnectivityStatusBadge: React.FC = () => {
         ) : (
           <CloudOff className="w-3.5 h-3.5 shrink-0" />
         )}
-        <span>{isOnline ? 'ONLINE' : 'OFFLINE'}</span>
+        <span>
+          {!isOnline ? 'OFFLINE' : dbQuotaWarning ? 'DB PENUH' : 'ONLINE'}
+        </span>
         {hasWarning && <AlertTriangle className="w-3 h-3 shrink-0" />}
       </button>
 
@@ -194,27 +222,65 @@ export const ConnectivityStatusBadge: React.FC = () => {
             {/* Indikator Database */}
             <div
               className={`flex items-center justify-between p-2.5 rounded-xl border ${
-                isDbConnected
-                  ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
-                  : 'bg-amber-50 border-amber-200 text-amber-900'
+                dbQuotaWarning
+                  ? 'bg-rose-50 border-rose-200 text-rose-900'
+                  : isDbConnected
+                    ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                    : 'bg-amber-50 border-amber-200 text-amber-900'
               }`}
             >
               <div className="flex items-center gap-2 font-semibold">
                 <Database
                   className={`w-4 h-4 shrink-0 ${
-                    isDbConnected ? 'text-emerald-600' : 'text-amber-600'
+                    dbQuotaWarning
+                      ? 'text-rose-600'
+                      : isDbConnected
+                        ? 'text-emerald-600'
+                        : 'text-amber-600'
                   }`}
                 />
                 <span>
-                  {isDbConnected ? 'Terhubung ke Database' : 'Database Offline'}
+                  {dbQuotaWarning
+                    ? 'Firebase Penuh / Kuota Habis'
+                    : isDbConnected
+                      ? 'Terhubung ke Database'
+                      : 'Database Offline'}
                 </span>
               </div>
               <span
                 className={`w-2 h-2 rounded-full ${
-                  isDbConnected ? 'bg-emerald-500' : 'bg-amber-500'
+                  dbQuotaWarning
+                    ? 'bg-rose-500'
+                    : isDbConnected
+                      ? 'bg-emerald-500'
+                      : 'bg-amber-500'
                 }`}
               />
             </div>
+
+            {dbQuotaWarning && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-900 space-y-1.5">
+                <p className="font-semibold">
+                  Kapasitas atau kuota baca/tulis Firebase penuh. Segera cadangkan data atau beralih ke MySQL.
+                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    to="/admin/pengaturan/backup"
+                    onClick={() => setPopoverOpen(false)}
+                    className="font-bold text-rose-700 hover:underline"
+                  >
+                    Buka Backup &amp; MySQL →
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => clearDbQuotaWarning()}
+                    className="text-slate-500 hover:text-slate-700 font-semibold"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="pt-1 space-y-2">

@@ -21,6 +21,7 @@ import {
 import { INITIAL_STUDENTS_CSV } from '../constants/initialStudentsCsv';
 import { DEFAULT_SUBJECTS } from '../constants/initialSubjects';
 import { firebaseApp } from '../lib/firebase';
+import { withQuotaGuard } from '../utils/dbQuotaHelper';
 import type {
   ActivityLog,
   AppSettings,
@@ -145,7 +146,7 @@ export class CloudRepository implements IDataRepository {
   }
 
   private async fetchAll<K extends EntityName>(entity: K): Promise<EntityMap[K][]> {
-    const snap = await getDocs(collection(this.db, this.colName(entity)));
+    const snap = await withQuotaGuard(() => getDocs(collection(this.db, this.colName(entity))));
     const items = snap.docs.map((d) => ({ ...d.data(), id: d.id }) as EntityMap[K]);
     if (entity === 'activity_logs') {
       items.sort((a, b) =>
@@ -169,7 +170,7 @@ export class CloudRepository implements IDataRepository {
           batch.delete(ref);
         }
       }
-      await batch.commit();
+      await withQuotaGuard(() => batch.commit());
     }
   }
 
@@ -700,7 +701,9 @@ export class CloudRepository implements IDataRepository {
     }) as EntityMap[K];
 
     await this.assertUnique(entity, record);
-    await setDoc(doc(this.db, this.colName(entity), newId), record as unknown as Record<string, unknown>);
+    await withQuotaGuard(() =>
+      setDoc(doc(this.db, this.colName(entity), newId), record as unknown as Record<string, unknown>)
+    );
     return record;
   }
 
@@ -731,7 +734,7 @@ export class CloudRepository implements IDataRepository {
     }) as EntityMap[K];
 
     await this.assertUnique(entity, merged, existing.id);
-    await setDoc(ref, merged as unknown as Record<string, unknown>);
+    await withQuotaGuard(() => setDoc(ref, merged as unknown as Record<string, unknown>));
     return merged;
   }
 
@@ -901,7 +904,7 @@ export class CloudRepository implements IDataRepository {
       for (let i = 0; i < prevChunks; i += 1) {
         batch.delete(doc(this.db, ASSETS_COLLECTION, `${key}__chunk_${i}`));
       }
-      await batch.commit();
+      await withQuotaGuard(() => batch.commit());
       return key;
     }
 
@@ -926,7 +929,7 @@ export class CloudRepository implements IDataRepository {
     for (let i = chunks.length; i < prevChunks; i += 1) {
       batch.delete(doc(this.db, ASSETS_COLLECTION, `${key}__chunk_${i}`));
     }
-    await batch.commit();
+    await withQuotaGuard(() => batch.commit());
     return key;
   }
 

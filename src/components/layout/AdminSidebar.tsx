@@ -21,7 +21,6 @@ import {
   Settings,
   Settings2,
   ShieldCheck,
-  UserCheck,
   UsersRound,
   X,
 } from 'lucide-react';
@@ -148,12 +147,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
                 <GraduationCap className="w-4 h-4 shrink-0" />
                 <span>Data Santri</span>
               </NavLink>
-              {canManageUnitMaster && (
-                <NavLink to="/admin/master/wali-kelas" className={linkClass} onClick={onCloseMobile}>
-                  <UserCheck className="w-4 h-4 shrink-0" />
-                  <span>Wali Kelas</span>
-                </NavLink>
-              )}
             </div>
           )}
         </div>

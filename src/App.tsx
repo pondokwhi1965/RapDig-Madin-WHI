@@ -39,11 +39,6 @@ const SubjectMasterPage = lazy(() =>
     default: m.SubjectMasterPage,
   }))
 );
-const HomeroomMasterPage = lazy(() =>
-  import('./pages/admin/master/HomeroomMasterPage').then((m) => ({
-    default: m.HomeroomMasterPage,
-  }))
-);
 const UserManagementPage = lazy(() =>
   import('./pages/admin/UserManagementPage').then((m) => ({ default: m.UserManagementPage }))
 );
@@ -193,14 +188,6 @@ export const App: React.FC = () => {
                 <Route path="master/santri" element={<StudentMasterPage />} />
                 <Route path="master/kelas" element={<ClassMasterPage />} />
                 <Route path="master/mapel" element={<SubjectMasterPage />} />
-                <Route
-                  path="master/wali-kelas"
-                  element={
-                    <RequireUnitApprover>
-                      <HomeroomMasterPage />
-                    </RequireUnitApprover>
-                  }
-                />
 
                 {/* Akademik & Input Nilai */}
                 <Route path="akademik/ujian" element={<ExamConfigPage />} />

@@ -9,7 +9,7 @@ import type {
 
 export function formatSubjectDisplayName(subject: Subject): string {
   return subject.kitab_name
-    ? `${subject.subject_name} (${subject.kitab_name})`
+    ? `${subject.subject_name} - ${subject.kitab_name}`
     : subject.subject_name;
 }
 

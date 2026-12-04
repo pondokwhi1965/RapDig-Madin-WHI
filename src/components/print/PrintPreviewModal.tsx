@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FileText, Printer, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Download, FileText, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type {
   AcademicPeriod,
   ClassRoom,
@@ -80,7 +80,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
   const classMap = new Map(classes.map((c) => [c.id, c]));
 
   const content = (
-    <div className="fixed inset-0 z-[100] bg-slate-900/85 backdrop-blur-xs overflow-y-auto print-only-container animate-fade-up">
+    <div className="fixed inset-0 z-[100] bg-slate-200/90 backdrop-blur-xs overflow-y-auto print-only-container animate-fade-up">
       {/* Aturan @page dinamis */}
       <style>{`@media print { @page { size: ${pageSizeCss}; margin: ${marginMm}mm; } }`}</style>
 
@@ -92,7 +92,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
           </div>
           <div className="min-w-0">
             <p className="font-bold text-sm truncate">
-              Pratinjau Cetak / Unduh PDF ({targetStudents.length} Santri)
+              Pratinjau Simpan PDF ({targetStudents.length} Santri)
             </p>
             <p className="text-[11px] sm:text-xs text-emerald-100/90 truncate">
               Kertas: <strong>{paperSize}</strong> ({paperWidthMm} mm) • Margin: <strong>{marginMm} mm</strong> • Pilih &ldquo;Save as PDF&rdquo; untuk unduh PDF
@@ -126,8 +126,8 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             onClick={() => window.print()}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#84d325] hover:bg-[#a6f94b] text-[#0f2000] text-xs sm:text-sm font-bold shadow-xs"
           >
-            <Printer className="w-4 h-4" />
-            <span>Cetak / Simpan PDF</span>
+            <Download className="w-4 h-4" />
+            <span>Simpan PDF</span>
           </button>
           <button
             type="button"

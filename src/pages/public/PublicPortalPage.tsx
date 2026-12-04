@@ -7,11 +7,10 @@ import {
   Camera,
   CheckCircle2,
   Clock,
+  Download,
   HelpCircle,
-  ImagePlus,
   Lock,
   MessageCircle,
-  Printer,
   QrCode,
   RotateCcw,
   Search,
@@ -111,7 +110,6 @@ export const PublicPortalPage: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const qrFileInputRef = useRef<HTMLInputElement | null>(null);
   const [qrStatus, setQrStatus] = useState<'IDLE' | 'SCANNING' | 'ERROR'>('IDLE');
   const [qrErrorMsg, setQrErrorMsg] = useState<string | null>(null);
   const [qrRetryNonce, setQrRetryNonce] = useState(0);
@@ -156,35 +154,6 @@ export const PublicPortalPage: React.FC = () => {
     setFormError(null);
     stopCamera();
     return true;
-  };
-
-  const handleQrImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setFormError(null);
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      try {
-        const canvas = canvasRef.current ?? document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        ctx.drawImage(img, 0, 0);
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const decoded = jsQR(imageData.data, imageData.width, imageData.height);
-        if (decoded?.data) {
-          handleQrPayload(decoded.data);
-        } else {
-          triggerFormError('Kode QR tidak terbaca dari foto tersebut. Pastikan foto QR KTS jelas dan tidak buram.');
-        }
-      } finally {
-        URL.revokeObjectURL(url);
-      }
-    };
-    img.src = url;
-    e.target.value = '';
   };
 
   useEffect(() => {
@@ -631,25 +600,6 @@ export const PublicPortalPage: React.FC = () => {
                     </div>
                   )}
                 </div>
-
-                <div className="flex items-center justify-center">
-                  <input
-                    ref={qrFileInputRef}
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={handleQrImageUpload}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => qrFileInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 text-whi-dark text-xs font-semibold"
-                  >
-                    <ImagePlus className="w-4 h-4 text-whi-primary" />
-                    <span>Ambil Foto / Pilih Gambar QR KTS</span>
-                  </button>
-                </div>
               </div>
             ) : (
               <form key="manual-method" onSubmit={handleSubmit} className="space-y-4 animate-scale-in">
@@ -824,8 +774,8 @@ export const PublicPortalPage: React.FC = () => {
                       onClick={() => setPrintOpen(true)}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold"
                     >
-                      <Printer className="w-4 h-4" />
-                      <span>Unduh / Cetak PDF Rapor</span>
+                      <Download className="w-4 h-4" />
+                      <span>Simpan PDF</span>
                     </button>
 
                     {(layoutSettings?.show_class_ledger_in_portal ?? true) && (
@@ -890,7 +840,7 @@ export const PublicPortalPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="overflow-auto rounded-2xl bg-slate-800/85 p-3 sm:p-6 shadow-inner">
+                <div className="overflow-auto rounded-2xl bg-slate-100 border border-emerald-100 p-3 sm:p-6 shadow-inner">
                   <div
                     className="space-y-6 mx-auto"
                     style={{

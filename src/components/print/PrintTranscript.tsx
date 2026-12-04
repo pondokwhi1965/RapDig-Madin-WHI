@@ -137,47 +137,52 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
       </div>
 
       {/* Biodata Ringkas Santri */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs bg-whi-soft/50 border border-emerald-200 rounded-lg p-3.5">
-        <div className="flex">
-          <span className="w-32 font-semibold text-slate-600">Nama Santri</span>
-          <span className="mr-2">:</span>
-          <span className="font-bold text-slate-900 uppercase">{student.full_name}</span>
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-y-2 gap-x-6 text-xs bg-whi-soft/50 border border-emerald-200 rounded-lg p-3.5">
+        <div className="flex-1 min-w-0 space-y-1.5">
+          <div className="flex items-start">
+            <span className="w-28 shrink-0 font-semibold text-slate-600">Nama Santri</span>
+            <span className="mr-2 shrink-0">:</span>
+            <span className="font-bold text-slate-900 uppercase whitespace-nowrap">{student.full_name}</span>
+          </div>
+          <div className="flex items-center">
+            <span className="w-28 shrink-0 font-semibold text-slate-600">NIS</span>
+            <span className="mr-2 shrink-0">:</span>
+            <span className="font-mono font-bold text-whi-dark">{student.nis}</span>
+          </div>
+          <div className="flex items-center">
+            <span className="w-28 shrink-0 font-semibold text-slate-600">Jenis Kelamin</span>
+            <span className="mr-2 shrink-0">:</span>
+            <span className="text-slate-800">
+              {student.gender === 'L' ? 'Laki-laki' : 'Perempuan'}
+            </span>
+          </div>
         </div>
-        <div className="flex">
-          <span className="w-32 font-semibold text-slate-600">Kelas</span>
-          <span className="mr-2">:</span>
-          <span className="font-bold text-slate-900">{classRoom?.name ?? '—'}</span>
-        </div>
-        <div className="flex">
-          <span className="w-32 font-semibold text-slate-600">NIS</span>
-          <span className="mr-2">:</span>
-          <span className="font-mono font-bold text-whi-dark">{student.nis}</span>
-        </div>
-        <div className="flex">
-          <span className="w-32 font-semibold text-slate-600">Semester</span>
-          <span className="mr-2">:</span>
-          <span className="font-semibold text-slate-800">
-            Semester {period.semester} ({period.semester === '1' ? 'Ganjil' : 'Genap'})
-          </span>
-        </div>
-        <div className="flex">
-          <span className="w-32 font-semibold text-slate-600">Jenis Kelamin</span>
-          <span className="mr-2">:</span>
-          <span className="text-slate-800">
-            {student.gender === 'L' ? 'Laki-laki' : 'Perempuan'}
-          </span>
-        </div>
-        <div className="flex">
-          <span className="w-32 font-semibold text-slate-600">Tahun Pelajaran</span>
-          <span className="mr-2">:</span>
-          <span className="font-semibold text-slate-800">{period.academic_year}</span>
+
+        <div className="sm:w-64 shrink-0 space-y-1.5">
+          <div className="flex items-center">
+            <span className="w-28 shrink-0 font-semibold text-slate-600">Kelas</span>
+            <span className="mr-2 shrink-0">:</span>
+            <span className="font-bold text-slate-900">{classRoom?.name ?? '—'}</span>
+          </div>
+          <div className="flex items-center">
+            <span className="w-28 shrink-0 font-semibold text-slate-600">Semester</span>
+            <span className="mr-2 shrink-0">:</span>
+            <span className="font-semibold text-slate-800 whitespace-nowrap">
+              Semester {period.semester} ({period.semester === '1' ? 'Ganjil' : 'Genap'})
+            </span>
+          </div>
+          <div className="flex items-center">
+            <span className="w-28 shrink-0 font-semibold text-slate-600">Tahun Pelajaran</span>
+            <span className="mr-2 shrink-0">:</span>
+            <span className="font-semibold text-slate-800">{period.academic_year}</span>
+          </div>
         </div>
       </div>
 
-      {/* A. Tabel Nilai Mata Pelajaran / Kitab */}
+      {/* A. Tabel Nilai Hasil Ujian */}
       <div>
         <h3 className="text-xs font-extrabold uppercase tracking-wider text-whi-dark mb-1.5">
-          A. Nilai Mata Pelajaran / Kitab
+          A. Nilai Hasil Ujian
         </h3>
         <div className="border border-slate-300 rounded-lg overflow-hidden">
           <table className="w-full text-xs sm:text-sm text-left">

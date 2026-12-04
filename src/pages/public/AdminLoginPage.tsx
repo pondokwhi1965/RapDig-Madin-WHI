@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ArrowLeft, BookOpenCheck, Eye, EyeOff, Lock, LogIn, User as UserIcon } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Lock, LogIn, User as UserIcon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
 
@@ -70,17 +70,15 @@ export const AdminLoginPage: React.FC = () => {
 
       <div className="relative z-10 w-full max-w-md eco-modal rounded-3xl overflow-hidden animate-fade-up">
         <div className="bg-gradient-to-br from-[#0f4624] via-[#1b7e3c] to-[#00632a] text-white px-6 py-8 text-center relative">
-          {logoDataUrl ? (
-            <img
-              src={logoDataUrl}
-              alt="Logo Lembaga"
-              className="w-16 h-16 rounded-2xl object-contain bg-white p-1.5 mx-auto mb-3 shadow-md ring-4 ring-white/15"
-            />
-          ) : (
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#1b7e3c] to-[#84d325] flex items-center justify-center mx-auto mb-3 border border-white/30 shadow-md ring-4 ring-white/15">
-              <BookOpenCheck className="w-8 h-8 text-white" />
-            </div>
-          )}
+          <img
+            src={logoDataUrl || '/logo-lembaga.png'}
+            alt="Logo Lembaga"
+            style={{
+              width: `${appSettings?.logo_size_px ?? 72}px`,
+              height: `${appSettings?.logo_size_px ?? 72}px`,
+            }}
+            className="object-contain mx-auto mb-3 drop-shadow-md"
+          />
           <h1 className="text-xl sm:text-2xl font-extrabold leading-snug tracking-tight">
             Login Admin {appSettings?.app_name || 'Rapor Digital'}
           </h1>

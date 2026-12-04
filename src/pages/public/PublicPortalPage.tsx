@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   Award,
-  BookOpenCheck,
   Camera,
   HelpCircle,
   Lock,
@@ -383,17 +382,15 @@ export const PublicPortalPage: React.FC = () => {
         {!verifiedStudent && (
           <div className="max-w-xl mx-auto eco-modal rounded-2xl p-6 sm:p-8 animate-fade-up">
             <div className="flex flex-col items-center text-center gap-3 mb-6 pb-5 border-b border-[#d5e8d8]">
-              {logoDataUrl ? (
-                <img
-                  src={logoDataUrl}
-                  alt="Logo"
-                  className="w-14 h-14 rounded-2xl object-contain bg-[#e8f4e8] p-1.5 border border-[#d5e8d8] shrink-0 shadow-2xs"
-                />
-              ) : (
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#1b7e3c] to-[#0f4624] text-white flex items-center justify-center shadow-sm shrink-0">
-                  <BookOpenCheck className="w-7 h-7" />
-                </div>
-              )}
+              <img
+                src={logoDataUrl || '/logo-lembaga.png'}
+                alt="Logo Lembaga"
+                style={{
+                  width: `${appSettings?.logo_size_px ?? 72}px`,
+                  height: `${appSettings?.logo_size_px ?? 72}px`,
+                }}
+                className="object-contain shrink-0"
+              />
               <div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0f2617]">
                   Cek Rapor Digital

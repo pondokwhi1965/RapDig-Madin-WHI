@@ -16,6 +16,7 @@ export const AppSettingsPage: React.FC = () => {
   const [bgTarget, setBgTarget] = useState<BgTarget>('NONE');
   const [enableManual, setEnableManual] = useState(true);
   const [enableQrScan, setEnableQrScan] = useState(true);
+  const [logoSizePx, setLogoSizePx] = useState<number>(72);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +29,7 @@ export const AppSettingsPage: React.FC = () => {
       setBgTarget(appSettings.bg_target || 'NONE');
       setEnableManual(appSettings.enable_portal_manual ?? true);
       setEnableQrScan(appSettings.enable_portal_qr_scan ?? true);
+      setLogoSizePx(appSettings.logo_size_px ?? 72);
     }
   }, [appSettings]);
 
@@ -54,6 +56,7 @@ export const AppSettingsPage: React.FC = () => {
         app_subtitle: appSubtitle.trim() || 'Madin PP. Wahyu Hidayatul Islam',
         secretariat_wa: waRes.normalized ?? '6285854772280',
         bg_target: bgTarget,
+        logo_size_px: Math.min(160, Math.max(40, Number(logoSizePx) || 72)),
         enable_portal_manual: enableManual,
         enable_portal_qr_scan: enableQrScan,
       };
@@ -353,18 +356,28 @@ export const AppSettingsPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex items-center justify-center">
-            {logoDataUrl ? (
-              <img
-                src={logoDataUrl}
-                alt="Logo Pondok / Lembaga"
-                className="h-16 w-16 object-contain rounded-xl bg-white p-1 border border-slate-200"
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex flex-col items-center justify-center gap-3">
+            <img
+              src={logoDataUrl || '/logo-lembaga.png'}
+              alt="Logo Pondok / Lembaga"
+              style={{ width: `${logoSizePx}px`, height: `${logoSizePx}px` }}
+              className="object-contain"
+            />
+            <div className="w-full max-w-xs space-y-1">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+                <span>Ukuran Logo di Portal &amp; Login</span>
+                <span className="font-mono text-whi-primary">{logoSizePx} px</span>
+              </div>
+              <input
+                type="range"
+                min={40}
+                max={160}
+                step={4}
+                value={logoSizePx}
+                onChange={(e) => setLogoSizePx(Number(e.target.value))}
+                className="w-full accent-whi-primary cursor-pointer"
               />
-            ) : (
-              <span className="text-xs text-slate-400 italic">
-                Belum ada logo pondok/lembaga yang diunggah (menggunakan ikon default).
-              </span>
-            )}
+            </div>
           </div>
         </div>
 

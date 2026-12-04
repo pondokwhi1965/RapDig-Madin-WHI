@@ -25,7 +25,7 @@ import { PrintTranscript } from '../../components/print/PrintTranscript';
 import { ClassLedgerModal } from '../../components/shared/ClassLedgerModal';
 import { EcoModal } from '../../components/shared/EcoModal';
 import { useAppData } from '../../context/AppDataContext';
-import type { Student } from '../../types';
+import type { PaperSize, Student } from '../../types';
 import { classifyStudentsResidu, isValidNis } from '../../utils/validators';
 import { buildWhatsappUrl } from '../../utils/whatsappHelper';
 import { exportReportSheetsToPdf } from '../../utils/pdfExporter';
@@ -72,6 +72,12 @@ export const PublicPortalPage: React.FC = () => {
   const footerLogoSizePx = appSettings?.footer_logo_size_px ?? 28;
   const showFooterText = appSettings?.show_footer_text ?? false;
   const [portalZoomPct, setPortalZoomPct] = useState<number>(100);
+  const [selectedPaperSize, setSelectedPaperSize] = useState<PaperSize>(
+    layoutSettings?.paper_size ?? 'A4'
+  );
+  useEffect(() => {
+    setSelectedPaperSize(layoutSettings?.paper_size ?? 'A4');
+  }, [layoutSettings?.paper_size]);
   const footerLayoutClass =
     footerLogoLayout === 'ROW'
       ? 'flex-row'
@@ -430,7 +436,8 @@ export const PublicPortalPage: React.FC = () => {
         .replace(/\s+/g, '_');
       await exportReportSheetsToPdf(
         portalSheetsRef.current,
-        `Rapor_${verifiedStudent.nis}_${safeName}.pdf`
+        `Rapor_${verifiedStudent.nis}_${safeName}.pdf`,
+        { paperSize: selectedPaperSize }
       );
     } catch {
       triggerFormError('Gagal membuat file PDF. Silakan coba lagi.');
@@ -814,9 +821,23 @@ export const PublicPortalPage: React.FC = () => {
             {isPublished ? (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl border border-emerald-100 px-3.5 py-2 shadow-2xs">
-                  <span className="text-xs font-semibold text-slate-600">
-                    Tampilan Dokumen: <strong className="text-whi-dark">Standar Kertas A4 (210 × 297 mm)</strong>
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
+                    <span>
+                      Ukuran Kertas:{' '}
+                      <strong className="text-whi-dark">
+                        {selectedPaperSize === 'F4' ? 'F4 (215 × 330 mm)' : 'A4 (210 × 297 mm)'}
+                      </strong>
+                    </span>
+                    <select
+                      value={selectedPaperSize}
+                      onChange={(e) => setSelectedPaperSize(e.target.value as PaperSize)}
+                      aria-label="Pilih Ukuran Kertas PDF"
+                      className="rounded-lg border border-emerald-200 bg-whi-soft/40 px-2 py-1 text-xs font-semibold text-whi-dark"
+                    >
+                      <option value="A4">Kertas A4 (Default)</option>
+                      <option value="F4">Kertas F4 / Folio</option>
+                    </select>
+                  </div>
                   <div className="inline-flex items-center gap-1.5 bg-slate-100 rounded-lg px-2 py-1 text-xs">
                     <button
                       type="button"
@@ -854,8 +875,8 @@ export const PublicPortalPage: React.FC = () => {
                     ref={portalSheetsRef}
                     className={`space-y-6 mx-auto ${getReportStyleClasses(layoutSettings)}`}
                     style={{
-                      width: '210mm',
-                      minWidth: '210mm',
+                      width: selectedPaperSize === 'F4' ? '215mm' : '210mm',
+                      minWidth: selectedPaperSize === 'F4' ? '215mm' : '210mm',
                       zoom: portalZoomPct / 100,
                     }}
                   >

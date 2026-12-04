@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, FileText, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { exportReportSheetsToPdf } from '../../utils/pdfExporter';
@@ -8,6 +8,7 @@ import type {
   ClassRoom,
   Institution,
   LayoutSettings,
+  PaperSize,
   QrSigner,
   Student,
   StudentReportRecord,
@@ -61,11 +62,20 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
   footerDataUrl,
 }) => {
   const [zoomPct, setZoomPct] = useState<number>(100);
+  const [selectedPaperSize, setSelectedPaperSize] = useState<PaperSize>(
+    layoutSettings?.paper_size ?? 'A4'
+  );
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<{ current: number; total: number } | null>(null);
   const sheetsContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setSelectedPaperSize(layoutSettings?.paper_size ?? 'A4');
+  }, [layoutSettings?.paper_size, open]);
+
   if (!open) return null;
 
-  const paperSize = layoutSettings?.paper_size ?? 'A4';
+  const paperSize = selectedPaperSize;
   const marginMm = layoutSettings?.print_margin_mm ?? 12;
   const pageSizeCss = paperSize === 'F4' ? '215mm 330mm' : 'A4 portrait';
   const paperWidthMm = paperSize === 'F4' ? 215 : 210;
@@ -99,12 +109,21 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               Pratinjau Unduh Rapor ({targetStudents.length} Santri)
             </p>
             <p className="text-[11px] sm:text-xs text-emerald-100/90 truncate">
-              Kertas: <strong>{paperSize}</strong> ({paperWidthMm} mm) • Margin: <strong>{marginMm} mm</strong> • Pilih &ldquo;Save as PDF&rdquo; untuk unduh PDF
+              Kertas: <strong>{paperSize}</strong> ({paperWidthMm} × {paperSize === 'F4' ? 330 : 297} mm) • Klik Unduh untuk langsung simpan PDF
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={selectedPaperSize}
+            onChange={(e) => setSelectedPaperSize(e.target.value as PaperSize)}
+            aria-label="Pilih Ukuran Kertas"
+            className="rounded-xl bg-white/15 border border-white/25 text-white text-xs font-semibold px-2.5 py-1.5 focus:outline-none"
+          >
+            <option value="A4" className="text-slate-900">Kertas: A4</option>
+            <option value="F4" className="text-slate-900">Kertas: F4</option>
+          </select>
           <div className="hidden sm:inline-flex items-center gap-1 bg-white/10 border border-white/15 rounded-xl px-2 py-1 text-xs">
             <button
               type="button"
@@ -131,6 +150,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             onClick={async () => {
               if (!sheetsContainerRef.current || downloadingPdf) return;
               setDownloadingPdf(true);
+              setDownloadProgress(null);
               try {
                 const fileName =
                   targetStudents.length === 1
@@ -139,15 +159,25 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                         .trim()
                         .replace(/\s+/g, '_')}.pdf`
                     : `Paket_Rapor_${targetStudents.length}_Santri.pdf`;
-                await exportReportSheetsToPdf(sheetsContainerRef.current, fileName);
+                await exportReportSheetsToPdf(sheetsContainerRef.current, fileName, {
+                  paperSize: selectedPaperSize,
+                  onProgress: (current, total) => setDownloadProgress({ current, total }),
+                });
               } finally {
                 setDownloadingPdf(false);
+                setDownloadProgress(null);
               }
             }}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#84d325] hover:bg-[#a6f94b] disabled:opacity-60 text-[#0f2000] text-xs sm:text-sm font-bold shadow-xs"
           >
             <Download className="w-4 h-4" />
-            <span>{downloadingPdf ? 'Mengunduh...' : 'Unduh'}</span>
+            <span>
+              {downloadingPdf
+                ? downloadProgress
+                  ? `Mengunduh (${downloadProgress.current}/${downloadProgress.total})...`
+                  : 'Mengunduh...'
+                : 'Unduh'}
+            </span>
           </button>
           <button
             type="button"
@@ -165,8 +195,11 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
       <div className="mx-auto p-4 sm:p-8 flex flex-col items-center gap-8 print-only-container">
         <div
           ref={sheetsContainerRef}
-          className={`w-full max-w-[215mm] space-y-8 origin-top transition-transform duration-150 print:transform-none print:max-w-none print:space-y-0 ${getReportStyleClasses(layoutSettings)}`}
-          style={zoomPct !== 100 ? { transform: `scale(${zoomPct / 100})` } : undefined}
+          className={`w-full space-y-8 origin-top transition-transform duration-150 print:transform-none print:max-w-none print:space-y-0 ${getReportStyleClasses(layoutSettings)}`}
+          style={{
+            maxWidth: paperSize === 'F4' ? '215mm' : '210mm',
+            ...(zoomPct !== 100 ? { transform: `scale(${zoomPct / 100})` } : {}),
+          }}
         >
         {targetStudents.map((student, sIdx) => {
           const cls = classMap.get(student.class_id) ?? null;

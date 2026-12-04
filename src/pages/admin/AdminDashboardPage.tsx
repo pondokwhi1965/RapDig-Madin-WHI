@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -6,13 +6,20 @@ import {
   BookOpenCheck,
   BookText,
   CheckCircle2,
+  Clock,
   ExternalLink,
   GraduationCap,
+  Lock,
   LogOut,
   UsersRound,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
+import {
+  formatCutOffCountdown,
+  getCutOffRemainingMs,
+  isCutOffLocked,
+} from '../../utils/cutoffHelper';
 import { classifyStudentsResidu } from '../../utils/validators';
 
 export const AdminDashboardPage: React.FC = () => {
@@ -24,7 +31,18 @@ export const AdminDashboardPage: React.FC = () => {
     subjects,
     subjectGrades,
     reportRecords,
+    appSettings,
   } = useAppData();
+
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    if (!appSettings?.cutoff_deadline_at || appSettings?.cutoff_locked) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [appSettings?.cutoff_deadline_at, appSettings?.cutoff_locked]);
+
+  const cutOffLocked = isCutOffLocked(appSettings, nowMs);
+  const cutOffRemainingMs = getCutOffRemainingMs(appSettings, nowMs);
 
   const visibleClasses = classes.filter((c) => c.is_active && canAccessClass(c.id));
   const activeStudents = students.filter(
@@ -74,24 +92,53 @@ export const AdminDashboardPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <a
-              href="/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs sm:text-sm font-semibold backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5"
-            >
-              <ExternalLink className="w-4 h-4" />
-              <span>Buka Portal Wali</span>
-            </a>
-            <button
-              type="button"
-              onClick={() => logout()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/90 hover:bg-rose-600 text-white text-xs sm:text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>Logout</span>
-            </button>
+          <div className="flex flex-col sm:items-end gap-2.5 shrink-0">
+            {(cutOffRemainingMs !== null || cutOffLocked) && (
+              <div
+                className={`rounded-2xl px-4 py-2.5 border backdrop-blur-xs text-left sm:text-right ${
+                  cutOffLocked
+                    ? 'bg-rose-500/20 border-rose-300/40 text-white'
+                    : 'bg-amber-400/20 border-amber-300/50 text-white'
+                }`}
+              >
+                <p className="text-[11px] font-bold uppercase tracking-wider text-amber-200 flex items-center sm:justify-end gap-1.5">
+                  {cutOffLocked ? (
+                    <>
+                      <Lock className="w-3.5 h-3.5 text-rose-300" />
+                      <span>CutOff Input Nilai</span>
+                    </>
+                  ) : (
+                    <>
+                      <Clock className="w-3.5 h-3.5 text-amber-200" />
+                      <span>Hitung Mundur CutOff</span>
+                    </>
+                  )}
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight leading-tight mt-0.5">
+                  {cutOffLocked ? 'TERKUNCI' : formatCutOffCountdown(cutOffRemainingMs!)}
+                </p>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              <a
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs sm:text-sm font-semibold backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5"
+              >
+                <ExternalLink className="w-4 h-4" />
+                <span>Buka Portal Wali</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/90 hover:bg-rose-600 text-white text-xs sm:text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Logout</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

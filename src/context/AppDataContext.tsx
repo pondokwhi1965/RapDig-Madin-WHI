@@ -81,8 +81,10 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [bgDataUrl, setBgDataUrl] = useState<string | null>(null);
   const [secretariatLogoDataUrl, setSecretariatLogoDataUrl] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  const refresh = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       await dataRepository.ensureSeeded();
       const [
@@ -175,13 +177,30 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setBgDataUrl(bgImg);
       setSecretariatLogoDataUrl(secLogoImg);
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     refresh();
   }, [refresh, user?.id, user?.role]);
+
+  // Auto-sinkronisasi data terbaru dari Firebase saat tab/aplikasi dibuka kembali
+  useEffect(() => {
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void refresh(true);
+      }
+    };
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    return () => {
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [refresh]);
 
   const activePeriod = periods.find((p) => p.is_active) ?? periods[0] ?? null;
   const examSettings =
@@ -216,7 +235,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         footerDataUrl,
         bgDataUrl,
         secretariatLogoDataUrl,
-        refresh,
+        refresh: () => refresh(false),
       }}
     >
       {children}

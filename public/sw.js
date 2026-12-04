@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rapdig-whi-cache-v3';
+const CACHE_NAME = 'rapdig-whi-cache-v4';
 const APP_SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {

@@ -532,7 +532,7 @@ export const PublicPortalPage: React.FC = () => {
             )}
 
             {checkMethod === 'QR' && enableQrScan ? (
-              <div className="space-y-4">
+              <div key="qr-method" className="space-y-4 animate-scale-in">
                 <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 text-center space-y-1">
                   <p className="text-xs sm:text-sm font-bold text-[#0f4624] flex items-center justify-center gap-1.5">
                     <Camera className="w-4 h-4 text-whi-primary" />
@@ -564,7 +564,7 @@ export const PublicPortalPage: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form key="manual-method" onSubmit={handleSubmit} className="space-y-4 animate-scale-in">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     1. Pilih Kelas *
@@ -713,7 +713,7 @@ export const PublicPortalPage: React.FC = () => {
 
         {/* Hasil Verifikasi Santri */}
         {verifiedStudent && activePeriod && (
-          <div className="space-y-4">
+          <div key={verifiedStudent.id} className="space-y-4 animate-fade-up">
             <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-emerald-100 p-4 shadow-xs">
               <div>
                 <p className="text-xs text-slate-500">Santri Terverifikasi:</p>

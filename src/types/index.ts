@@ -308,6 +308,9 @@ export interface RestorePoint extends BaseTimestamps {
 
 export type BgTarget = 'NONE' | 'PORTAL' | 'LOGIN' | 'BOTH';
 
+export type FooterPlacementMode = 'BELOW_CARD' | 'BOTTOM_PAGE';
+export type FooterLogoLayout = 'AUTO' | 'ROW' | 'STACK';
+
 export interface AppSettings extends BaseTimestamps {
   id: string;
   app_name: string;
@@ -317,6 +320,9 @@ export interface AppSettings extends BaseTimestamps {
   bg_target: BgTarget;
   secretariat_logo_ref?: string | null;
   logo_size_px?: number;
+  footer_placement?: FooterPlacementMode;
+  footer_logo_layout?: FooterLogoLayout;
+  footer_logo_size_px?: number;
   enable_portal_manual?: boolean;
   enable_portal_qr_scan?: boolean;
 }

@@ -62,6 +62,15 @@ export const PublicPortalPage: React.FC = () => {
   const secretariatWa = appSettings?.secretariat_wa?.trim() || '085854772280';
   const enableManual = appSettings?.enable_portal_manual ?? true;
   const enableQrScan = appSettings?.enable_portal_qr_scan ?? true;
+  const footerPlacement = appSettings?.footer_placement ?? 'BELOW_CARD';
+  const footerLogoLayout = appSettings?.footer_logo_layout ?? 'AUTO';
+  const footerLogoSizePx = appSettings?.footer_logo_size_px ?? 28;
+  const footerLayoutClass =
+    footerLogoLayout === 'ROW'
+      ? 'flex-row'
+      : footerLogoLayout === 'STACK'
+        ? 'flex-col'
+        : 'flex-col sm:flex-row';
   const [selectedClassId, setSelectedClassId] = useState('');
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [nisInput, setNisInput] = useState('');
@@ -839,21 +848,42 @@ export const PublicPortalPage: React.FC = () => {
           </div>
         )}
 
+        {footerPlacement === 'BELOW_CARD' && (
+          <footer
+            className={`mt-4 pb-[env(safe-area-inset-bottom)] px-4 text-center text-[11px] w-full flex justify-center no-print ${
+              showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            <div className={`flex ${footerLayoutClass} items-center justify-center gap-1.5 sm:gap-2 mx-auto`}>
+              <p className="font-medium italic">dibuat dan dikelola oleh</p>
+              <img
+                src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
+                alt="Logo Sekretariat"
+                style={{ height: `${footerLogoSizePx}px` }}
+                className="w-auto object-contain mx-auto sm:mx-0"
+              />
+            </div>
+          </footer>
+        )}
+      </main>
+
+      {footerPlacement === 'BOTTOM_PAGE' && (
         <footer
-          className={`mt-4 pb-[env(safe-area-inset-bottom)] px-4 text-center text-[11px] w-full flex justify-center no-print ${
+          className={`pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] px-4 text-center text-[11px] w-full flex justify-center no-print ${
             showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'
           }`}
         >
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 mx-auto">
+          <div className={`flex ${footerLayoutClass} items-center justify-center gap-1.5 sm:gap-2 mx-auto`}>
             <p className="font-medium italic">dibuat dan dikelola oleh</p>
             <img
               src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
               alt="Logo Sekretariat"
-              className="h-6 sm:h-7 w-auto object-contain mx-auto sm:mx-0"
+              style={{ height: `${footerLogoSizePx}px` }}
+              className="w-auto object-contain mx-auto sm:mx-0"
             />
           </div>
         </footer>
-      </main>
+      )}
 
       {/* Modal Leger Satu Kelas */}
       {verifiedStudent && activePeriod && (

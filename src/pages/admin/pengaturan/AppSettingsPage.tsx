@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, ImagePlus, MessageCircle, Settings, Trash2 } from 'lucide-react';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
-import type { BgTarget } from '../../../types';
+import type { BgTarget, FooterLogoLayout, FooterPlacementMode } from '../../../types';
 import { normalizeAndValidateWa } from '../../../utils/validators';
 
 export const AppSettingsPage: React.FC = () => {
@@ -17,6 +17,9 @@ export const AppSettingsPage: React.FC = () => {
   const [enableManual, setEnableManual] = useState(true);
   const [enableQrScan, setEnableQrScan] = useState(true);
   const [logoSizePx, setLogoSizePx] = useState<number>(72);
+  const [footerPlacement, setFooterPlacement] = useState<FooterPlacementMode>('BELOW_CARD');
+  const [footerLogoLayout, setFooterLogoLayout] = useState<FooterLogoLayout>('AUTO');
+  const [footerLogoSizePx, setFooterLogoSizePx] = useState<number>(28);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +33,9 @@ export const AppSettingsPage: React.FC = () => {
       setEnableManual(appSettings.enable_portal_manual ?? true);
       setEnableQrScan(appSettings.enable_portal_qr_scan ?? true);
       setLogoSizePx(appSettings.logo_size_px ?? 72);
+      setFooterPlacement(appSettings.footer_placement ?? 'BELOW_CARD');
+      setFooterLogoLayout(appSettings.footer_logo_layout ?? 'AUTO');
+      setFooterLogoSizePx(appSettings.footer_logo_size_px ?? 28);
     }
   }, [appSettings]);
 
@@ -57,6 +63,9 @@ export const AppSettingsPage: React.FC = () => {
         secretariat_wa: waRes.normalized ?? '6285854772280',
         bg_target: bgTarget,
         logo_size_px: Math.min(160, Math.max(40, Number(logoSizePx) || 72)),
+        footer_placement: footerPlacement,
+        footer_logo_layout: footerLogoLayout,
+        footer_logo_size_px: Math.min(56, Math.max(20, Number(footerLogoSizePx) || 28)),
         enable_portal_manual: enableManual,
         enable_portal_qr_scan: enableQrScan,
       };
@@ -414,13 +423,73 @@ export const AppSettingsPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-2.5">
-            <span className="text-xs text-slate-500 font-medium italic">dibuat dan dikelola oleh</span>
-            <img
-              src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
-              alt="Logo Sekretariat"
-              className="h-9 w-auto object-contain"
-            />
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-4">
+            <div
+              className={`flex items-center justify-center gap-2 ${
+                footerLogoLayout === 'ROW'
+                  ? 'flex-row'
+                  : footerLogoLayout === 'STACK'
+                    ? 'flex-col'
+                    : 'flex-col sm:flex-row'
+              }`}
+            >
+              <span className="text-xs text-slate-500 font-medium italic">
+                dibuat dan dikelola oleh
+              </span>
+              <img
+                src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
+                alt="Logo Sekretariat"
+                style={{ height: `${footerLogoSizePx}px` }}
+                className="w-auto object-contain"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-200">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Letak Footer
+                </label>
+                <select
+                  value={footerPlacement}
+                  onChange={(e) => setFooterPlacement(e.target.value as FooterPlacementMode)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  <option value="BELOW_CARD">Tepat di Bawah Kotak</option>
+                  <option value="BOTTOM_PAGE">Di Bagian Bawah Halaman</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Susunan Teks &amp; Logo
+                </label>
+                <select
+                  value={footerLogoLayout}
+                  onChange={(e) => setFooterLogoLayout(e.target.value as FooterLogoLayout)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  <option value="AUTO">Otomatis (HP Vertikal / PC Horizontal)</option>
+                  <option value="ROW">Selalu Sejajar (Kiri - Kanan)</option>
+                  <option value="STACK">Selalu Bertumpuk (Atas - Bawah)</option>
+                </select>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
+                  <span>Ukuran Logo</span>
+                  <span className="font-mono text-whi-primary">{footerLogoSizePx} px</span>
+                </div>
+                <input
+                  type="range"
+                  min={20}
+                  max={56}
+                  step={2}
+                  value={footerLogoSizePx}
+                  onChange={(e) => setFooterLogoSizePx(Number(e.target.value))}
+                  className="w-full accent-whi-primary cursor-pointer"
+                />
+              </div>
+            </div>
           </div>
         </div>
 

@@ -11,8 +11,10 @@ export const AppSettingsPage: React.FC = () => {
 
   const [appName, setAppName] = useState('Rapor Digital');
   const [appSubtitle, setAppSubtitle] = useState('Madin PP. Wahyu Hidayatul Islam');
-  const [secretariatWa, setSecretariatWa] = useState('');
+  const [secretariatWa, setSecretariatWa] = useState('085854772280');
   const [bgTarget, setBgTarget] = useState<BgTarget>('NONE');
+  const [enableManual, setEnableManual] = useState(true);
+  const [enableQrScan, setEnableQrScan] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -21,8 +23,10 @@ export const AppSettingsPage: React.FC = () => {
     if (appSettings) {
       setAppName(appSettings.app_name || 'Rapor Digital');
       setAppSubtitle(appSettings.app_subtitle || 'Madin PP. Wahyu Hidayatul Islam');
-      setSecretariatWa(appSettings.secretariat_wa || '');
+      setSecretariatWa(appSettings.secretariat_wa || '085854772280');
       setBgTarget(appSettings.bg_target || 'NONE');
+      setEnableManual(appSettings.enable_portal_manual ?? true);
+      setEnableQrScan(appSettings.enable_portal_qr_scan ?? true);
     }
   }, [appSettings]);
 
@@ -37,13 +41,20 @@ export const AppSettingsPage: React.FC = () => {
       return;
     }
 
+    if (!enableManual && !enableQrScan) {
+      setError('Minimal satu metode Cek Rapor (Input Manual atau Scan QR) harus diaktifkan.');
+      return;
+    }
+
     setSaving(true);
     try {
       const payload = {
         app_name: appName.trim() || 'Rapor Digital',
         app_subtitle: appSubtitle.trim() || 'Madin PP. Wahyu Hidayatul Islam',
-        secretariat_wa: waRes.normalized ?? '',
+        secretariat_wa: waRes.normalized ?? '6285854772280',
         bg_target: bgTarget,
+        enable_portal_manual: enableManual,
+        enable_portal_qr_scan: enableQrScan,
       };
       if (appSettings) {
         await dataRepository.update('app_settings', appSettings.id, payload);
@@ -182,6 +193,53 @@ export const AppSettingsPage: React.FC = () => {
             <p className="text-[11px] text-slate-500 mt-1">
               Digunakan untuk tombol &ldquo;Tanya NIS ke Sekretariat&rdquo; dan &ldquo;Hubungi Admin Sekretariat&rdquo; di Portal Cek Rapor.
             </p>
+          </div>
+        </div>
+
+        {/* Metode Cek Rapor di Portal */}
+        <div className="pt-4 border-t border-slate-100 space-y-3">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              Metode Cek Rapor di Portal Wali Santri
+            </h2>
+            <p className="text-xs text-slate-500">
+              Aktifkan atau nonaktifkan metode pencarian rapor yang tersedia di halaman Portal Wali Santri.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={enableManual}
+                onChange={(e) => setEnableManual(e.target.checked)}
+                className="mt-0.5 accent-whi-primary"
+              />
+              <div>
+                <p className="text-xs sm:text-sm font-semibold text-slate-900">
+                  1. Input Manual (Default)
+                </p>
+                <p className="text-[11px] text-slate-600">
+                  Pilih kelas, pilih nama santri, dan ketik NIS 8 digit.
+                </p>
+              </div>
+            </label>
+
+            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={enableQrScan}
+                onChange={(e) => setEnableQrScan(e.target.checked)}
+                className="mt-0.5 accent-whi-primary"
+              />
+              <div>
+                <p className="text-xs sm:text-sm font-semibold text-slate-900">
+                  2. Scan QR KTS (Kamera)
+                </p>
+                <p className="text-[11px] text-slate-600">
+                  Wali santri memindai kode QR pada KTS menggunakan kamera perangkat.
+                </p>
+              </div>
+            </label>
           </div>
         </div>
 

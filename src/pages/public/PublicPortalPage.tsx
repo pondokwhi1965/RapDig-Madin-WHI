@@ -1,13 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   Award,
   BookOpenCheck,
+  Camera,
   HelpCircle,
   Lock,
   MessageCircle,
   Printer,
+  QrCode,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -52,15 +54,149 @@ export const PublicPortalPage: React.FC = () => {
   const showCustomBg =
     Boolean(bgDataUrl) &&
     (appSettings?.bg_target === 'PORTAL' || appSettings?.bg_target === 'BOTH');
-  const secretariatWa = appSettings?.secretariat_wa?.trim() || '';
-
-  const activeClasses = useMemo(() => classes.filter((c) => c.is_active), [classes]);
-
+  const secretariatWa = appSettings?.secretariat_wa?.trim() || '085854772280';
+  const enableManual = appSettings?.enable_portal_manual ?? true;
+  const enableQrScan = appSettings?.enable_portal_qr_scan ?? true;
   const [selectedClassId, setSelectedClassId] = useState('');
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [nisInput, setNisInput] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [verifiedStudent, setVerifiedStudent] = useState<Student | null>(null);
+  const [checkMethod, setCheckMethod] = useState<'MANUAL' | 'QR'>('MANUAL');
+
+  // QR Scanner refs & state
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [qrStatus, setQrStatus] = useState<'IDLE' | 'SCANNING' | 'ERROR'>('IDLE');
+  const [qrErrorMsg, setQrErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!enableManual && enableQrScan) {
+      setCheckMethod('QR');
+    } else if (enableManual && !enableQrScan) {
+      setCheckMethod('MANUAL');
+    }
+  }, [enableManual, enableQrScan]);
+
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  };
+
+  const handleQrPayload = (rawText: string): boolean => {
+    const clean = rawText.trim();
+    const match = clean.match(/\b(\d{8})\b/);
+    const extractedNis = match ? match[1] : clean;
+    if (!isValidNis(extractedNis)) {
+      setFormError(`QR terdeteksi ("${clean}"), tetapi tidak memuat NIS 8 digit yang valid.`);
+      return false;
+    }
+    const matched = students.find(
+      (s) => s.nis === extractedNis && s.active_status === 'AKTIF'
+    );
+    if (!matched) {
+      setFormError(`Santri aktif dengan NIS ${extractedNis} tidak ditemukan.`);
+      return false;
+    }
+    setSelectedClassId(matched.class_id);
+    setSelectedStudentId(matched.id);
+    setNisInput(matched.nis);
+    setVerifiedStudent(matched);
+    setFormError(null);
+    stopCamera();
+    return true;
+  };
+
+  useEffect(() => {
+    if (verifiedStudent || checkMethod !== 'QR' || !enableQrScan) {
+      stopCamera();
+      setQrStatus('IDLE');
+      return;
+    }
+
+    let cancelled = false;
+    let rafId = 0;
+
+    const startScan = async () => {
+      setQrErrorMsg(null);
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setQrStatus('ERROR');
+        setQrErrorMsg('Perangkat atau browser Anda tidak mendukung akses kamera.');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' },
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+        setQrStatus('SCANNING');
+
+        const BarcodeDetectorCtor = (
+          window as unknown as {
+            BarcodeDetector?: new (opts?: { formats?: string[] }) => {
+              detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
+            };
+          }
+        ).BarcodeDetector;
+
+        if (!BarcodeDetectorCtor) {
+          setQrStatus('ERROR');
+          setQrErrorMsg(
+            'Browser ini belum mendukung deteksi QR otomatis. Gunakan Google Chrome / Edge versi terbaru atau masukkan NIS secara manual.'
+          );
+          return;
+        }
+
+        const detector = new BarcodeDetectorCtor({ formats: ['qr_code'] });
+        const tick = async () => {
+          if (cancelled || !videoRef.current) return;
+          try {
+            if (videoRef.current.readyState >= 2) {
+              const results = await detector.detect(videoRef.current);
+              if (results.length > 0 && results[0].rawValue) {
+                const ok = handleQrPayload(results[0].rawValue);
+                if (ok) return;
+              }
+            }
+          } catch {
+            // Ignore transient frame decode errors
+          }
+          rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      } catch {
+        if (!cancelled) {
+          setQrStatus('ERROR');
+          setQrErrorMsg(
+            'Izin kamera ditolak atau kamera tidak tersedia. Pastikan izin kamera diaktifkan di browser.'
+          );
+        }
+      }
+    };
+
+    startScan();
+
+    return () => {
+      cancelled = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      stopCamera();
+    };
+  }, [checkMethod, enableQrScan, verifiedStudent, students]);
+
+  const activeClasses = useMemo(() => classes.filter((c) => c.is_active), [classes]);
 
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
@@ -274,6 +410,42 @@ export const PublicPortalPage: React.FC = () => {
               </div>
             )}
 
+            {/* Pilihan 2 Metode Cek Rapor */}
+            {enableManual && enableQrScan && (
+              <div className="grid grid-cols-2 gap-2 mb-5 p-1 rounded-xl bg-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCheckMethod('MANUAL');
+                    setFormError(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
+                    checkMethod === 'MANUAL'
+                      ? 'bg-white text-whi-dark shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Search className="w-4 h-4" />
+                  <span>Input Manual</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCheckMethod('QR');
+                    setFormError(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
+                    checkMethod === 'QR'
+                      ? 'bg-white text-whi-dark shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <QrCode className="w-4 h-4" />
+                  <span>Scan QR KTS</span>
+                </button>
+              </div>
+            )}
+
             {formError && (
               <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm flex items-start gap-2 mb-4">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -281,7 +453,40 @@ export const PublicPortalPage: React.FC = () => {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            {checkMethod === 'QR' && enableQrScan ? (
+              <div className="space-y-4">
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 text-center space-y-1">
+                  <p className="text-xs sm:text-sm font-bold text-[#0f4624] flex items-center justify-center gap-1.5">
+                    <Camera className="w-4 h-4 text-whi-primary" />
+                    <span>Arahkan kamera Anda ke KTS yang ada QR-nya</span>
+                  </p>
+                  <p className="text-[11px] text-slate-600">
+                    Pastikan pencahayaan cukup dan kode QR terlihat jelas di dalam bingkai kamera.
+                  </p>
+                </div>
+
+                <div className="relative rounded-2xl overflow-hidden bg-slate-900 aspect-[4/3] flex items-center justify-center border-2 border-emerald-200">
+                  <video
+                    ref={videoRef}
+                    playsInline
+                    muted
+                    className="w-full h-full object-cover"
+                  />
+                  {qrStatus === 'SCANNING' && (
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                      <div className="w-44 h-44 rounded-2xl border-2 border-[#a6f94b] shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+                    </div>
+                  )}
+                  {qrStatus === 'ERROR' && (
+                    <div className="absolute inset-0 bg-slate-900/90 p-5 flex flex-col items-center justify-center text-center text-white space-y-2">
+                      <AlertCircle className="w-8 h-8 text-amber-400" />
+                      <p className="text-xs sm:text-sm text-slate-200">{qrErrorMsg}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   1. Pilih Kelas *
@@ -363,7 +568,8 @@ export const PublicPortalPage: React.FC = () => {
                 <Search className="w-4 h-4" />
                 <span>Tampilkan Rapor</span>
               </button>
-            </form>
+              </form>
+            )}
 
             {/* Bantuan Umum Sekretariat */}
             <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">

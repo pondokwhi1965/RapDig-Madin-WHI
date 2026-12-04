@@ -5,7 +5,10 @@ export function buildReportDeepLink(origin: string, classId: string, nis: string
 }
 
 export function buildWhatsappUrl(phone62: string, message: string): string {
-  const digits = phone62.replace(/\D/g, '');
+  let digits = phone62.replace(/\D/g, '');
+  if (digits.startsWith('08')) {
+    digits = '628' + digits.slice(2);
+  }
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 

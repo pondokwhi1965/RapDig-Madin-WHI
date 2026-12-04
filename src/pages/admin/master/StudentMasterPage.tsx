@@ -134,6 +134,7 @@ export const StudentMasterPage: React.FC = () => {
   const visibleClasses = classes.filter((c) => canAccessClass(c.id));
   const [filterClassId, setFilterClassId] = useState<string>('ALL');
   const [filterStatus, setFilterStatus] = useState<string>('AKTIF');
+  const [studentTab, setStudentTab] = useState<'ACTIVE' | 'RESIDU'>('ACTIVE');
   const [filterResidu, setFilterResidu] = useState<
     'ALL' | 'RESIDU' | 'NIS_DUP' | 'INCOMPLETE' | 'INVALID_FORMAT'
   >('ALL');
@@ -444,6 +445,11 @@ export const StudentMasterPage: React.FC = () => {
     const list = students.filter((s) => {
       if (filterClassId !== 'ALL' && s.class_id !== filterClassId) return false;
       if (filterStatus !== 'ALL' && s.active_status !== filterStatus) return false;
+      if (studentTab === 'ACTIVE') {
+        if (residuStats.allResiduIds.has(s.id)) return false;
+      } else {
+        if (!residuStats.allResiduIds.has(s.id)) return false;
+      }
       if (filterResidu === 'RESIDU' && !residuStats.allResiduIds.has(s.id)) return false;
       if (filterResidu === 'NIS_DUP' && !residuStats.nisDuplicateIds.has(s.id)) return false;
       if (filterResidu === 'INCOMPLETE' && !residuStats.incompleteDataIds.has(s.id)) return false;
@@ -1575,7 +1581,11 @@ export const StudentMasterPage: React.FC = () => {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <button
             type="button"
-            onClick={() => setFilterResidu(filterResidu === 'RESIDU' ? 'ALL' : 'RESIDU')}
+            onClick={() => {
+              const next = filterResidu === 'RESIDU' ? 'ALL' : 'RESIDU';
+              setFilterResidu(next);
+              setStudentTab(next === 'ALL' ? 'ACTIVE' : 'RESIDU');
+            }}
             className={`text-left rounded-2xl border p-4 transition-all ${
               filterResidu === 'RESIDU'
                 ? 'bg-rose-50 border-rose-400 ring-2 ring-rose-200'
@@ -1588,7 +1598,11 @@ export const StudentMasterPage: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setFilterResidu(filterResidu === 'NIS_DUP' ? 'ALL' : 'NIS_DUP')}
+            onClick={() => {
+              const next = filterResidu === 'NIS_DUP' ? 'ALL' : 'NIS_DUP';
+              setFilterResidu(next);
+              setStudentTab(next === 'ALL' ? 'ACTIVE' : 'RESIDU');
+            }}
             className={`text-left rounded-2xl border p-4 transition-all ${
               filterResidu === 'NIS_DUP'
                 ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-200'
@@ -1601,7 +1615,11 @@ export const StudentMasterPage: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setFilterResidu(filterResidu === 'INCOMPLETE' ? 'ALL' : 'INCOMPLETE')}
+            onClick={() => {
+              const next = filterResidu === 'INCOMPLETE' ? 'ALL' : 'INCOMPLETE';
+              setFilterResidu(next);
+              setStudentTab(next === 'ALL' ? 'ACTIVE' : 'RESIDU');
+            }}
             className={`text-left rounded-2xl border p-4 transition-all ${
               filterResidu === 'INCOMPLETE'
                 ? 'bg-orange-50 border-orange-400 ring-2 ring-orange-200'
@@ -1614,7 +1632,11 @@ export const StudentMasterPage: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setFilterResidu(filterResidu === 'INVALID_FORMAT' ? 'ALL' : 'INVALID_FORMAT')}
+            onClick={() => {
+              const next = filterResidu === 'INVALID_FORMAT' ? 'ALL' : 'INVALID_FORMAT';
+              setFilterResidu(next);
+              setStudentTab(next === 'ALL' ? 'ACTIVE' : 'RESIDU');
+            }}
             className={`text-left rounded-2xl border p-4 transition-all ${
               filterResidu === 'INVALID_FORMAT'
                 ? 'bg-purple-50 border-purple-400 ring-2 ring-purple-200'
@@ -1648,6 +1670,58 @@ export const StudentMasterPage: React.FC = () => {
             </button>
           )}
         </div>
+      </div>
+
+      {/* 2 Tab Santri: Santri Aktif & Santri Residu */}
+      <div className="flex flex-wrap gap-2 border-b border-emerald-100 pb-2">
+        <button
+          type="button"
+          onClick={() => {
+            setStudentTab('ACTIVE');
+            setFilterResidu('ALL');
+          }}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+            studentTab === 'ACTIVE'
+              ? 'bg-whi-primary text-white shadow-xs'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-whi-soft'
+          }`}
+        >
+          <span>Santri Aktif / Valid</span>
+          <span
+            className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+              studentTab === 'ACTIVE'
+                ? 'bg-emerald-800/60 text-emerald-100'
+                : 'bg-emerald-50 text-emerald-800'
+            }`}
+          >
+            {Math.max(0, scopedStudents.length - residuStats.allResiduIds.size)}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setStudentTab('RESIDU');
+            setFilterResidu('ALL');
+          }}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+            studentTab === 'RESIDU'
+              ? 'bg-rose-600 text-white shadow-xs'
+              : 'bg-white text-rose-700 border border-rose-200 hover:bg-rose-50'
+          }`}
+        >
+          <AlertTriangle className="w-4 h-4" />
+          <span>Santri Residu</span>
+          <span
+            className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+              studentTab === 'RESIDU'
+                ? 'bg-rose-800/60 text-rose-100'
+                : 'bg-rose-100 text-rose-800'
+            }`}
+          >
+            {residuStats.allResiduIds.size}
+          </span>
+        </button>
       </div>
 
       {/* Filter & Tabel Santri */}

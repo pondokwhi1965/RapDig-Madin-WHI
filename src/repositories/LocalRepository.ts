@@ -585,9 +585,11 @@ export class LocalRepository implements IDataRepository {
         id: 'app-settings-default',
         app_name: 'Rapor Digital',
         app_subtitle: 'Madin PP. Wahyu Hidayatul Islam',
-        secretariat_wa: '',
+        secretariat_wa: '6285854772280',
         bg_image_ref: null,
         bg_target: 'NONE',
+        enable_portal_manual: true,
+        enable_portal_qr_scan: true,
         created_at: now,
         updated_at: now,
       };

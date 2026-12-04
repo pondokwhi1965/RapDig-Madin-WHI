@@ -114,25 +114,25 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
           {logoDataUrl && (
             <img src={logoDataUrl} alt="Logo" className="w-16 h-16 object-contain shrink-0" />
           )}
-          <div className="text-center flex-1">
-            <p className="text-sm sm:text-base font-extrabold text-whi-primary uppercase tracking-wide">
+          <div className="text-center flex-1 min-w-0 space-y-0.5">
+            <p className="text-sm sm:text-base font-extrabold text-whi-primary uppercase tracking-wide leading-tight">
               {institution?.foundation_name ?? 'YAYASAN WAHYU HIDAYATUL ISLAM'}
             </p>
-            <p className="text-base sm:text-lg font-extrabold text-slate-900 uppercase">
+            <p className="text-[13px] sm:text-sm font-extrabold text-slate-900 uppercase tracking-tight leading-tight">
               {institution?.school_name ??
                 'MADRASAH DINIYAH PONDOK PESANTREN WAHYU HIDAYATUL ISLAM'}
             </p>
-            <p className="text-xs text-slate-600">{institution?.address}</p>
+            <p className="text-[11px] text-slate-600 leading-snug">{institution?.address}</p>
           </div>
         </div>
       )}
 
       {/* Judul Rapor */}
-      <div className="text-center space-y-0.5">
-        <h2 className="text-xl sm:text-2xl font-extrabold text-whi-dark uppercase tracking-wider">
+      <div className="text-center space-y-1 py-0.5">
+        <h2 className="text-xl sm:text-2xl font-extrabold text-whi-dark uppercase tracking-wider leading-tight">
           TRANSKRIP NILAI
         </h2>
-        <p className="text-xs sm:text-sm font-bold text-slate-600 uppercase tracking-wide">
+        <p className="text-sm sm:text-base font-bold text-slate-700 uppercase tracking-wide leading-snug">
           LAPORAN HASIL BELAJAR
         </p>
       </div>

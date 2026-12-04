@@ -20,11 +20,10 @@ export const PrintCover: React.FC<PrintCoverProps> = ({
   const showFooter = layoutSettings?.footer_placement.cover ?? true;
 
   return (
-    <div className="print-page-sheet border border-emerald-200 rounded-xl p-8 sm:p-12 min-h-[960px] flex flex-col justify-between bg-white relative">
-      {/* Bingkai Ornamen Hijau MyWHI */}
-      <div className="border-4 border-double border-whi-dark rounded-2xl p-8 sm:p-10 flex-1 flex flex-col justify-between items-center text-center">
-        <div className="space-y-4 w-full">
-          <div className="pt-4">
+    <div className="print-page-sheet border border-emerald-200 rounded-xl p-10 sm:p-14 min-h-[1040px] flex flex-col justify-center items-center text-center bg-white relative">
+      <div className="w-full max-w-xl mx-auto flex flex-col items-center justify-center space-y-8">
+        <div className="space-y-4 w-full flex flex-col items-center">
+          <div>
             {logoDataUrl ? (
               <img
                 src={logoDataUrl}
@@ -38,14 +37,14 @@ export const PrintCover: React.FC<PrintCoverProps> = ({
             )}
           </div>
 
-          <div className="pt-4 space-y-1.5">
+          <div className="pt-2 space-y-1.5">
             <h1 className="text-3xl font-extrabold tracking-[0.25em] text-whi-dark">RAPOR</h1>
             <p className="text-sm sm:text-base font-bold tracking-wider text-whi-primary uppercase">
               LAPORAN HASIL BELAJAR PESERTA DIDIK
             </p>
           </div>
 
-          <div className="pt-6 space-y-1.5 max-w-xl mx-auto">
+          <div className="pt-4 space-y-1.5 max-w-xl mx-auto">
             {(() => {
               const rawName = (
                 institution?.school_name ??
@@ -85,7 +84,7 @@ export const PrintCover: React.FC<PrintCoverProps> = ({
         </div>
 
         {/* Kotak Identitas Cover */}
-        <div className="w-full max-w-md my-10 space-y-5">
+        <div className="w-full max-w-md space-y-5">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
               Nama Peserta Didik / Santri
@@ -110,7 +109,7 @@ export const PrintCover: React.FC<PrintCoverProps> = ({
         </div>
 
         {/* Footer Cover */}
-        <div className="w-full space-y-2 pb-2">
+        <div className="w-full space-y-1.5 pt-4">
           {showFooter && footerDataUrl && (
             <img
               src={footerDataUrl}

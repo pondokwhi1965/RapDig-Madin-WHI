@@ -1,4 +1,4 @@
-import { toJpeg } from 'html-to-image';
+import { toPng } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 import type { PaperSize } from '../types';
 
@@ -49,9 +49,9 @@ export async function exportReportSheetsToPdf(
     item.node.style.boxShadow = 'none';
   }
 
-  // Gunakan resolusi tinggi (2.5x) untuk dokumen satuan/sedikit agar sangat tajam saat di-zoom,
-  // dan 2.0x untuk paket massal besar agar tetap cepat dan ringan di memori.
-  const pixelRatio = targets.length <= 6 ? 2.5 : 2;
+  // Gunakan PNG lossless beresolusi tinggi (3x = ~300 DPI) untuk dokumen satuan/sedikit
+  // agar teks tetap super HD saat di-zoom, dan 2x untuk paket massal besar.
+  const pixelRatio = targets.length <= 4 ? 3 : 2;
 
   try {
     const pdf = new jsPDF({
@@ -65,9 +65,8 @@ export async function exportReportSheetsToPdf(
       options?.onProgress?.(i + 1, targets.length);
       const node = targets[i];
 
-      const dataUrl = await toJpeg(node, {
+      const dataUrl = await toPng(node, {
         pixelRatio,
-        quality: 0.96,
         backgroundColor: '#ffffff',
         cacheBust: false,
       });
@@ -82,7 +81,7 @@ export async function exportReportSheetsToPdf(
       if (i > 0) {
         pdf.addPage([pageWidthMm, pageHeightMm], 'portrait');
       }
-      pdf.addImage(dataUrl, 'JPEG', offsetX, offsetY, renderW, renderH, undefined, 'FAST');
+      pdf.addImage(dataUrl, 'PNG', offsetX, offsetY, renderW, renderH, undefined, 'FAST');
     }
 
     pdf.save(fileName);

@@ -23,6 +23,7 @@
   "type": "module",
   "dependencies": {
     "firebase": "^13.4.0",
+    "jsqr": "^1.4.0",
     "lucide-react": "^1.86.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",

@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import jsQR from 'jsqr';
 import {
   AlertCircle,
   Award,
   Camera,
   Clock,
   HelpCircle,
+  ImagePlus,
   Lock,
   MessageCircle,
   Printer,
@@ -99,9 +101,12 @@ export const PublicPortalPage: React.FC = () => {
 
   // QR Scanner refs & state
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const qrFileInputRef = useRef<HTMLInputElement | null>(null);
   const [qrStatus, setQrStatus] = useState<'IDLE' | 'SCANNING' | 'ERROR'>('IDLE');
   const [qrErrorMsg, setQrErrorMsg] = useState<string | null>(null);
+  const [qrRetryNonce, setQrRetryNonce] = useState(0);
 
   useEffect(() => {
     if (!enableManual && enableQrScan) {
@@ -145,6 +150,35 @@ export const PublicPortalPage: React.FC = () => {
     return true;
   };
 
+  const handleQrImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFormError(null);
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        const canvas = canvasRef.current ?? document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const decoded = jsQR(imageData.data, imageData.width, imageData.height);
+        if (decoded?.data) {
+          handleQrPayload(decoded.data);
+        } else {
+          setFormError('Kode QR tidak terbaca dari foto tersebut. Pastikan foto QR KTS jelas dan tidak buram.');
+        }
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.src = url;
+    e.target.value = '';
+  };
+
   useEffect(() => {
     if (verifiedStudent || checkMethod !== 'QR' || !enableQrScan) {
       stopCamera();
@@ -154,18 +188,29 @@ export const PublicPortalPage: React.FC = () => {
 
     let cancelled = false;
     let rafId = 0;
+    let lastScanAt = 0;
 
     const startScan = async () => {
       setQrErrorMsg(null);
       if (!navigator.mediaDevices?.getUserMedia) {
         setQrStatus('ERROR');
-        setQrErrorMsg('Perangkat atau browser Anda tidak mendukung akses kamera.');
+        setQrErrorMsg(
+          window.isSecureContext
+            ? 'Browser ini tidak mendukung akses kamera langsung. Gunakan tombol Ambil Foto QR di bawah.'
+            : 'Akses kamera langsung memerlukan HTTPS atau localhost. Gunakan tombol Ambil Foto / Pilih Gambar QR di bawah.'
+        );
         return;
       }
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' },
-        });
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false,
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
@@ -177,35 +222,32 @@ export const PublicPortalPage: React.FC = () => {
         }
         setQrStatus('SCANNING');
 
-        const BarcodeDetectorCtor = (
-          window as unknown as {
-            BarcodeDetector?: new (opts?: { formats?: string[] }) => {
-              detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
-            };
-          }
-        ).BarcodeDetector;
-
-        if (!BarcodeDetectorCtor) {
-          setQrStatus('ERROR');
-          setQrErrorMsg(
-            'Browser ini belum mendukung deteksi QR otomatis. Gunakan Google Chrome / Edge versi terbaru atau masukkan NIS secara manual.'
-          );
-          return;
-        }
-
-        const detector = new BarcodeDetectorCtor({ formats: ['qr_code'] });
-        const tick = async () => {
+        const tick = (now: number) => {
           if (cancelled || !videoRef.current) return;
-          try {
-            if (videoRef.current.readyState >= 2) {
-              const results = await detector.detect(videoRef.current);
-              if (results.length > 0 && results[0].rawValue) {
-                const ok = handleQrPayload(results[0].rawValue);
-                if (ok) return;
+          const video = videoRef.current;
+          if (now - lastScanAt >= 180 && video.readyState >= 2 && video.videoWidth > 0) {
+            lastScanAt = now;
+            try {
+              const canvas = canvasRef.current ?? document.createElement('canvas');
+              if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
               }
+              const ctx = canvas.getContext('2d', { willReadFrequently: true });
+              if (ctx) {
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(imgData.data, imgData.width, imgData.height, {
+                  inversionAttempts: 'dontInvert',
+                });
+                if (code?.data) {
+                  const ok = handleQrPayload(code.data);
+                  if (ok) return;
+                }
+              }
+            } catch {
+              // Ignore transient frame decode errors
             }
-          } catch {
-            // Ignore transient frame decode errors
           }
           rafId = requestAnimationFrame(tick);
         };
@@ -214,7 +256,7 @@ export const PublicPortalPage: React.FC = () => {
         if (!cancelled) {
           setQrStatus('ERROR');
           setQrErrorMsg(
-            'Izin kamera ditolak atau kamera tidak tersedia. Pastikan izin kamera diaktifkan di browser.'
+            'Izin kamera ditolak atau kamera sedang dipakai aplikasi lain. Izinkan akses kamera di browser atau gunakan Ambil Foto QR.'
           );
         }
       }
@@ -227,7 +269,7 @@ export const PublicPortalPage: React.FC = () => {
       if (rafId) cancelAnimationFrame(rafId);
       stopCamera();
     };
-  }, [checkMethod, enableQrScan, verifiedStudent, students]);
+  }, [checkMethod, enableQrScan, verifiedStudent, students, qrRetryNonce]);
 
   const activeClasses = useMemo(() => classes.filter((c) => c.is_active), [classes]);
 
@@ -550,21 +592,49 @@ export const PublicPortalPage: React.FC = () => {
                 <div className="relative rounded-2xl overflow-hidden bg-slate-900 aspect-[4/3] flex items-center justify-center border-2 border-emerald-200">
                   <video
                     ref={videoRef}
+                    autoPlay
                     playsInline
                     muted
                     className="w-full h-full object-cover"
                   />
+                  <canvas ref={canvasRef} className="hidden" />
                   {qrStatus === 'SCANNING' && (
                     <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                       <div className="w-44 h-44 rounded-2xl border-2 border-[#a6f94b] shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
                     </div>
                   )}
                   {qrStatus === 'ERROR' && (
-                    <div className="absolute inset-0 bg-slate-900/90 p-5 flex flex-col items-center justify-center text-center text-white space-y-2">
+                    <div className="absolute inset-0 bg-slate-900/90 p-5 flex flex-col items-center justify-center text-center text-white space-y-3">
                       <AlertCircle className="w-8 h-8 text-amber-400" />
                       <p className="text-xs sm:text-sm text-slate-200">{qrErrorMsg}</p>
+                      <button
+                        type="button"
+                        onClick={() => setQrRetryNonce((n) => n + 1)}
+                        className="px-3.5 py-1.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold"
+                      >
+                        Coba Aktifkan Kamera Lagi
+                      </button>
                     </div>
                   )}
+                </div>
+
+                <div className="flex items-center justify-center">
+                  <input
+                    ref={qrFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleQrImageUpload}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => qrFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 text-whi-dark text-xs font-semibold"
+                  >
+                    <ImagePlus className="w-4 h-4 text-whi-primary" />
+                    <span>Ambil Foto / Pilih Gambar QR KTS</span>
+                  </button>
                 </div>
               </div>
             ) : (

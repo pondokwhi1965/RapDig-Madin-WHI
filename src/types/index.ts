@@ -315,6 +315,7 @@ export interface AppSettings extends BaseTimestamps {
   secretariat_wa: string;
   bg_image_ref: string | null;
   bg_target: BgTarget;
+  secretariat_logo_ref?: string | null;
   enable_portal_manual?: boolean;
   enable_portal_qr_scan?: boolean;
 }

@@ -7,7 +7,7 @@ import type { BgTarget } from '../../../types';
 import { normalizeAndValidateWa } from '../../../utils/validators';
 
 export const AppSettingsPage: React.FC = () => {
-  const { appSettings, bgDataUrl, refresh } = useAppData();
+  const { appSettings, bgDataUrl, secretariatLogoDataUrl, refresh } = useAppData();
 
   const [appName, setAppName] = useState('Rapor Digital');
   const [appSubtitle, setAppSubtitle] = useState('Madin PP. Wahyu Hidayatul Islam');
@@ -122,6 +122,50 @@ export const AppSettingsPage: React.FC = () => {
     setBgTarget('NONE');
     await dataRepository.logActivity('REMOVE_APP_BG', 'Menghapus foto background aplikasi.');
     setFeedback('Foto background berhasil dihapus.');
+    await refresh();
+  };
+
+  const handleUploadSecretariatLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setFeedback(null);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = String(reader.result ?? '');
+      if (!dataUrl) return;
+      const assetKey = 'app-secretariat-logo';
+      await dataRepository.saveImageAsset(assetKey, dataUrl);
+      if (appSettings) {
+        await dataRepository.update('app_settings', appSettings.id, {
+          secretariat_logo_ref: assetKey,
+        });
+      } else {
+        await dataRepository.create('app_settings', {
+          app_name: appName.trim() || 'Rapor Digital',
+          app_subtitle: appSubtitle.trim() || 'Madin PP. Wahyu Hidayatul Islam',
+          secretariat_wa: secretariatWa || '6285854772280',
+          bg_image_ref: null,
+          bg_target: 'NONE',
+          secretariat_logo_ref: assetKey,
+        });
+      }
+      await dataRepository.logActivity('UPLOAD_SECRETARIAT_LOGO', 'Mengunggah logo Sekretariat untuk footer portal.');
+      setFeedback('Logo Sekretariat berhasil diunggah.');
+      await refresh();
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleRemoveSecretariatLogo = async () => {
+    if (!appSettings?.secretariat_logo_ref) return;
+    await dataRepository.deleteImageAsset(appSettings.secretariat_logo_ref);
+    await dataRepository.update('app_settings', appSettings.id, {
+      secretariat_logo_ref: null,
+    });
+    await dataRepository.logActivity('REMOVE_SECRETARIAT_LOGO', 'Mengembalikan logo Sekretariat ke bawaan.');
+    setFeedback('Logo Sekretariat dikembalikan ke default.');
     await refresh();
   };
 
@@ -240,6 +284,49 @@ export const AppSettingsPage: React.FC = () => {
                 </p>
               </div>
             </label>
+          </div>
+        </div>
+
+        {/* Upload Logo Sekretariat (Footer) */}
+        <div className="pt-4 border-t border-slate-100 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Upload Logo Sekretariat (Footer)</h2>
+              <p className="text-xs text-slate-500">
+                Ditampilkan pada bagian footer Portal Cek Rapor dengan teks &ldquo;dibuat dan dikelola oleh :&rdquo;.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-whi-soft hover:bg-emerald-100 text-whi-dark text-xs font-semibold border border-emerald-200 cursor-pointer">
+                <ImagePlus className="w-4 h-4" />
+                <span>Pilih Logo Sekretariat</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleUploadSecretariatLogo}
+                  className="hidden"
+                />
+              </label>
+              {secretariatLogoDataUrl && (
+                <button
+                  type="button"
+                  onClick={handleRemoveSecretariatLogo}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Reset Default</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex flex-col items-center justify-center gap-2">
+            <span className="text-xs text-slate-500">dibuat dan dikelola oleh :</span>
+            <img
+              src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
+              alt="Logo Sekretariat"
+              className="h-10 w-auto object-contain"
+            />
           </div>
         </div>
 

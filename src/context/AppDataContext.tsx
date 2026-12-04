@@ -48,6 +48,7 @@ interface AppDataContextValue {
   kopDataUrl: string | null;
   footerDataUrl: string | null;
   bgDataUrl: string | null;
+  secretariatLogoDataUrl: string | null;
   refresh: () => Promise<void>;
 }
 
@@ -78,6 +79,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [kopDataUrl, setKopDataUrl] = useState<string | null>(null);
   const [footerDataUrl, setFooterDataUrl] = useState<string | null>(null);
   const [bgDataUrl, setBgDataUrl] = useState<string | null>(null);
+  const [secretariatLogoDataUrl, setSecretariatLogoDataUrl] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -156,18 +158,22 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       const layout = layoutList[0] ?? null;
       setLayoutSettings(layout);
-      const [logoImg, kopImg, footerImg, bgImg] = await Promise.all([
+      const [logoImg, kopImg, footerImg, bgImg, secLogoImg] = await Promise.all([
         layout?.logo_image_ref ? dataRepository.getImageAsset(layout.logo_image_ref) : Promise.resolve(null),
         layout?.kop_image_ref ? dataRepository.getImageAsset(layout.kop_image_ref) : Promise.resolve(null),
         layout?.footer_image_ref ? dataRepository.getImageAsset(layout.footer_image_ref) : Promise.resolve(null),
         currentAppSetting?.bg_image_ref
           ? dataRepository.getImageAsset(currentAppSetting.bg_image_ref)
           : Promise.resolve(null),
+        currentAppSetting?.secretariat_logo_ref
+          ? dataRepository.getImageAsset(currentAppSetting.secretariat_logo_ref)
+          : Promise.resolve(null),
       ]);
       setLogoDataUrl(logoImg);
       setKopDataUrl(kopImg);
       setFooterDataUrl(footerImg);
       setBgDataUrl(bgImg);
+      setSecretariatLogoDataUrl(secLogoImg);
     } finally {
       setLoading(false);
     }
@@ -209,6 +215,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         kopDataUrl,
         footerDataUrl,
         bgDataUrl,
+        secretariatLogoDataUrl,
         refresh,
       }}
     >

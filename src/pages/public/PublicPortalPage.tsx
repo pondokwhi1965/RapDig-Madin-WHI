@@ -12,7 +12,6 @@ import {
   QrCode,
   RotateCcw,
   Search,
-  ShieldCheck,
 } from 'lucide-react';
 import { PublicHeader } from '../../components/layout/PublicHeader';
 import { PrintCover } from '../../components/print/PrintCover';
@@ -46,6 +45,7 @@ export const PublicPortalPage: React.FC = () => {
     logoDataUrl,
     footerDataUrl,
     bgDataUrl,
+    secretariatLogoDataUrl,
   } = useAppData();
 
   const residuIds = useMemo(() => classifyStudentsResidu(students).allResiduIds, [students]);
@@ -791,11 +791,15 @@ export const PublicPortalPage: React.FC = () => {
         )}
       </main>
 
-      <footer className="py-5 px-4 text-center text-xs text-slate-500 border-t border-emerald-100 bg-white no-print">
-        <p className="inline-flex items-center gap-1.5">
-          <ShieldCheck className="w-4 h-4 text-whi-primary" />
-          <span>{institution?.footer_signature_text}</span>
-        </p>
+      <footer className="py-5 px-4 text-center text-xs text-slate-600 border-t border-emerald-100 bg-white no-print">
+        <div className="flex flex-col items-center justify-center gap-2">
+          <p className="font-medium">dibuat dan dikelola oleh :</p>
+          <img
+            src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
+            alt="Logo Sekretariat"
+            className="h-9 sm:h-10 w-auto object-contain"
+          />
+        </div>
       </footer>
 
       {/* Modal Leger Satu Kelas */}

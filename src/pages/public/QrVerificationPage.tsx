@@ -1,11 +1,22 @@
 import React from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 
 export const QrVerificationPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const { qrSigners, institution, appSettings, logoDataUrl, loading } = useAppData();
+  const { qrSigners, institution, appSettings, logoDataUrl, secretariatLogoDataUrl, loading } =
+    useAppData();
+
+  const footerLogoLayout = appSettings?.footer_logo_layout ?? 'AUTO';
+  const footerLogoSizePx = appSettings?.footer_logo_size_px ?? 28;
+  const showFooterText = appSettings?.show_footer_text ?? false;
+  const footerLayoutClass =
+    footerLogoLayout === 'ROW'
+      ? 'flex-row'
+      : footerLogoLayout === 'STACK'
+        ? 'flex-col'
+        : 'flex-col sm:flex-row';
 
   const normalizedSlug = (slug ?? '').trim().toLowerCase();
   const matchedSigner = qrSigners.find(
@@ -154,11 +165,16 @@ export const QrVerificationPage: React.FC = () => {
         </div>
       </main>
 
-      <footer className="relative z-10 py-4 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-slate-500">
-        <span className="inline-flex items-center gap-1">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#0f5228]" />
-          <span>{institution?.foundation_name ?? 'YAYASAN WAHYU HIDAYATUL ISLAM'}</span>
-        </span>
+      <footer className="relative z-10 py-4 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-[11px] text-slate-600 w-full flex justify-center">
+        <div className={`flex ${footerLayoutClass} items-center justify-center gap-1.5 sm:gap-2 mx-auto`}>
+          {showFooterText && <p className="font-medium italic">dibuat dan dikelola oleh</p>}
+          <img
+            src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
+            alt="Logo Sekretariat"
+            style={{ height: `${footerLogoSizePx}px` }}
+            className="w-auto object-contain mx-auto sm:mx-0"
+          />
+        </div>
       </footer>
     </div>
   );

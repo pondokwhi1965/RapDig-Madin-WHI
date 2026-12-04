@@ -1,11 +1,15 @@
-import React, { useState } from 'react';
-import { CalendarRange, Check, CheckCircle2, Edit3, Plus, Trash2, X } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, CalendarRange, Check, CheckCircle2, Edit3, Plus, Trash2, X } from 'lucide-react';
 import { useAppData } from '../../../context/AppDataContext';
+import { useAuth } from '../../../context/AuthContext';
 import { dataRepository } from '../../../repositories';
 import type { AcademicPeriod, Semester } from '../../../types';
 
 export const AcademicPeriodPage: React.FC = () => {
   const { periods, refresh } = useAppData();
+  const { logout } = useAuth();
+  const navigate = useNavigate();
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<AcademicPeriod | null>(null);
@@ -13,6 +17,9 @@ export const AcademicPeriodPage: React.FC = () => {
   const [semester, setSemester] = useState<Semester>('1');
   const [examTitleLabel, setExamTitleLabel] = useState('UJIAN SEMESTER GANJIL');
   const [error, setError] = useState<string | null>(null);
+  const [pendingSwitchPeriod, setPendingSwitchPeriod] = useState<AcademicPeriod | null>(null);
+  const [switchCountdown, setSwitchCountdown] = useState(10);
+  const [switching, setSwitching] = useState(false);
 
   const openNew = () => {
     setEditing(null);
@@ -61,19 +68,48 @@ export const AcademicPeriodPage: React.FC = () => {
     await refresh();
   };
 
-  const handleSetActive = async (target: AcademicPeriod) => {
-    for (const p of periods) {
-      if (p.id === target.id && !p.is_active) {
-        await dataRepository.update('academic_periods', p.id, { is_active: true });
-      } else if (p.id !== target.id && p.is_active) {
-        await dataRepository.update('academic_periods', p.id, { is_active: false });
+  const executeSetActiveAndLogout = useCallback(
+    async (target: AcademicPeriod) => {
+      if (switching) return;
+      setSwitching(true);
+      try {
+        for (const p of periods) {
+          if (p.id === target.id && !p.is_active) {
+            await dataRepository.update('academic_periods', p.id, { is_active: true });
+          } else if (p.id !== target.id && p.is_active) {
+            await dataRepository.update('academic_periods', p.id, { is_active: false });
+          }
+        }
+        await dataRepository.logActivity(
+          'ACTIVATE_PERIOD',
+          `Mengaktifkan TP ${target.academic_year} Semester ${target.semester}.`
+        );
+        await refresh();
+        setPendingSwitchPeriod(null);
+        await logout();
+        navigate('/admin/login', { replace: true });
+      } finally {
+        setSwitching(false);
       }
+    },
+    [periods, refresh, logout, navigate, switching]
+  );
+
+  useEffect(() => {
+    if (!pendingSwitchPeriod || switching) return;
+    if (switchCountdown <= 0) {
+      void executeSetActiveAndLogout(pendingSwitchPeriod);
+      return;
     }
-    await dataRepository.logActivity(
-      'ACTIVATE_PERIOD',
-      `Mengaktifkan TP ${target.academic_year} Semester ${target.semester}.`
-    );
-    await refresh();
+    const timer = window.setTimeout(() => {
+      setSwitchCountdown((prev) => prev - 1);
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [pendingSwitchPeriod, switchCountdown, switching, executeSetActiveAndLogout]);
+
+  const handleSetActive = (target: AcademicPeriod) => {
+    setPendingSwitchPeriod(target);
+    setSwitchCountdown(10);
   };
 
   const handleDelete = async (p: AcademicPeriod) => {
@@ -238,6 +274,64 @@ export const AcademicPeriodPage: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {pendingSwitchPeriod && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="switch-period-title"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white border border-emerald-200 shadow-2xl overflow-hidden animate-scale-in">
+            <div className="bg-amber-50 border-b border-amber-200 px-5 py-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 id="switch-period-title" className="text-sm font-bold text-slate-900">
+                  Konfirmasi Pindah Tahun & Semester
+                </h3>
+                <p className="text-xs text-amber-800">
+                  TP {pendingSwitchPeriod.academic_year} — Semester {pendingSwitchPeriod.semester}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-5 space-y-3 text-sm text-slate-700">
+              <p>
+                Mengaktifkan periode{' '}
+                <strong>
+                  TP {pendingSwitchPeriod.academic_year} Semester {pendingSwitchPeriod.semester}
+                </strong>{' '}
+                akan memuat ulang data nilai, catatan, dan portal wali santri sesuai periode tersebut.
+              </p>
+              <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 font-medium">
+                Anda akan otomatis <strong>logout</strong> setelah konfirmasi. Proses akan berjalan
+                otomatis dalam <strong>{switchCountdown} detik</strong>.
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={switching}
+                onClick={() => setPendingSwitchPeriod(null)}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={switching}
+                onClick={() => void executeSetActiveAndLogout(pendingSwitchPeriod)}
+                className="px-4 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold disabled:opacity-60"
+              >
+                {switching ? 'Memproses...' : `Oke (${switchCountdown}d)`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
@@ -11,7 +11,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { dataRepository } from '../../repositories';
+import { activeDatabaseMode, dataRepository } from '../../repositories';
 import { useAppData } from '../../context/AppDataContext';
 import {
   clearDbQuotaWarning,
@@ -21,8 +21,39 @@ import {
   reportDbQuotaWarning,
 } from '../../utils/dbQuotaHelper';
 
+const FIREBASE_SPARK_STORAGE_BYTES = 1024 * 1024 * 1024; // 1 GiB
+
+function formatByteSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 export const ConnectivityStatusBadge: React.FC = () => {
-  const { refresh } = useAppData();
+  const {
+    refresh,
+    institution,
+    periods,
+    users,
+    classes,
+    students,
+    subjects,
+    allExamSettings,
+    subjectGrades,
+    reportRecords,
+    reportStatusMasters,
+    qrSigners,
+    layoutSettings,
+    appSettings,
+    approvalRequests,
+    gradeLocks,
+    activityLogs,
+    logoDataUrl,
+    kopDataUrl,
+    footerDataUrl,
+    bgDataUrl,
+    secretariatLogoDataUrl,
+  } = useAppData();
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -115,6 +146,59 @@ export const ConnectivityStatusBadge: React.FC = () => {
   const allHealthy = isOnline && isDbConnected && !dbQuotaWarning;
   const hasWarning = !isOnline || !isDbConnected || Boolean(dbQuotaWarning);
 
+  const { estimatedBytes, usagePercent, usageLabel } = useMemo(() => {
+    const jsonStr = JSON.stringify([
+      institution,
+      periods,
+      users,
+      classes,
+      students,
+      subjects,
+      allExamSettings,
+      subjectGrades,
+      reportRecords,
+      reportStatusMasters,
+      qrSigners,
+      layoutSettings,
+      appSettings,
+      approvalRequests,
+      gradeLocks,
+      activityLogs,
+    ]);
+    const assetsBytes =
+      (logoDataUrl?.length ?? 0) +
+      (kopDataUrl?.length ?? 0) +
+      (footerDataUrl?.length ?? 0) +
+      (bgDataUrl?.length ?? 0) +
+      (secretariatLogoDataUrl?.length ?? 0);
+    const totalBytes = new TextEncoder().encode(jsonStr).length + assetsBytes;
+    const pct = Math.min(100, (totalBytes / FIREBASE_SPARK_STORAGE_BYTES) * 100);
+    const label = pct >= 1 ? `${pct.toFixed(1)}%` : `${pct.toFixed(2)}%`;
+    return { estimatedBytes: totalBytes, usagePercent: pct, usageLabel: label };
+  }, [
+    institution,
+    periods,
+    users,
+    classes,
+    students,
+    subjects,
+    allExamSettings,
+    subjectGrades,
+    reportRecords,
+    reportStatusMasters,
+    qrSigners,
+    layoutSettings,
+    appSettings,
+    approvalRequests,
+    gradeLocks,
+    activityLogs,
+    logoDataUrl,
+    kopDataUrl,
+    footerDataUrl,
+    bgDataUrl,
+    secretariatLogoDataUrl,
+  ]);
+
   const handleRefresh = async () => {
     await checkDatabaseConnection();
     if (navigator.onLine) {
@@ -172,7 +256,13 @@ export const ConnectivityStatusBadge: React.FC = () => {
           <CloudOff className="w-3.5 h-3.5 shrink-0" />
         )}
         <span>
-          {!isOnline ? 'OFFLINE' : dbQuotaWarning ? 'DB PENUH' : 'ONLINE'}
+          {!isOnline
+            ? 'OFFLINE'
+            : dbQuotaWarning
+              ? 'DB PENUH'
+              : activeDatabaseMode === 'cloud' && isDbConnected
+                ? `ONLINE • ${usageLabel}`
+                : 'ONLINE'}
         </span>
         {hasWarning && <AlertTriangle className="w-3 h-3 shrink-0" />}
       </button>
@@ -221,7 +311,7 @@ export const ConnectivityStatusBadge: React.FC = () => {
 
             {/* Indikator Database */}
             <div
-              className={`flex items-center justify-between p-2.5 rounded-xl border ${
+              className={`p-2.5 rounded-xl border space-y-2 ${
                 dbQuotaWarning
                   ? 'bg-rose-50 border-rose-200 text-rose-900'
                   : isDbConnected
@@ -229,33 +319,64 @@ export const ConnectivityStatusBadge: React.FC = () => {
                     : 'bg-amber-50 border-amber-200 text-amber-900'
               }`}
             >
-              <div className="flex items-center gap-2 font-semibold">
-                <Database
-                  className={`w-4 h-4 shrink-0 ${
-                    dbQuotaWarning
-                      ? 'text-rose-600'
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 font-semibold">
+                  <Database
+                    className={`w-4 h-4 shrink-0 ${
+                      dbQuotaWarning
+                        ? 'text-rose-600'
+                        : isDbConnected
+                          ? 'text-emerald-600'
+                          : 'text-amber-600'
+                    }`}
+                  />
+                  <span>
+                    {dbQuotaWarning
+                      ? 'Firebase Penuh / Kuota Habis'
                       : isDbConnected
-                        ? 'text-emerald-600'
-                        : 'text-amber-600'
-                  }`}
-                />
-                <span>
-                  {dbQuotaWarning
-                    ? 'Firebase Penuh / Kuota Habis'
-                    : isDbConnected
-                      ? 'Terhubung ke Database'
-                      : 'Database Offline'}
-                </span>
+                        ? 'Terhubung ke Database'
+                        : 'Database Offline'}
+                  </span>
+                </div>
+                {activeDatabaseMode === 'cloud' && isDbConnected && !dbQuotaWarning ? (
+                  <span className="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-mono text-[10px] font-bold">
+                    {usageLabel}
+                  </span>
+                ) : (
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      dbQuotaWarning
+                        ? 'bg-rose-500'
+                        : isDbConnected
+                          ? 'bg-emerald-500'
+                          : 'bg-amber-500'
+                    }`}
+                  />
+                )}
               </div>
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  dbQuotaWarning
-                    ? 'bg-rose-500'
-                    : isDbConnected
-                      ? 'bg-emerald-500'
-                      : 'bg-amber-500'
-                }`}
-              />
+
+              {activeDatabaseMode === 'cloud' && isDbConnected && (
+                <div className="space-y-1">
+                  <div className="w-full h-1.5 rounded-full bg-emerald-200/70 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        usagePercent >= 90
+                          ? 'bg-rose-600'
+                          : usagePercent >= 70
+                            ? 'bg-amber-500'
+                            : 'bg-emerald-600'
+                      }`}
+                      style={{ width: `${Math.max(2, usagePercent)}%` }}
+                    />
+                  </div>
+                  <p className="text-[10px] text-emerald-800/80 flex items-center justify-between">
+                    <span>Estimasi Pemakaian Firebase</span>
+                    <span className="font-mono font-semibold">
+                      {formatByteSize(estimatedBytes)} / 1 GB
+                    </span>
+                  </p>
+                </div>
+              )}
             </div>
 
             {dbQuotaWarning && (

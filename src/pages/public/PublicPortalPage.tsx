@@ -394,12 +394,32 @@ export const PublicPortalPage: React.FC = () => {
                 <h1 className="text-xl sm:text-2xl font-extrabold text-[#0f2617]">
                   Cek Rapor Digital
                 </h1>
-                <p className="text-xs sm:text-sm text-[#4d6a55] mt-1 font-medium uppercase">
-                  {(institution?.school_name ?? 'MADRASAH DINIYAH PP. WAHYU HIDAYATUL ISLAM').replace(
-                    /PONDOK PESANTREN/gi,
-                    'PP.'
-                  )}
-                </p>
+                {(() => {
+                  const rawName =
+                    institution?.school_name?.trim() ||
+                    'MADRASAH DINIYAH PONDOK PESANTREN WAHYU HIDAYATUL ISLAM';
+                  const upper = rawName.toUpperCase();
+                  const prefix = 'MADRASAH DINIYAH ';
+                  if (upper.startsWith(prefix)) {
+                    const firstLine = rawName.slice(0, prefix.length).trim();
+                    const secondLine = rawName.slice(prefix.length).trim();
+                    return (
+                      <div className="mt-1.5 space-y-0.5">
+                        <p className="text-sm sm:text-base font-extrabold tracking-wide text-[#0f4624] uppercase">
+                          {firstLine}
+                        </p>
+                        <p className="text-xs sm:text-sm text-[#4d6a55] font-medium uppercase">
+                          {secondLine}
+                        </p>
+                      </div>
+                    );
+                  }
+                  return (
+                    <p className="text-xs sm:text-sm text-[#4d6a55] mt-1 font-medium uppercase">
+                      {rawName}
+                    </p>
+                  );
+                })()}
               </div>
             </div>
 

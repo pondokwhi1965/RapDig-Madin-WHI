@@ -80,12 +80,32 @@ export const AdminLoginPage: React.FC = () => {
           <h1 className="text-lg sm:text-xl font-extrabold leading-snug tracking-tight">
             Login Admin {appSettings?.app_name || 'Rapor Digital'}
           </h1>
-          <p className="text-xs text-[#c8ffcb] mt-1 font-medium uppercase">
-            {(institution?.school_name ?? 'MADRASAH DINIYAH PP. WAHYU HIDAYATUL ISLAM').replace(
-              /PONDOK PESANTREN/gi,
-              'PP.'
-            )}
-          </p>
+          {(() => {
+            const rawName =
+              institution?.school_name?.trim() ||
+              'MADRASAH DINIYAH PONDOK PESANTREN WAHYU HIDAYATUL ISLAM';
+            const upper = rawName.toUpperCase();
+            const prefix = 'MADRASAH DINIYAH ';
+            if (upper.startsWith(prefix)) {
+              const firstLine = rawName.slice(0, prefix.length).trim();
+              const secondLine = rawName.slice(prefix.length).trim();
+              return (
+                <div className="mt-2 space-y-0.5">
+                  <p className="text-sm sm:text-base font-extrabold tracking-wide text-white uppercase">
+                    {firstLine}
+                  </p>
+                  <p className="text-xs text-[#c8ffcb] font-medium uppercase">
+                    {secondLine}
+                  </p>
+                </div>
+              );
+            }
+            return (
+              <p className="text-xs text-[#c8ffcb] mt-1 font-medium uppercase">
+                {rawName}
+              </p>
+            );
+          })()}
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 sm:p-7 space-y-4 bg-white">

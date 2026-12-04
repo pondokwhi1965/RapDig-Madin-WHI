@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import jsQR from 'jsqr';
 import {
   AlertCircle,
@@ -14,6 +14,7 @@ import {
   QrCode,
   RotateCcw,
   Search,
+  ShieldCheck,
   XCircle,
   ZoomIn,
   ZoomOut,
@@ -461,7 +462,38 @@ export const PublicPortalPage: React.FC = () => {
           }
       }
     >
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-10 sm:py-12 no-print">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-6 sm:py-10 no-print">
+        {/* Top Bar 1 Kotak: Logo Aplikasi + RapDig di kiri, Login Admin di kanan */}
+        <div
+          className={`mx-auto mb-5 eco-card rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 ${
+            verifiedStudent ? 'w-full' : 'max-w-xl'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/pwa-192x192.png"
+              alt="Logo RapDig"
+              className="w-8 h-8 rounded-lg object-contain bg-white border border-emerald-100 p-0.5 shrink-0"
+            />
+            <div className="min-w-0 leading-tight">
+              <p className="font-extrabold text-sm sm:text-base text-[#0f4624] tracking-tight truncate">
+                RapDig
+              </p>
+              <p className="text-[10px] text-slate-500 hidden sm:block truncate">
+                Rapor Digital Madin WHI
+              </p>
+            </div>
+          </div>
+
+          <Link
+            to="/admin/login"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-whi-soft hover:bg-emerald-100 text-whi-dark border border-emerald-200 text-xs font-semibold transition-colors shrink-0"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-whi-primary" />
+            <span>Login Admin</span>
+          </Link>
+        </div>
+
         {/* Kartu Form Verifikasi 3 Langkah */}
         {!verifiedStudent && (
           <div className="max-w-xl mx-auto eco-modal rounded-2xl p-6 sm:p-8 animate-fade-up">

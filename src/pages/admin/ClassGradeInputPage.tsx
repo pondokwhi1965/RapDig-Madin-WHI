@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   FileUp,
   Lock,
+  Search,
   Unlock,
   X,
 } from 'lucide-react';
@@ -89,6 +90,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
   const currentClass = classes.find((c) => c.id === classId) ?? null;
   const isSemester2 = activePeriod?.semester === '2';
 
+  const [studentSearch, setStudentSearch] = useState('');
+
   const activeStudents = useMemo(
     () =>
       students
@@ -96,6 +99,14 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
         .sort((a, b) => a.full_name.localeCompare(b.full_name)),
     [students, classId]
   );
+
+  const filteredActiveStudents = useMemo(() => {
+    const q = studentSearch.trim().toLowerCase();
+    if (!q) return activeStudents;
+    return activeStudents.filter(
+      (s) => s.full_name.toLowerCase().includes(q) || s.nis.toLowerCase().includes(q)
+    );
+  }, [activeStudents, studentSearch]);
 
   const classSubjects = useMemo(
     () =>
@@ -855,6 +866,27 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
               </span>
             </div>
           )}
+
+          <div className="relative w-full sm:w-64 sm:ml-auto">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={studentSearch}
+              onChange={(e) => setStudentSearch(e.target.value)}
+              placeholder="Cari nama atau NIS santri..."
+              className="w-full rounded-xl border border-slate-200 pl-8 pr-8 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-whi-primary"
+            />
+            {studentSearch && (
+              <button
+                type="button"
+                onClick={() => setStudentSearch('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                title="Bersihkan pencarian"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -1326,7 +1358,17 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                          {activeStudents.map((st, idx) => {
+                          {filteredActiveStudents.length === 0 ? (
+                            <tr>
+                              <td
+                                colSpan={5 + effectiveExamSettings.components.filter((c) => c.active).length}
+                                className="py-8 text-center text-xs text-slate-500"
+                              >
+                                Santri tidak ditemukan sesuai kata kunci pencarian.
+                              </td>
+                            </tr>
+                          ) : (
+                            filteredActiveStudents.map((st, idx) => {
                             const isResidu = residuIds.has(st.id);
                             const draft = scoreDrafts[st.id] ?? {};
                             const finalScore = calculateFinalScore(
@@ -1390,7 +1432,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                 </td>
                               </tr>
                             );
-                          })}
+                          })
+                          )}
                         </tbody>
                       </table>
                     </div>

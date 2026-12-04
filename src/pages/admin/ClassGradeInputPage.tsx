@@ -794,39 +794,18 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {activeTab === 'grades' ? (
-            <div className="flex flex-col sm:items-end gap-1">
-              <div className="flex items-center gap-2">
-                <label className="text-xs font-semibold text-slate-600">Pilih Mapel:</label>
-                <select
-                  value={selectedSubjectId}
-                  onChange={(e) => {
-                    setSelectedSubjectId(e.target.value);
-                    setError(null);
-                    setSuccessMsg(null);
-                  }}
-                  className="rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-semibold text-[#0f4624] focus:outline-none focus:ring-2 focus:ring-emerald-200"
-                >
-                  {classSubjects.map((sub) => (
-                    <option key={sub.id} value={sub.id}>
-                      {sub.subject_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {selectedSubject && (
-                <div className="text-[11px] bg-[#e8f4e8] text-[#0f4624] border border-[#d5e8d8] px-3 py-1 rounded-lg font-medium flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span>
-                    Kitab: <strong>{selectedSubject.kitab_name || '-'}</strong>
-                  </span>
-                  <span className="text-emerald-400">•</span>
-                  <span>
-                    Pengampu: <strong>{selectedSubject.teacher_name || '-'}</strong>
-                  </span>
-                </div>
-              )}
-            </div>
+            classSubjects.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowExportPanel(true)}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-[#1b7e3c]/40 bg-white hover:bg-[#e8f4e8] text-[#0f4624] text-xs sm:text-sm font-semibold shadow-2xs transition-all duration-200 hover:-translate-y-0.5"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-[#1b7e3c]" />
+                <span>Import / Ekspor Nilai</span>
+              </button>
+            )
           ) : (
             <button
               type="button"
@@ -835,7 +814,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                 setTextImportPreview(null);
                 setShowRecordIoModal(true);
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#1b7e3c]/40 bg-white hover:bg-[#e8f4e8] text-[#0f4624] text-xs sm:text-sm font-semibold shadow-2xs transition-all duration-200 hover:-translate-y-0.5"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-[#1b7e3c]/40 bg-white hover:bg-[#e8f4e8] text-[#0f4624] text-xs sm:text-sm font-semibold shadow-2xs transition-all duration-200 hover:-translate-y-0.5"
             >
               <FileSpreadsheet className="w-4 h-4 text-[#1b7e3c]" />
               <span>Import / Ekspor</span>
@@ -843,6 +822,41 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           )}
         </div>
       </div>
+
+      {/* Pilih Mapel (Kiri bawah judul) + Nama Kitab & Pengampu setelahnya */}
+      {activeTab === 'grades' && classSubjects.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 bg-white rounded-2xl border border-emerald-100 p-3.5 shadow-2xs">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+            <label className="text-xs font-semibold text-slate-600 shrink-0">Pilih Mapel:</label>
+            <select
+              value={selectedSubjectId}
+              onChange={(e) => {
+                setSelectedSubjectId(e.target.value);
+                setError(null);
+                setSuccessMsg(null);
+              }}
+              className="w-full sm:w-auto rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-[#0f4624] focus:outline-none focus:ring-2 focus:ring-emerald-200"
+            >
+              {classSubjects.map((sub) => (
+                <option key={sub.id} value={sub.id}>
+                  {sub.subject_name}
+                </option>
+              ))}
+            </select>
+          </div>
+          {selectedSubject && (
+            <div className="text-xs bg-[#e8f4e8] text-[#0f4624] border border-[#d5e8d8] px-3 py-1.5 rounded-xl font-medium flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>
+                Kitab: <strong>{selectedSubject.kitab_name || '-'}</strong>
+              </span>
+              <span className="text-emerald-400">•</span>
+              <span>
+                Pengampu: <strong>{selectedSubject.teacher_name || '-'}</strong>
+              </span>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Pop-up Modal Import / Ekspor (Aspek Target, Catatan Wali Kelas, Kenaikan) */}
       <EcoModal
@@ -1048,25 +1062,6 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                 </div>
               ) : (
                 <>
-                  {/* Baris 1 Tombol Pop-up Import / Ekspor Nilai */}
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-xs text-slate-600">
-                      Mapel aktif:{' '}
-                      <strong className="text-whi-dark">
-                        {selectedSubject ? formatSubjectDisplayName(selectedSubject) : '—'}
-                      </strong>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowExportPanel(true)}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#1b7e3c]/40 bg-white hover:bg-[#e8f4e8] text-[#0f4624] text-xs sm:text-sm font-semibold shadow-2xs transition-all"
-                    >
-                      <FileSpreadsheet className="w-4 h-4 text-[#1b7e3c]" />
-                      <span>Import / Ekspor Nilai</span>
-                    </button>
-                  </div>
-
                   {/* Pop-up Pilihan Import & Ekspor Nilai */}
                   <EcoModal
                     open={showExportPanel}

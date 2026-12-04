@@ -70,6 +70,7 @@ export const LayoutSettingPage: React.FC = () => {
   const [printMarginMm, setPrintMarginMm] = useState<number>(12);
   const [reportTheme, setReportTheme] = useState<ReportDesignTheme>('GREEN');
   const [reportFont, setReportFont] = useState<ReportFontFamily>('MODERN');
+  const [showKopBorder, setShowKopBorder] = useState<boolean>(false);
   const [showClassLedger, setShowClassLedger] = useState<boolean>(true);
 
   // Tab 2: QR Signer form
@@ -102,6 +103,7 @@ export const LayoutSettingPage: React.FC = () => {
       setPrintMarginMm(layoutSettings.print_margin_mm ?? 12);
       setReportTheme(layoutSettings.report_theme ?? 'GREEN');
       setReportFont(layoutSettings.report_font ?? 'MODERN');
+      setShowKopBorder(layoutSettings.show_kop_border ?? false);
       setShowClassLedger(layoutSettings.show_class_ledger_in_portal);
       setIdentityFields(
         [...layoutSettings.identity_fields_config].sort(
@@ -161,6 +163,7 @@ export const LayoutSettingPage: React.FC = () => {
         print_margin_mm: Math.max(5, Math.min(35, Number(printMarginMm) || 12)),
         report_theme: reportTheme,
         report_font: reportFont,
+        show_kop_border: showKopBorder,
         show_class_ledger_in_portal: showClassLedger,
       });
       await dataRepository.logActivity(
@@ -552,6 +555,18 @@ export const LayoutSettingPage: React.FC = () => {
                     </select>
                   </div>
                 </div>
+
+                <label className="inline-flex items-center gap-2 mt-4 p-2.5 rounded-lg border border-slate-200 bg-slate-50 cursor-pointer text-xs font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={showKopBorder}
+                    onChange={(e) => setShowKopBorder(e.target.checked)}
+                    className="accent-whi-primary"
+                  />
+                  <span>
+                    Tambahkan Garis Pemisah di Bawah Kop (matikan jika gambar kop sudah memiliki garis agar tidak dobel)
+                  </span>
+                </label>
               </div>
 
               <div>

@@ -110,11 +110,15 @@ export const PrintIdentity: React.FC<PrintIdentityProps> = ({
       <div className="space-y-6">
         {/* Kop Lembaga */}
         {kopDataUrl ? (
-          <div className="border-b-2 border-whi-dark pb-3">
+          <div className={layoutSettings?.show_kop_border ? 'border-b-2 border-whi-dark pb-3' : 'pb-1'}>
             <img src={kopDataUrl} alt="Kop Lembaga" className="w-full max-h-28 object-contain" />
           </div>
         ) : (
-          <div className="flex items-center gap-4 border-b-2 border-whi-dark pb-3">
+          <div
+            className={`flex items-center gap-4 ${
+              (layoutSettings?.show_kop_border ?? true) ? 'border-b-2 border-whi-dark pb-3' : 'pb-1'
+            }`}
+          >
             {logoDataUrl && (
               <img src={logoDataUrl} alt="Logo" className="w-16 h-16 object-contain shrink-0" />
             )}

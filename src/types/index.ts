@@ -254,6 +254,7 @@ export interface LayoutSettings extends BaseTimestamps {
   print_margin_mm: number;
   report_theme?: ReportDesignTheme;
   report_font?: ReportFontFamily;
+  show_kop_border?: boolean;
   show_class_ledger_in_portal: boolean;
   show_cover_in_portal?: boolean;
   show_identity_in_portal?: boolean;

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, CalendarRange, Check, CheckCircle2, Edit3, Plus, Trash2, X } from 'lucide-react';
 import { useAppData } from '../../../context/AppDataContext';
@@ -275,63 +276,65 @@ export const AcademicPeriodPage: React.FC = () => {
         </div>
       </div>
 
-      {pendingSwitchPeriod && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="switch-period-title"
-        >
-          <div className="w-full max-w-md rounded-2xl bg-white border border-emerald-200 shadow-2xl overflow-hidden animate-scale-in">
-            <div className="bg-amber-50 border-b border-amber-200 px-5 py-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-5 h-5" />
+      {pendingSwitchPeriod &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="switch-period-title"
+          >
+            <div className="w-full max-w-md rounded-2xl bg-white border border-emerald-200 shadow-2xl overflow-hidden animate-scale-in">
+              <div className="bg-amber-50 border-b border-amber-200 px-5 py-4 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 id="switch-period-title" className="text-sm font-bold text-slate-900">
+                    Konfirmasi Pindah Tahun & Semester
+                  </h3>
+                  <p className="text-xs text-amber-800">
+                    TP {pendingSwitchPeriod.academic_year} — Semester {pendingSwitchPeriod.semester}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 id="switch-period-title" className="text-sm font-bold text-slate-900">
-                  Konfirmasi Pindah Tahun & Semester
-                </h3>
-                <p className="text-xs text-amber-800">
-                  TP {pendingSwitchPeriod.academic_year} — Semester {pendingSwitchPeriod.semester}
+
+              <div className="p-5 space-y-3 text-sm text-slate-700">
+                <p>
+                  Mengaktifkan periode{' '}
+                  <strong>
+                    TP {pendingSwitchPeriod.academic_year} Semester {pendingSwitchPeriod.semester}
+                  </strong>{' '}
+                  akan memuat ulang data nilai, catatan, dan portal wali santri sesuai periode tersebut.
+                </p>
+                <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 font-medium">
+                  Anda akan otomatis <strong>logout</strong> setelah konfirmasi. Proses akan berjalan
+                  otomatis dalam <strong>{switchCountdown} detik</strong>.
                 </p>
               </div>
-            </div>
 
-            <div className="p-5 space-y-3 text-sm text-slate-700">
-              <p>
-                Mengaktifkan periode{' '}
-                <strong>
-                  TP {pendingSwitchPeriod.academic_year} Semester {pendingSwitchPeriod.semester}
-                </strong>{' '}
-                akan memuat ulang data nilai, catatan, dan portal wali santri sesuai periode tersebut.
-              </p>
-              <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 font-medium">
-                Anda akan otomatis <strong>logout</strong> setelah konfirmasi. Proses akan berjalan
-                otomatis dalam <strong>{switchCountdown} detik</strong>.
-              </p>
+              <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={switching}
+                  onClick={() => setPendingSwitchPeriod(null)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={switching}
+                  onClick={() => void executeSetActiveAndLogout(pendingSwitchPeriod)}
+                  className="px-4 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold disabled:opacity-60"
+                >
+                  {switching ? 'Memproses...' : `Oke (${switchCountdown}d)`}
+                </button>
+              </div>
             </div>
-
-            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                disabled={switching}
-                onClick={() => setPendingSwitchPeriod(null)}
-                className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={switching}
-                onClick={() => void executeSetActiveAndLogout(pendingSwitchPeriod)}
-                className="px-4 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold disabled:opacity-60"
-              >
-                {switching ? 'Memproses...' : `Oke (${switchCountdown}d)`}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

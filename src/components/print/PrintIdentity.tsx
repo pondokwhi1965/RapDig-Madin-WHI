@@ -119,13 +119,14 @@ export const PrintIdentity: React.FC<PrintIdentityProps> = ({
               <img src={logoDataUrl} alt="Logo" className="w-16 h-16 object-contain shrink-0" />
             )}
             <div className="text-center flex-1">
-              <p className="text-xs font-bold text-whi-primary uppercase">
-                {institution?.foundation_name}
+              <p className="text-sm sm:text-base font-extrabold text-whi-primary uppercase tracking-wide">
+                {institution?.foundation_name ?? 'YAYASAN WAHYU HIDAYATUL ISLAM'}
               </p>
-              <p className="text-base font-extrabold text-slate-900 uppercase">
-                {institution?.school_name}
+              <p className="text-base sm:text-lg font-extrabold text-slate-900 uppercase">
+                {institution?.school_name ??
+                  'MADRASAH DINIYAH PONDOK PESANTREN WAHYU HIDAYATUL ISLAM'}
               </p>
-              <p className="text-[11px] text-slate-600">{institution?.address}</p>
+              <p className="text-xs text-slate-600">{institution?.address}</p>
             </div>
           </div>
         )}

@@ -14,8 +14,8 @@ const PAPER_DIMENSIONS_MM: Record<PaperSize, { width: number; height: number }> 
 
 /**
  * Mengekspor seluruh elemen halaman `.print-page-sheet` di dalam container
- * menjadi satu file PDF sesuai ukuran kertas pilihan (default A4)
- * dengan proses cepat (JPEG terkompresi) dan margin minimal agar tidak boros ruang.
+ * menjadi satu file PDF sesuai ukuran kertas pilihan (default A4),
+ * tanpa frame margin luar dan beresolusi tinggi agar tetap tajam saat di-zoom.
  */
 export async function exportReportSheetsToPdf(
   containerEl: HTMLElement,
@@ -35,6 +35,24 @@ export async function exportReportSheetsToPdf(
   containerEl.style.zoom = '1';
   containerEl.style.transform = 'none';
 
+  // Simpan & bersihkan frame border/radius sementara agar PDF bebas frame margin luar
+  const savedStyles = targets.map((node) => ({
+    node,
+    border: node.style.border,
+    borderRadius: node.style.borderRadius,
+    boxShadow: node.style.boxShadow,
+  }));
+
+  for (const item of savedStyles) {
+    item.node.style.border = 'none';
+    item.node.style.borderRadius = '0';
+    item.node.style.boxShadow = 'none';
+  }
+
+  // Gunakan resolusi tinggi (2.5x) untuk dokumen satuan/sedikit agar sangat tajam saat di-zoom,
+  // dan 2.0x untuk paket massal besar agar tetap cepat dan ringan di memori.
+  const pixelRatio = targets.length <= 6 ? 2.5 : 2;
+
   try {
     const pdf = new jsPDF({
       orientation: 'portrait',
@@ -43,31 +61,23 @@ export async function exportReportSheetsToPdf(
       compress: true,
     });
 
-    // Margin tipis 2 mm karena setiap .print-page-sheet sudah memiliki padding internal
-    const marginMm = 2;
-    const maxRenderWidthMm = pageWidthMm - marginMm * 2;
-    const maxRenderHeightMm = pageHeightMm - marginMm * 2;
-
     for (let i = 0; i < targets.length; i += 1) {
       options?.onProgress?.(i + 1, targets.length);
       const node = targets[i];
 
       const dataUrl = await toJpeg(node, {
-        pixelRatio: 1.5,
-        quality: 0.92,
+        pixelRatio,
+        quality: 0.96,
         backgroundColor: '#ffffff',
         cacheBust: false,
       });
 
       const imgProps = pdf.getImageProperties(dataUrl);
-      const ratio = Math.min(
-        maxRenderWidthMm / imgProps.width,
-        maxRenderHeightMm / imgProps.height
-      );
+      const ratio = Math.min(pageWidthMm / imgProps.width, pageHeightMm / imgProps.height);
       const renderW = imgProps.width * ratio;
       const renderH = imgProps.height * ratio;
       const offsetX = (pageWidthMm - renderW) / 2;
-      const offsetY = marginMm;
+      const offsetY = 0;
 
       if (i > 0) {
         pdf.addPage([pageWidthMm, pageHeightMm], 'portrait');
@@ -77,6 +87,11 @@ export async function exportReportSheetsToPdf(
 
     pdf.save(fileName);
   } finally {
+    for (const item of savedStyles) {
+      item.node.style.border = item.border;
+      item.node.style.borderRadius = item.borderRadius;
+      item.node.style.boxShadow = item.boxShadow;
+    }
     containerEl.style.zoom = prevZoom;
     containerEl.style.transform = prevTransform;
   }

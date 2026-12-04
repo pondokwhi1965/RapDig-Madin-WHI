@@ -112,28 +112,28 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
       ) : (
         <div className="flex items-center gap-4 border-b-2 border-whi-dark pb-3">
           {logoDataUrl && (
-            <img src={logoDataUrl} alt="Logo" className="w-14 h-14 object-contain shrink-0" />
+            <img src={logoDataUrl} alt="Logo" className="w-16 h-16 object-contain shrink-0" />
           )}
           <div className="text-center flex-1">
-            <p className="text-xs font-bold text-whi-primary uppercase">
+            <p className="text-sm sm:text-base font-extrabold text-whi-primary uppercase tracking-wide">
               {institution?.foundation_name ?? 'YAYASAN WAHYU HIDAYATUL ISLAM'}
             </p>
-            <p className="text-sm sm:text-base font-extrabold text-slate-900 uppercase">
+            <p className="text-base sm:text-lg font-extrabold text-slate-900 uppercase">
               {institution?.school_name ??
                 'MADRASAH DINIYAH PONDOK PESANTREN WAHYU HIDAYATUL ISLAM'}
             </p>
-            <p className="text-[11px] text-slate-600">{institution?.address}</p>
+            <p className="text-xs text-slate-600">{institution?.address}</p>
           </div>
         </div>
       )}
 
       {/* Judul Rapor */}
       <div className="text-center space-y-0.5">
-        <h2 className="text-base sm:text-lg font-extrabold text-whi-dark uppercase tracking-wide">
-          {period.exam_title_label}
+        <h2 className="text-xl sm:text-2xl font-extrabold text-whi-dark uppercase tracking-wider">
+          TRANSKRIP NILAI
         </h2>
-        <p className="text-xs font-semibold text-slate-600">
-          LAPORAN CAPAIAN HASIL BELAJAR SANTRI — SEMESTER {period.semester}
+        <p className="text-xs sm:text-sm font-bold text-slate-600 uppercase tracking-wide">
+          LAPORAN HASIL BELAJAR
         </p>
       </div>
 

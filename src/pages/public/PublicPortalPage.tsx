@@ -12,6 +12,8 @@ import {
   QrCode,
   RotateCcw,
   Search,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { PublicHeader } from '../../components/layout/PublicHeader';
 import { PrintCover } from '../../components/print/PrintCover';
@@ -65,6 +67,8 @@ export const PublicPortalPage: React.FC = () => {
   const footerPlacement = appSettings?.footer_placement ?? 'BELOW_CARD';
   const footerLogoLayout = appSettings?.footer_logo_layout ?? 'AUTO';
   const footerLogoSizePx = appSettings?.footer_logo_size_px ?? 28;
+  const showFooterText = appSettings?.show_footer_text ?? true;
+  const [portalZoomPct, setPortalZoomPct] = useState<number>(100);
   const footerLayoutClass =
     footerLogoLayout === 'ROW'
       ? 'flex-row'
@@ -762,45 +766,92 @@ export const PublicPortalPage: React.FC = () => {
             </div>
 
             {isPublished ? (
-              <div className="space-y-6">
-                {layoutSettings?.show_cover_in_portal && (
-                  <PrintCover
-                    student={verifiedStudent}
-                    institution={institution}
-                    layoutSettings={layoutSettings}
-                    logoDataUrl={logoDataUrl}
-                    footerDataUrl={footerDataUrl}
-                  />
-                )}
-                {layoutSettings?.show_identity_in_portal && (
-                  <PrintIdentity
-                    student={verifiedStudent}
-                    classRoom={verifiedClass}
-                    institution={institution}
-                    layoutSettings={layoutSettings}
-                    qrSigners={qrSigners}
-                    kopDataUrl={kopDataUrl}
-                    logoDataUrl={logoDataUrl}
-                    footerDataUrl={footerDataUrl}
-                  />
-                )}
-                {(layoutSettings?.show_transcript_in_portal ?? true) && (
-                  <PrintTranscript
-                    student={verifiedStudent}
-                    classRoom={verifiedClass}
-                    period={activePeriod}
-                    subjects={verifiedClassSubjects}
-                    grades={subjectGrades}
-                    record={verifiedRecord}
-                    institution={institution}
-                    layoutSettings={layoutSettings}
-                    qrSigners={qrSigners}
-                    kopDataUrl={kopDataUrl}
-                    logoDataUrl={logoDataUrl}
-                    footerDataUrl={footerDataUrl}
-                    isPortalView={true}
-                  />
-                )}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl border border-emerald-100 px-3.5 py-2 shadow-2xs">
+                  <span className="text-xs font-semibold text-slate-600">
+                    Tampilan Dokumen: <strong className="text-whi-dark">Standar Kertas A4 (210 × 297 mm)</strong>
+                  </span>
+                  <div className="inline-flex items-center gap-1.5 bg-slate-100 rounded-lg px-2 py-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setPortalZoomPct((z) => Math.max(40, z - 10))}
+                      className="p-1 rounded hover:bg-white text-slate-700"
+                      title="Perkecil"
+                    >
+                      <ZoomOut className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="font-mono font-bold w-11 text-center text-slate-800">
+                      {portalZoomPct}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPortalZoomPct((z) => Math.min(140, z + 10))}
+                      className="p-1 rounded hover:bg-white text-slate-700"
+                      title="Perbesar"
+                    >
+                      <ZoomIn className="w-3.5 h-3.5" />
+                    </button>
+                    {portalZoomPct !== 100 && (
+                      <button
+                        type="button"
+                        onClick={() => setPortalZoomPct(100)}
+                        className="ml-1 px-2 py-0.5 rounded bg-white text-[11px] font-semibold text-whi-primary border border-emerald-200"
+                      >
+                        100%
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="overflow-auto rounded-2xl bg-slate-800/85 p-3 sm:p-6 shadow-inner">
+                  <div
+                    className="space-y-6 mx-auto"
+                    style={{
+                      width: '210mm',
+                      minWidth: '210mm',
+                      zoom: portalZoomPct / 100,
+                    }}
+                  >
+                    {layoutSettings?.show_cover_in_portal && (
+                      <PrintCover
+                        student={verifiedStudent}
+                        institution={institution}
+                        layoutSettings={layoutSettings}
+                        logoDataUrl={logoDataUrl}
+                        footerDataUrl={footerDataUrl}
+                      />
+                    )}
+                    {layoutSettings?.show_identity_in_portal && (
+                      <PrintIdentity
+                        student={verifiedStudent}
+                        classRoom={verifiedClass}
+                        institution={institution}
+                        layoutSettings={layoutSettings}
+                        qrSigners={qrSigners}
+                        kopDataUrl={kopDataUrl}
+                        logoDataUrl={logoDataUrl}
+                        footerDataUrl={footerDataUrl}
+                      />
+                    )}
+                    {(layoutSettings?.show_transcript_in_portal ?? true) && (
+                      <PrintTranscript
+                        student={verifiedStudent}
+                        classRoom={verifiedClass}
+                        period={activePeriod}
+                        subjects={verifiedClassSubjects}
+                        grades={subjectGrades}
+                        record={verifiedRecord}
+                        institution={institution}
+                        layoutSettings={layoutSettings}
+                        qrSigners={qrSigners}
+                        kopDataUrl={kopDataUrl}
+                        logoDataUrl={logoDataUrl}
+                        footerDataUrl={footerDataUrl}
+                        isPortalView={true}
+                      />
+                    )}
+                  </div>
+                </div>
               </div>
             ) : isVerifiedResidu ? (
               <div className="max-w-xl mx-auto bg-white rounded-2xl border-2 border-rose-300 p-6 sm:p-8 text-center shadow-xs space-y-4">
@@ -850,12 +901,11 @@ export const PublicPortalPage: React.FC = () => {
 
         {footerPlacement === 'BELOW_CARD' && (
           <footer
-            className={`mt-4 pb-[env(safe-area-inset-bottom)] px-4 text-center text-[11px] w-full flex justify-center no-print ${
-              showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'
-            }`}
+            className={`mt-4 pb-[env(safe-area-inset-bottom)] px-4 text-center text-[11px] w-full flex justify-center no-print ${showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'
+              }`}
           >
             <div className={`flex ${footerLayoutClass} items-center justify-center gap-1.5 sm:gap-2 mx-auto`}>
-              <p className="font-medium italic">dibuat dan dikelola oleh</p>
+              {showFooterText && <p className="font-medium italic">dibuat dan dikelola oleh</p>}
               <img
                 src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
                 alt="Logo Sekretariat"
@@ -869,12 +919,11 @@ export const PublicPortalPage: React.FC = () => {
 
       {footerPlacement === 'BOTTOM_PAGE' && (
         <footer
-          className={`pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] px-4 text-center text-[11px] w-full flex justify-center no-print ${
-            showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'
-          }`}
+          className={`pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] px-4 text-center text-[11px] w-full flex justify-center no-print ${showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'
+            }`}
         >
           <div className={`flex ${footerLayoutClass} items-center justify-center gap-1.5 sm:gap-2 mx-auto`}>
-            <p className="font-medium italic">dibuat dan dikelola oleh</p>
+            {showFooterText && <p className="font-medium italic">dibuat dan dikelola oleh</p>}
             <img
               src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
               alt="Logo Sekretariat"

@@ -323,6 +323,7 @@ export interface AppSettings extends BaseTimestamps {
   footer_placement?: FooterPlacementMode;
   footer_logo_layout?: FooterLogoLayout;
   footer_logo_size_px?: number;
+  show_footer_text?: boolean;
   enable_portal_manual?: boolean;
   enable_portal_qr_scan?: boolean;
 }

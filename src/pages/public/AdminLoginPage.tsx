@@ -20,6 +20,7 @@ export const AdminLoginPage: React.FC = () => {
   const footerPlacement = appSettings?.footer_placement ?? 'BELOW_CARD';
   const footerLogoLayout = appSettings?.footer_logo_layout ?? 'AUTO';
   const footerLogoSizePx = appSettings?.footer_logo_size_px ?? 28;
+  const showFooterText = appSettings?.show_footer_text ?? true;
   const footerLayoutClass =
     footerLogoLayout === 'ROW'
       ? 'flex-row'
@@ -234,7 +235,7 @@ export const AdminLoginPage: React.FC = () => {
         } ${showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'}`}
       >
         <div className={`flex ${footerLayoutClass} items-center justify-center gap-1.5 sm:gap-2 mx-auto`}>
-          <p className="font-medium italic">dibuat dan dikelola oleh</p>
+          {showFooterText && <p className="font-medium italic">dibuat dan dikelola oleh</p>}
           <img
             src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
             alt="Logo Sekretariat"

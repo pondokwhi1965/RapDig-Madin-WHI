@@ -20,6 +20,7 @@ export const AppSettingsPage: React.FC = () => {
   const [footerPlacement, setFooterPlacement] = useState<FooterPlacementMode>('BELOW_CARD');
   const [footerLogoLayout, setFooterLogoLayout] = useState<FooterLogoLayout>('AUTO');
   const [footerLogoSizePx, setFooterLogoSizePx] = useState<number>(28);
+  const [showFooterText, setShowFooterText] = useState<boolean>(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +37,7 @@ export const AppSettingsPage: React.FC = () => {
       setFooterPlacement(appSettings.footer_placement ?? 'BELOW_CARD');
       setFooterLogoLayout(appSettings.footer_logo_layout ?? 'AUTO');
       setFooterLogoSizePx(appSettings.footer_logo_size_px ?? 28);
+      setShowFooterText(appSettings.show_footer_text ?? true);
     }
   }, [appSettings]);
 
@@ -66,6 +68,7 @@ export const AppSettingsPage: React.FC = () => {
         footer_placement: footerPlacement,
         footer_logo_layout: footerLogoLayout,
         footer_logo_size_px: Math.min(56, Math.max(20, Number(footerLogoSizePx) || 28)),
+        show_footer_text: showFooterText,
         enable_portal_manual: enableManual,
         enable_portal_qr_scan: enableQrScan,
       };
@@ -433,15 +436,29 @@ export const AppSettingsPage: React.FC = () => {
                     : 'flex-col sm:flex-row'
               }`}
             >
-              <span className="text-xs text-slate-500 font-medium italic">
-                dibuat dan dikelola oleh
-              </span>
+              {showFooterText && (
+                <span className="text-xs text-slate-500 font-medium italic">
+                  dibuat dan dikelola oleh
+                </span>
+              )}
               <img
                 src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
                 alt="Logo Sekretariat"
                 style={{ height: `${footerLogoSizePx}px` }}
                 className="w-auto object-contain"
               />
+            </div>
+
+            <div className="pt-2 border-t border-slate-200 flex items-center justify-center">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showFooterText}
+                  onChange={(e) => setShowFooterText(e.target.checked)}
+                  className="accent-whi-primary"
+                />
+                <span>Tampilkan Teks Footer (&ldquo;dibuat dan dikelola oleh&rdquo;)</span>
+              </label>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-200">

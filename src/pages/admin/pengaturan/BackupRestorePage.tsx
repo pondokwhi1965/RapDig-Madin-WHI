@@ -60,6 +60,14 @@ const CATEGORY_CARDS: CategoryCardMeta[] = [
   },
 ];
 
+const IMAGE_ASSET_KEYS = [
+  'asset_logo',
+  'asset_kop',
+  'asset_footer',
+  'asset_portal_bg',
+  'asset_secretariat_logo',
+] as const;
+
 interface BackupJsonEnvelope {
   app?: 'RAPDIG_MYWHI';
   schema_version?: number;
@@ -67,6 +75,7 @@ interface BackupJsonEnvelope {
   category?: BackupCategory | 'ALL';
   data?: Record<string, unknown[]>;
   categories?: Partial<Record<BackupCategory, Record<string, unknown[]>>>;
+  assets?: Record<string, string>;
 }
 
 function triggerJsonDownload(filename: string, obj: unknown): void {
@@ -112,12 +121,26 @@ export const BackupRestorePage: React.FC = () => {
     setFeedback(null);
     try {
       const data = await dataRepository.exportCategory(category);
+      let assets: Record<string, string> | undefined;
+      if (category === 'SYSTEM_SETTINGS') {
+        const collected: Record<string, string> = {};
+        await Promise.all(
+          IMAGE_ASSET_KEYS.map(async (key) => {
+            const val = await dataRepository.getImageAsset(key);
+            if (val) collected[key] = val;
+          })
+        );
+        if (Object.keys(collected).length > 0) {
+          assets = collected;
+        }
+      }
       const envelope: BackupJsonEnvelope = {
         app: 'RAPDIG_MYWHI',
         schema_version: 7,
         exported_at: new Date().toISOString(),
         category,
         data,
+        ...(assets ? { assets } : {}),
       };
       const dateStr = new Date().toISOString().slice(0, 10);
       triggerJsonDownload(`rapdig_backup_${category.toLowerCase()}_${dateStr}.json`, envelope);
@@ -135,11 +158,16 @@ export const BackupRestorePage: React.FC = () => {
     setError(null);
     setFeedback(null);
     try {
-      const [master, grades, sys] = await Promise.all([
+      const [master, grades, sys, ...assetPairs] = await Promise.all([
         dataRepository.exportCategory('MASTER_DATA'),
         dataRepository.exportCategory('GRADES_AND_TARGETS'),
         dataRepository.exportCategory('SYSTEM_SETTINGS'),
+        ...IMAGE_ASSET_KEYS.map(async (key) => [key, await dataRepository.getImageAsset(key)] as const),
       ]);
+      const assets: Record<string, string> = {};
+      for (const [k, v] of assetPairs) {
+        if (v) assets[k] = v;
+      }
       const envelope: BackupJsonEnvelope = {
         app: 'RAPDIG_MYWHI',
         schema_version: 7,
@@ -150,6 +178,7 @@ export const BackupRestorePage: React.FC = () => {
           GRADES_AND_TARGETS: grades,
           SYSTEM_SETTINGS: sys,
         },
+        assets,
       };
       const dateStr = new Date().toISOString().slice(0, 10);
       triggerJsonDownload(`rapdig_backup_lengkap_${dateStr}.json`, envelope);
@@ -230,6 +259,13 @@ export const BackupRestorePage: React.FC = () => {
         if (parsed.categories.SYSTEM_SETTINGS) {
           await dataRepository.importCategory('SYSTEM_SETTINGS', parsed.categories.SYSTEM_SETTINGS);
         }
+        if (parsed.assets && typeof parsed.assets === 'object') {
+          await Promise.all(
+            Object.entries(parsed.assets).map(([key, val]) =>
+              typeof val === 'string' && val ? dataRepository.saveImageAsset(key, val) : Promise.resolve('')
+            )
+          );
+        }
         await dataRepository.logActivity('BACKUP_RESTORE_ALL', `Memulihkan seluruh data dari file ${file.name}.`);
         setFeedback(`Seluruh kategori dari "${file.name}" berhasil dipulihkan.`);
       } else if (parsed.data && typeof parsed.data === 'object') {
@@ -251,6 +287,13 @@ export const BackupRestorePage: React.FC = () => {
           await dataRepository.importAllSnapshot(text);
         } else {
           await dataRepository.importCategory(targetCategory, parsed.data);
+        }
+        if (parsed.assets && typeof parsed.assets === 'object') {
+          await Promise.all(
+            Object.entries(parsed.assets).map(([key, val]) =>
+              typeof val === 'string' && val ? dataRepository.saveImageAsset(key, val) : Promise.resolve('')
+            )
+          );
         }
         await dataRepository.logActivity(
           'BACKUP_RESTORE',
@@ -311,58 +354,58 @@ export const BackupRestorePage: React.FC = () => {
         </p>
       </div>
 
-      {/* 3 Tab Menu */}
-      <div className="flex flex-wrap gap-2 border-b border-emerald-100 pb-2">
+      {/* 4 Tab Menu */}
+      <div className="grid grid-cols-2 lg:inline-flex gap-2 bg-white p-1.5 rounded-2xl border border-emerald-100 shadow-2xs">
         <button
           type="button"
           onClick={() => setActiveTab('backup')}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+          className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
             activeTab === 'backup'
               ? 'bg-whi-primary text-white shadow-xs'
-              : 'bg-white text-slate-600 border border-slate-200 hover:bg-whi-soft'
+              : 'text-slate-600 hover:bg-whi-soft'
           }`}
         >
-          <Download className="w-4 h-4" />
+          <Download className="w-4 h-4 shrink-0" />
           <span>1. Backup</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('restore')}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+          className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
             activeTab === 'restore'
               ? 'bg-whi-primary text-white shadow-xs'
-              : 'bg-white text-slate-600 border border-slate-200 hover:bg-whi-soft'
+              : 'text-slate-600 hover:bg-whi-soft'
           }`}
         >
-          <RotateCcw className="w-4 h-4" />
+          <RotateCcw className="w-4 h-4 shrink-0" />
           <span>2. Restore</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('format')}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+          className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
             activeTab === 'format'
               ? 'bg-rose-600 text-white shadow-xs'
-              : 'bg-white text-rose-700 border border-rose-200 hover:bg-rose-50'
+              : 'text-rose-700 hover:bg-rose-50'
           }`}
         >
-          <AlertTriangle className="w-4 h-4" />
+          <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>3. Format</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('database')}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+          className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
             activeTab === 'database'
               ? 'bg-whi-primary text-white shadow-xs'
-              : 'bg-white text-slate-600 border border-slate-200 hover:bg-whi-soft'
+              : 'text-slate-600 hover:bg-whi-soft'
           }`}
         >
-          <Database className="w-4 h-4" />
-          <span>4. Beralih Database (MySQL)</span>
+          <Database className="w-4 h-4 shrink-0" />
+          <span>4. Database (MySQL)</span>
         </button>
       </div>
 
@@ -380,12 +423,20 @@ export const BackupRestorePage: React.FC = () => {
       {/* TAB 1: BACKUP */}
       {activeTab === 'backup' && (
         <div className="space-y-4">
-          <div className="flex justify-end">
+          <div className="bg-white rounded-2xl border border-emerald-200 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="font-bold text-slate-900 text-sm sm:text-base">
+                Backup Lengkap Seluruh Database &amp; Pengaturan
+              </h2>
+              <p className="text-xs text-slate-600">
+                Mencakup Master Data, Nilai &amp; Target, seluruh Pengaturan Aplikasi, Layout/Tipografi, CutOff, QR Signer, serta semua Gambar (Logo, Kop, Footer, Background).
+              </p>
+            </div>
             <button
               type="button"
               disabled={busy}
               onClick={handleExportAll}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold shadow-xs disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold shadow-xs shrink-0 disabled:opacity-50"
             >
               <Download className="w-4 h-4" />
               <span>Unduh Semua Data (.JSON)</span>
@@ -439,19 +490,19 @@ export const BackupRestorePage: React.FC = () => {
                   Buat titik pemulihan sebelum melakukan perubahan besar atau input nilai massal.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
                 <input
                   type="text"
                   value={rpLabel}
                   onChange={(e) => setRpLabel(e.target.value)}
                   placeholder="Nama Restore Point (opsional)"
-                  className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm"
+                  className="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm flex-1 sm:w-56"
                 />
                 <button
                   type="button"
                   disabled={busy}
                   onClick={handleCreateRestorePoint}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold whitespace-nowrap disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold whitespace-nowrap disabled:opacity-50"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Buat Restore Point</span>

@@ -23,6 +23,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
 import { EcoModal } from '../../../components/shared/EcoModal';
+import { BulkDeleteProgressModal } from '../../../components/shared/BulkDeleteProgressModal';
 import { ValidationBadge } from '../../../components/shared/ValidationBadge';
 import type { ActiveStatus, Gender, Student } from '../../../types';
 import { classifyStudentsResidu, validateAndNormalizeStudent } from '../../../utils/validators';
@@ -169,6 +170,14 @@ export const StudentMasterPage: React.FC = () => {
   const [bulkTargetClassId, setBulkTargetClassId] = useState('');
   const [bulkStatus, setBulkStatus] = useState<ActiveStatus>('AKTIF');
   const [bulkBusy, setBulkBusy] = useState(false);
+  const cancelBulkDeleteRef = useRef(false);
+  const [deleteProgress, setDeleteProgress] = useState<{
+    open: boolean;
+    current: number;
+    total: number;
+    currentLabel: string;
+    cancelling: boolean;
+  }>({ open: false, current: 0, total: 0, currentLabel: '', cancelling: false });
 
   // View detail & single-student Move Class modals + sorting
   const [viewingStudent, setViewingStudent] = useState<Student | null>(null);
@@ -667,20 +676,47 @@ export const StudentMasterPage: React.FC = () => {
     ) {
       return;
     }
+    cancelBulkDeleteRef.current = false;
     setBulkBusy(true);
+    setDeleteProgress({
+      open: true,
+      current: 0,
+      total: selectedInFilter.length,
+      currentLabel: selectedInFilter[0]?.full_name ?? '',
+      cancelling: false,
+    });
+    let deletedCount = 0;
     try {
-      for (const st of selectedInFilter) {
+      for (let i = 0; i < selectedInFilter.length; i += 1) {
+        if (cancelBulkDeleteRef.current) break;
+        const st = selectedInFilter[i];
+        setDeleteProgress((prev) => ({
+          ...prev,
+          current: i,
+          currentLabel: `${st.full_name} (${st.nis})`,
+        }));
         await dataRepository.delete('students', st.id);
+        deletedCount += 1;
+        setDeleteProgress((prev) => ({ ...prev, current: i + 1 }));
       }
-      await dataRepository.logActivity(
-        'BULK_DELETE_STUDENT',
-        `Menghapus ${selectedInFilter.length} santri secara massal.`
+      if (deletedCount > 0) {
+        await dataRepository.logActivity(
+          'BULK_DELETE_STUDENT',
+          cancelBulkDeleteRef.current
+            ? `Menghapus ${deletedCount} dari ${selectedInFilter.length} santri sebelum dibatalkan.`
+            : `Menghapus ${deletedCount} santri secara massal.`
+        );
+      }
+      setFeedback(
+        cancelBulkDeleteRef.current
+          ? `Penghapusan dibatalkan (${deletedCount} santri sempat terhapus).`
+          : `${deletedCount} santri berhasil dihapus.`
       );
-      setFeedback(`${selectedInFilter.length} santri berhasil dihapus.`);
       setSelectedIds([]);
       await refresh();
     } finally {
       setBulkBusy(false);
+      setDeleteProgress({ open: false, current: 0, total: 0, currentLabel: '', cancelling: false });
     }
   };
 
@@ -2282,6 +2318,19 @@ export const StudentMasterPage: React.FC = () => {
           );
         })()}
       </EcoModal>
+
+      <BulkDeleteProgressModal
+        open={deleteProgress.open}
+        title="Menghapus Data Santri..."
+        current={deleteProgress.current}
+        total={deleteProgress.total}
+        currentLabel={deleteProgress.currentLabel}
+        cancelling={deleteProgress.cancelling}
+        onCancel={() => {
+          cancelBulkDeleteRef.current = true;
+          setDeleteProgress((prev) => ({ ...prev, cancelling: true }));
+        }}
+      />
     </div>
   );
 };

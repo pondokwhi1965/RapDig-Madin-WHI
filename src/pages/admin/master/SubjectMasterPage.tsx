@@ -19,6 +19,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
 import { EcoModal } from '../../../components/shared/EcoModal';
+import { BulkDeleteProgressModal } from '../../../components/shared/BulkDeleteProgressModal';
 import type { Subject } from '../../../types';
 import {
   downloadSubjectTemplate,
@@ -49,6 +50,14 @@ export const SubjectMasterPage: React.FC = () => {
   const [bulkTeacherName, setBulkTeacherName] = useState('');
   const [bulkCopyClassId, setBulkCopyClassId] = useState(classes[0]?.id ?? '');
   const [bulkBusy, setBulkBusy] = useState(false);
+  const cancelBulkDeleteRef = useRef(false);
+  const [deleteProgress, setDeleteProgress] = useState<{
+    open: boolean;
+    current: number;
+    total: number;
+    currentLabel: string;
+    cancelling: boolean;
+  }>({ open: false, current: 0, total: 0, currentLabel: '', cancelling: false });
 
   // Import/Export modal state
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -230,20 +239,47 @@ export const SubjectMasterPage: React.FC = () => {
     ) {
       return;
     }
+    cancelBulkDeleteRef.current = false;
     setBulkBusy(true);
+    setDeleteProgress({
+      open: true,
+      current: 0,
+      total: selectedInFilter.length,
+      currentLabel: selectedInFilter[0]?.subject_name ?? '',
+      cancelling: false,
+    });
+    let deletedCount = 0;
     try {
-      for (const s of selectedInFilter) {
+      for (let i = 0; i < selectedInFilter.length; i += 1) {
+        if (cancelBulkDeleteRef.current) break;
+        const s = selectedInFilter[i];
+        setDeleteProgress((prev) => ({
+          ...prev,
+          current: i,
+          currentLabel: s.kitab_name ? `${s.subject_name} - ${s.kitab_name}` : s.subject_name,
+        }));
         await dataRepository.delete('subjects', s.id);
+        deletedCount += 1;
+        setDeleteProgress((prev) => ({ ...prev, current: i + 1 }));
       }
-      await dataRepository.logActivity(
-        'BULK_DELETE_SUBJECT',
-        `Menghapus ${selectedInFilter.length} mapel secara massal.`
+      if (deletedCount > 0) {
+        await dataRepository.logActivity(
+          'BULK_DELETE_SUBJECT',
+          cancelBulkDeleteRef.current
+            ? `Menghapus ${deletedCount} dari ${selectedInFilter.length} mapel sebelum dibatalkan.`
+            : `Menghapus ${deletedCount} mapel secara massal.`
+        );
+      }
+      setFeedback(
+        cancelBulkDeleteRef.current
+          ? `Penghapusan dibatalkan (${deletedCount} mapel sempat terhapus).`
+          : `${deletedCount} mapel berhasil dihapus.`
       );
-      setFeedback(`${selectedInFilter.length} mapel berhasil dihapus.`);
       setSelectedIds([]);
       await refresh();
     } finally {
       setBulkBusy(false);
+      setDeleteProgress({ open: false, current: 0, total: 0, currentLabel: '', cancelling: false });
     }
   };
 
@@ -802,6 +838,19 @@ export const SubjectMasterPage: React.FC = () => {
           </table>
         </div>
       </div>
+
+      <BulkDeleteProgressModal
+        open={deleteProgress.open}
+        title="Menghapus Mata Pelajaran..."
+        current={deleteProgress.current}
+        total={deleteProgress.total}
+        currentLabel={deleteProgress.currentLabel}
+        cancelling={deleteProgress.cancelling}
+        onCancel={() => {
+          cancelBulkDeleteRef.current = true;
+          setDeleteProgress((prev) => ({ ...prev, cancelling: true }));
+        }}
+      />
     </div>
   );
 };

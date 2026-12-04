@@ -4,7 +4,9 @@ import {
   getDoc,
   getDocs,
   getFirestore,
+  query,
   setDoc,
+  where,
   writeBatch,
   type Firestore,
 } from 'firebase/firestore';
@@ -752,41 +754,56 @@ export class CloudRepository implements IDataRepository {
     const ops: BatchOp[] = [];
 
     if (entity === 'classes') {
-      const [studentsInClass, subjectsInClass, homeroomsInClass] = await Promise.all([
-        this.fetchAll('students'),
-        this.fetchAll('subjects'),
-        this.fetchAll('homeroom_teachers'),
-      ]);
-      if (studentsInClass.some((st) => st.class_id === id)) {
+      const [studentsSnap, subjectsSnap, homeroomsSnap] = await withQuotaGuard(() =>
+        Promise.all([
+          getDocs(query(collection(this.db, this.colName('students')), where('class_id', '==', id))),
+          getDocs(query(collection(this.db, this.colName('subjects')), where('class_id', '==', id))),
+          getDocs(
+            query(collection(this.db, this.colName('homeroom_teachers')), where('class_id', '==', id))
+          ),
+        ])
+      );
+      if (!studentsSnap.empty) {
         throw new Error('Kelas masih memiliki santri. Pindahkan atau hapus santri terlebih dahulu.');
       }
-      for (const s of subjectsInClass) {
-        if (s.class_id === id) ops.push({ type: 'delete', entity: 'subjects', id: s.id });
+      for (const s of subjectsSnap.docs) {
+        ops.push({ type: 'delete', entity: 'subjects', id: s.id });
       }
-      for (const h of homeroomsInClass) {
-        if (h.class_id === id) ops.push({ type: 'delete', entity: 'homeroom_teachers', id: h.id });
+      for (const h of homeroomsSnap.docs) {
+        ops.push({ type: 'delete', entity: 'homeroom_teachers', id: h.id });
       }
     }
 
     if (entity === 'students') {
-      const [grades, records] = await Promise.all([
-        this.fetchAll('subject_grades'),
-        this.fetchAll('student_report_records'),
-      ]);
-      for (const g of grades) {
-        if (g.student_id === id) ops.push({ type: 'delete', entity: 'subject_grades', id: g.id });
+      const [gradesSnap, recordsSnap] = await withQuotaGuard(() =>
+        Promise.all([
+          getDocs(
+            query(collection(this.db, this.colName('subject_grades')), where('student_id', '==', id))
+          ),
+          getDocs(
+            query(
+              collection(this.db, this.colName('student_report_records')),
+              where('student_id', '==', id)
+            )
+          ),
+        ])
+      );
+      for (const g of gradesSnap.docs) {
+        ops.push({ type: 'delete', entity: 'subject_grades', id: g.id });
       }
-      for (const r of records) {
-        if (r.student_id === id) {
-          ops.push({ type: 'delete', entity: 'student_report_records', id: r.id });
-        }
+      for (const r of recordsSnap.docs) {
+        ops.push({ type: 'delete', entity: 'student_report_records', id: r.id });
       }
     }
 
     if (entity === 'subjects') {
-      const grades = await this.fetchAll('subject_grades');
-      for (const g of grades) {
-        if (g.subject_id === id) ops.push({ type: 'delete', entity: 'subject_grades', id: g.id });
+      const gradesSnap = await withQuotaGuard(() =>
+        getDocs(
+          query(collection(this.db, this.colName('subject_grades')), where('subject_id', '==', id))
+        )
+      );
+      for (const g of gradesSnap.docs) {
+        ops.push({ type: 'delete', entity: 'subject_grades', id: g.id });
       }
     }
 

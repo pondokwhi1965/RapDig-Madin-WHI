@@ -69,7 +69,7 @@ export const PublicPortalPage: React.FC = () => {
   const footerPlacement = appSettings?.footer_placement ?? 'BELOW_CARD';
   const footerLogoLayout = appSettings?.footer_logo_layout ?? 'AUTO';
   const footerLogoSizePx = appSettings?.footer_logo_size_px ?? 28;
-  const showFooterText = appSettings?.show_footer_text ?? true;
+  const showFooterText = appSettings?.show_footer_text ?? false;
   const [portalZoomPct, setPortalZoomPct] = useState<number>(100);
   const footerLayoutClass =
     footerLogoLayout === 'ROW'
@@ -482,8 +482,8 @@ export const PublicPortalPage: React.FC = () => {
                 src={logoDataUrl || '/logo-lembaga.png'}
                 alt="Logo Lembaga"
                 style={{
-                  width: `${appSettings?.logo_size_px ?? 72}px`,
-                  height: `${appSettings?.logo_size_px ?? 72}px`,
+                  width: `${appSettings?.logo_size_px ?? 85}px`,
+                  height: `${appSettings?.logo_size_px ?? 85}px`,
                 }}
                 className="object-contain shrink-0"
               />

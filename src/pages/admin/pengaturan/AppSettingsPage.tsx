@@ -16,11 +16,11 @@ export const AppSettingsPage: React.FC = () => {
   const [bgTarget, setBgTarget] = useState<BgTarget>('NONE');
   const [enableManual, setEnableManual] = useState(true);
   const [enableQrScan, setEnableQrScan] = useState(true);
-  const [logoSizePx, setLogoSizePx] = useState<number>(72);
+  const [logoSizePx, setLogoSizePx] = useState<number>(85);
   const [footerPlacement, setFooterPlacement] = useState<FooterPlacementMode>('BELOW_CARD');
   const [footerLogoLayout, setFooterLogoLayout] = useState<FooterLogoLayout>('AUTO');
   const [footerLogoSizePx, setFooterLogoSizePx] = useState<number>(28);
-  const [showFooterText, setShowFooterText] = useState<boolean>(true);
+  const [showFooterText, setShowFooterText] = useState<boolean>(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,11 +33,11 @@ export const AppSettingsPage: React.FC = () => {
       setBgTarget(appSettings.bg_target || 'NONE');
       setEnableManual(appSettings.enable_portal_manual ?? true);
       setEnableQrScan(appSettings.enable_portal_qr_scan ?? true);
-      setLogoSizePx(appSettings.logo_size_px ?? 72);
+      setLogoSizePx(appSettings.logo_size_px ?? 85);
       setFooterPlacement(appSettings.footer_placement ?? 'BELOW_CARD');
       setFooterLogoLayout(appSettings.footer_logo_layout ?? 'AUTO');
       setFooterLogoSizePx(appSettings.footer_logo_size_px ?? 28);
-      setShowFooterText(appSettings.show_footer_text ?? true);
+      setShowFooterText(appSettings.show_footer_text ?? false);
     }
   }, [appSettings]);
 
@@ -64,7 +64,7 @@ export const AppSettingsPage: React.FC = () => {
         app_subtitle: appSubtitle.trim() || 'Madin PP. Wahyu Hidayatul Islam',
         secretariat_wa: waRes.normalized ?? '6285854772280',
         bg_target: bgTarget,
-        logo_size_px: Math.min(160, Math.max(40, Number(logoSizePx) || 72)),
+        logo_size_px: Math.min(160, Math.max(40, Number(logoSizePx) || 85)),
         footer_placement: footerPlacement,
         footer_logo_layout: footerLogoLayout,
         footer_logo_size_px: Math.min(56, Math.max(20, Number(footerLogoSizePx) || 28)),

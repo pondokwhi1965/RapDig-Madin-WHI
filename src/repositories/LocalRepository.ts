@@ -626,6 +626,8 @@ export class LocalRepository implements IDataRepository {
         secretariat_wa: '6285854772280',
         bg_image_ref: null,
         bg_target: 'NONE',
+        logo_size_px: 85,
+        show_footer_text: false,
         enable_portal_manual: true,
         enable_portal_qr_scan: true,
         created_at: now,

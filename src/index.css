@@ -195,3 +195,57 @@ button:active:not(:disabled) {
     page-break-inside: avoid;
   }
 }
+
+/* Tema Desain & Font Cetak Rapor */
+.report-theme-green {
+  --color-whi-dark: #0f4624;
+  --color-whi-primary: #1b7e3c;
+  --color-whi-soft: #e8f4e8;
+}
+
+.report-theme-monochrome {
+  --color-whi-dark: #111827;
+  --color-whi-primary: #374151;
+  --color-whi-soft: #f3f4f6;
+}
+
+.report-theme-monochrome .print-page-sheet,
+.report-theme-monochrome .border-emerald-200 {
+  border-color: #d1d5db !important;
+}
+
+.report-theme-navy {
+  --color-whi-dark: #0f294a;
+  --color-whi-primary: #1d4ed8;
+  --color-whi-soft: #eff6ff;
+}
+
+.report-theme-navy .border-emerald-200 {
+  border-color: #bfdbfe !important;
+}
+
+.report-theme-gold {
+  --color-whi-dark: #5c3a0b;
+  --color-whi-primary: #92600e;
+  --color-whi-soft: #fef9c3;
+}
+
+.report-theme-gold .border-emerald-200 {
+  border-color: #fde68a !important;
+}
+
+.report-font-modern {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.report-font-times {
+  font-family: 'Times New Roman', Times, serif;
+}
+
+.report-font-cambria {
+  font-family: Cambria, Georgia, 'Times New Roman', serif;
+}
+
+.report-font-classic {
+  font-family: 'Book Antiqua', Palatino, 'Palatino Linotype', Georgia, serif;
+}

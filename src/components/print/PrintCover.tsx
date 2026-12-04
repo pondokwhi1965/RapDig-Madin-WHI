@@ -45,12 +45,42 @@ export const PrintCover: React.FC<PrintCoverProps> = ({
             </p>
           </div>
 
-          <div className="pt-6 space-y-1 max-w-lg mx-auto">
-            <p className="text-base sm:text-lg font-extrabold text-slate-900 uppercase">
-              {institution?.school_name ??
-                'MADRASAH DINIYAH PONDOK PESANTREN WAHYU HIDAYATUL ISLAM'}
-            </p>
-            <p className="text-xs text-slate-600 leading-relaxed">{institution?.address}</p>
+          <div className="pt-6 space-y-1.5 max-w-xl mx-auto">
+            {(() => {
+              const rawName = (
+                institution?.school_name ??
+                'MADRASAH DINIYAH PONDOK PESANTREN WAHYU HIDAYATUL ISLAM'
+              ).trim();
+              const madinMatch = rawName.match(/^(MADRASAH DINIYAH)\s+(.+)$/i);
+              const line1 = madinMatch ? madinMatch[1] : rawName;
+              const line2 = madinMatch ? madinMatch[2] : null;
+              const rawAddr = (
+                institution?.address ??
+                'Jl. Raya Kloposawit Krajan, RT005/RW003, Desa Kloposawit, Kec. Candipuro, Kab. Lumajang, Jawa Timur, Kode Pos 67373'
+              ).trim();
+              const addrSplitIdx = rawAddr.toLowerCase().indexOf('kab. lumajang');
+              const addrLine1 =
+                addrSplitIdx > 0 ? rawAddr.slice(0, addrSplitIdx).trim() : rawAddr;
+              const addrLine2 =
+                addrSplitIdx > 0 ? rawAddr.slice(addrSplitIdx).trim() : null;
+
+              return (
+                <>
+                  <p className="text-xl sm:text-2xl font-extrabold text-slate-900 uppercase tracking-wide">
+                    {line1}
+                  </p>
+                  {line2 && (
+                    <p className="text-sm sm:text-base font-bold text-slate-800 uppercase">
+                      {line2}
+                    </p>
+                  )}
+                  <div className="pt-1 text-xs text-slate-600 leading-relaxed">
+                    <p>{addrLine1}</p>
+                    {addrLine2 && <p>{addrLine2}</p>}
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
 

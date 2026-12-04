@@ -87,7 +87,7 @@ function resolveStudentFieldValue(student: Student, key: string): string {
 
 export const PrintIdentity: React.FC<PrintIdentityProps> = ({
   student,
-  classRoom,
+  classRoom: _classRoom,
   institution,
   layoutSettings,
   qrSigners,
@@ -134,9 +134,6 @@ export const PrintIdentity: React.FC<PrintIdentityProps> = ({
           <h2 className="text-lg font-extrabold tracking-wide text-whi-dark uppercase underline underline-offset-4">
             IDENTITAS PESERTA DIDIK
           </h2>
-          {classRoom && (
-            <p className="text-xs text-slate-500 mt-1">Kelas Terdaftar: {classRoom.name}</p>
-          )}
         </div>
 
         {/* Tabel Biodata Dinamis */}

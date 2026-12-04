@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, FileText, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { exportReportSheetsToPdf } from '../../utils/pdfExporter';
+import { getReportStyleClasses } from '../../utils/reportStyleHelper';
 import type {
   AcademicPeriod,
   ClassRoom,
@@ -59,6 +61,8 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
   footerDataUrl,
 }) => {
   const [zoomPct, setZoomPct] = useState<number>(100);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const sheetsContainerRef = useRef<HTMLDivElement | null>(null);
   if (!open) return null;
 
   const paperSize = layoutSettings?.paper_size ?? 'A4';
@@ -123,11 +127,27 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
 
           <button
             type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#84d325] hover:bg-[#a6f94b] text-[#0f2000] text-xs sm:text-sm font-bold shadow-xs"
+            disabled={downloadingPdf || targetStudents.length === 0}
+            onClick={async () => {
+              if (!sheetsContainerRef.current || downloadingPdf) return;
+              setDownloadingPdf(true);
+              try {
+                const fileName =
+                  targetStudents.length === 1
+                    ? `Rapor_${targetStudents[0].nis}_${targetStudents[0].full_name
+                        .replace(/[^a-zA-Z0-9\s]/g, '')
+                        .trim()
+                        .replace(/\s+/g, '_')}.pdf`
+                    : `Paket_Rapor_${targetStudents.length}_Santri.pdf`;
+                await exportReportSheetsToPdf(sheetsContainerRef.current, fileName);
+              } finally {
+                setDownloadingPdf(false);
+              }
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#84d325] hover:bg-[#a6f94b] disabled:opacity-60 text-[#0f2000] text-xs sm:text-sm font-bold shadow-xs"
           >
             <Download className="w-4 h-4" />
-            <span>Unduh</span>
+            <span>{downloadingPdf ? 'Mengunduh...' : 'Unduh'}</span>
           </button>
           <button
             type="button"
@@ -144,7 +164,8 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
       {/* Konten Halaman Cetak */}
       <div className="mx-auto p-4 sm:p-8 flex flex-col items-center gap-8 print-only-container">
         <div
-          className="w-full max-w-[215mm] space-y-8 origin-top transition-transform duration-150 print:transform-none print:max-w-none print:space-y-0"
+          ref={sheetsContainerRef}
+          className={`w-full max-w-[215mm] space-y-8 origin-top transition-transform duration-150 print:transform-none print:max-w-none print:space-y-0 ${getReportStyleClasses(layoutSettings)}`}
           style={zoomPct !== 100 ? { transform: `scale(${zoomPct / 100})` } : undefined}
         >
         {targetStudents.map((student, sIdx) => {

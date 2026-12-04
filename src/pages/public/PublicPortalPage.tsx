@@ -29,6 +29,7 @@ import type { Student } from '../../types';
 import { classifyStudentsResidu, isValidNis } from '../../utils/validators';
 import { buildWhatsappUrl } from '../../utils/whatsappHelper';
 import { exportReportSheetsToPdf } from '../../utils/pdfExporter';
+import { getReportStyleClasses } from '../../utils/reportStyleHelper';
 import {
   clearFailedAttempts,
   getLockRemainingSeconds,
@@ -851,7 +852,7 @@ export const PublicPortalPage: React.FC = () => {
                 <div className="overflow-auto rounded-2xl bg-slate-100 border border-emerald-100 p-3 sm:p-6 shadow-inner">
                   <div
                     ref={portalSheetsRef}
-                    className="space-y-6 mx-auto"
+                    className={`space-y-6 mx-auto ${getReportStyleClasses(layoutSettings)}`}
                     style={{
                       width: '210mm',
                       minWidth: '210mm',

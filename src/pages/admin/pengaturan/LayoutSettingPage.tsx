@@ -28,6 +28,8 @@ import type {
   IdentityFieldConfig,
   PaperSize,
   QrSigner,
+  ReportDesignTheme,
+  ReportFontFamily,
   TargetAspectConfig,
 } from '../../../types';
 import { toUppercaseName } from '../../../utils/validators';
@@ -66,6 +68,8 @@ export const LayoutSettingPage: React.FC = () => {
   });
   const [paperSize, setPaperSize] = useState<PaperSize>('A4');
   const [printMarginMm, setPrintMarginMm] = useState<number>(12);
+  const [reportTheme, setReportTheme] = useState<ReportDesignTheme>('GREEN');
+  const [reportFont, setReportFont] = useState<ReportFontFamily>('MODERN');
   const [showClassLedger, setShowClassLedger] = useState<boolean>(true);
 
   // Tab 2: QR Signer form
@@ -96,6 +100,8 @@ export const LayoutSettingPage: React.FC = () => {
       setFooterPlacement(layoutSettings.footer_placement);
       setPaperSize(layoutSettings.paper_size);
       setPrintMarginMm(layoutSettings.print_margin_mm ?? 12);
+      setReportTheme(layoutSettings.report_theme ?? 'GREEN');
+      setReportFont(layoutSettings.report_font ?? 'MODERN');
       setShowClassLedger(layoutSettings.show_class_ledger_in_portal);
       setIdentityFields(
         [...layoutSettings.identity_fields_config].sort(
@@ -153,6 +159,8 @@ export const LayoutSettingPage: React.FC = () => {
         footer_placement: footerPlacement,
         paper_size: paperSize,
         print_margin_mm: Math.max(5, Math.min(35, Number(printMarginMm) || 12)),
+        report_theme: reportTheme,
+        report_font: reportFont,
         show_class_ledger_in_portal: showClassLedger,
       });
       await dataRepository.logActivity(
@@ -509,6 +517,39 @@ export const LayoutSettingPage: React.FC = () => {
                       onChange={(e) => setPrintMarginMm(Number(e.target.value))}
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Desain / Tema Warna Rapor
+                    </label>
+                    <select
+                      value={reportTheme}
+                      onChange={(e) => setReportTheme(e.target.value as ReportDesignTheme)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    >
+                      <option value="GREEN">Hijau Islami (Standar WHI)</option>
+                      <option value="MONOCHROME">Hitam Putih (Formal / Monokrom)</option>
+                      <option value="NAVY">Biru Klasik (Navy)</option>
+                      <option value="GOLD">Emas Elegan (Coklat Klasik)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Jenis Font Cetak Rapor
+                    </label>
+                    <select
+                      value={reportFont}
+                      onChange={(e) => setReportFont(e.target.value as ReportFontFamily)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    >
+                      <option value="MODERN">Modern (Plus Jakarta Sans)</option>
+                      <option value="TIMES">Times New Roman</option>
+                      <option value="CAMBRIA">Cambria</option>
+                      <option value="BOOK_ANTIQUE">Book Antiqua (Klasik)</option>
+                    </select>
                   </div>
                 </div>
               </div>

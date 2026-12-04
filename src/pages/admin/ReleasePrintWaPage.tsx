@@ -7,6 +7,7 @@ import {
   MessageCircle,
   Plus,
   Printer,
+  Search,
   Send,
   Settings2,
   X,
@@ -56,6 +57,7 @@ export const ReleasePrintWaPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<ReleaseTab>('status');
   const [selectedClassId, setSelectedClassId] = useState('');
+  const [printStudentSearch, setPrintStudentSearch] = useState('');
   const [bulkStatusCode, setBulkStatusCode] = useState('TERBIT');
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -999,13 +1001,47 @@ export const ReleasePrintWaPage: React.FC = () => {
                   </div>
                 </div>
 
+                <div className="relative mb-2">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={printStudentSearch}
+                    onChange={(e) => setPrintStudentSearch(e.target.value)}
+                    placeholder="Cari nama atau NIS santri di kelas ini..."
+                    className="w-full rounded-lg border border-slate-200 pl-8 pr-8 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-whi-primary"
+                  />
+                  {printStudentSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setPrintStudentSearch('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      title="Bersihkan pencarian"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
                 <div className="max-h-64 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
-                  {activeStudents.length === 0 ? (
-                    <p className="p-4 text-xs text-slate-500 text-center">
-                      Belum ada santri aktif di kelas ini.
-                    </p>
-                  ) : (
-                    activeStudents.map((st) => {
+                  {(() => {
+                    const q = printStudentSearch.trim().toLowerCase();
+                    const filteredPrintStudents = q
+                      ? activeStudents.filter(
+                          (s) =>
+                            s.full_name.toLowerCase().includes(q) ||
+                            s.nis.toLowerCase().includes(q)
+                        )
+                      : activeStudents;
+                    if (filteredPrintStudents.length === 0) {
+                      return (
+                        <p className="p-4 text-xs text-slate-500 text-center">
+                          {activeStudents.length === 0
+                            ? 'Belum ada santri aktif di kelas ini.'
+                            : 'Santri tidak ditemukan sesuai kata kunci pencarian.'}
+                        </p>
+                      );
+                    }
+                    return filteredPrintStudents.map((st) => {
                       const isResidu = residuIds.has(st.id);
                       const checked = !isResidu && selectedPrintStudentIds.includes(st.id);
                       return (
@@ -1041,8 +1077,8 @@ export const ReleasePrintWaPage: React.FC = () => {
                           <span className="font-mono text-slate-500">{st.nis}</span>
                         </label>
                       );
-                    })
-                  )}
+                    });
+                  })()}
                 </div>
               </div>
             </div>

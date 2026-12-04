@@ -241,6 +241,9 @@ export interface TargetAspectConfig {
   sort_order: number;
 }
 
+export type ReportDesignTheme = 'GREEN' | 'MONOCHROME' | 'NAVY' | 'GOLD';
+export type ReportFontFamily = 'MODERN' | 'TIMES' | 'CAMBRIA' | 'BOOK_ANTIQUE';
+
 export interface LayoutSettings extends BaseTimestamps {
   id: string;
   kop_image_ref: string | null;
@@ -249,6 +252,8 @@ export interface LayoutSettings extends BaseTimestamps {
   footer_placement: FooterPlacement;
   paper_size: PaperSize;
   print_margin_mm: number;
+  report_theme?: ReportDesignTheme;
+  report_font?: ReportFontFamily;
   show_class_ledger_in_portal: boolean;
   show_cover_in_portal?: boolean;
   show_identity_in_portal?: boolean;

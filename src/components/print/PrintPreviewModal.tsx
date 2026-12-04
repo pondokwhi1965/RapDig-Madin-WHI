@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Download, FileText, X, ZoomIn, ZoomOut } from 'lucide-react';
-import { exportReportSheetsToPdf } from '../../utils/pdfExporter';
+import { Download, FileArchive, FileText, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { exportReportBatchToZip, exportReportSheetsToPdf } from '../../utils/pdfExporter';
 import { getReportStyleClasses } from '../../utils/reportStyleHelper';
 import type {
   AcademicPeriod,
@@ -66,6 +66,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
     layoutSettings?.paper_size ?? 'A4'
   );
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [downloadingZip, setDownloadingZip] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<{ current: number; total: number } | null>(null);
   const sheetsContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -146,9 +147,9 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
 
           <button
             type="button"
-            disabled={downloadingPdf || targetStudents.length === 0}
+            disabled={downloadingPdf || downloadingZip || targetStudents.length === 0}
             onClick={async () => {
-              if (!sheetsContainerRef.current || downloadingPdf) return;
+              if (!sheetsContainerRef.current || downloadingPdf || downloadingZip) return;
               setDownloadingPdf(true);
               setDownloadProgress(null);
               try {
@@ -176,9 +177,47 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                 ? downloadProgress
                   ? `Mengunduh (${downloadProgress.current}/${downloadProgress.total})...`
                   : 'Mengunduh...'
-                : 'Unduh'}
+                : targetStudents.length > 1
+                  ? 'Unduh PDF'
+                  : 'Unduh'}
             </span>
           </button>
+
+          {targetStudents.length > 1 && (
+            <button
+              type="button"
+              disabled={downloadingPdf || downloadingZip}
+              onClick={async () => {
+                if (!sheetsContainerRef.current || downloadingPdf || downloadingZip) return;
+                setDownloadingZip(true);
+                setDownloadProgress(null);
+                try {
+                  await exportReportBatchToZip(
+                    sheetsContainerRef.current,
+                    `Paket_Rapor_${targetStudents.length}_Santri.zip`,
+                    {
+                      paperSize: selectedPaperSize,
+                      onProgress: (current, total) => setDownloadProgress({ current, total }),
+                    }
+                  );
+                } finally {
+                  setDownloadingZip(false);
+                  setDownloadProgress(null);
+                }
+              }}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 disabled:opacity-60 text-[#0f4624] text-xs sm:text-sm font-bold shadow-xs"
+              title="Unduh 1 file PDF terpisah untuk setiap santri dalam format ZIP"
+            >
+              <FileArchive className="w-4 h-4 text-whi-primary" />
+              <span>
+                {downloadingZip
+                  ? downloadProgress
+                    ? `ZIP (${downloadProgress.current}/${downloadProgress.total})...`
+                    : 'Membuat ZIP...'
+                  : 'Unduh ZIP'}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -204,9 +243,18 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
         {targetStudents.map((student, sIdx) => {
           const cls = classMap.get(student.class_id) ?? null;
           const classSubjects = subjects.filter((s) => s.class_id === student.class_id);
+          const safeName = student.full_name
+            .replace(/[^a-zA-Z0-9\s]/g, '')
+            .trim()
+            .replace(/\s+/g, '_');
 
           return (
-            <React.Fragment key={student.id}>
+            <div
+              key={student.id}
+              data-student-group={student.id}
+              data-student-filename={`Rapor_${student.nis}_${safeName}.pdf`}
+              className="space-y-8 print:space-y-0"
+            >
               {targetStudents.length > 1 && (
                 <div className="no-print flex items-center justify-between px-3 py-1.5 rounded-lg bg-white/10 text-emerald-100 text-xs font-semibold">
                   <span>
@@ -263,7 +311,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                     />
                   );
                 })}
-            </React.Fragment>
+            </div>
           );
         })}
         </div>

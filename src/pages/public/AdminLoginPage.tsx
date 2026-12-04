@@ -45,13 +45,17 @@ export const AdminLoginPage: React.FC = () => {
 
   return (
     <div
-      className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#f6fbf6] via-[#f0f5f0] to-[#e8f4e8] flex flex-col justify-center items-center px-4 py-10 bg-cover bg-center"
+      className="relative min-h-screen overflow-hidden flex flex-col justify-center items-center px-4 py-10 bg-cover bg-center"
       style={
         showCustomBg && bgDataUrl
           ? {
               backgroundImage: `linear-gradient(rgba(10, 54, 26, 0.55), rgba(10, 54, 26, 0.55)), url(${bgDataUrl})`,
             }
-          : undefined
+          : {
+              backgroundImage:
+                'radial-gradient(rgba(27, 126, 60, 0.09) 1.25px, transparent 1.25px), linear-gradient(135deg, #f6fbf6 0%, #ebf5ec 52%, #dff0e2 100%)',
+              backgroundSize: '22px 22px, 100% 100%',
+            }
       }
     >
       {/* Dekorasi lembut Eco-Santri (GPU-friendly) */}

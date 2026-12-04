@@ -4,7 +4,7 @@ import { BookOpenCheck, LogIn } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 
 export const PublicHeader: React.FC = () => {
-  const { institution, logoDataUrl } = useAppData();
+  const { appSettings, logoDataUrl } = useAppData();
   const location = useLocation();
   const isHomePage = location.pathname === '/';
 
@@ -23,15 +23,12 @@ export const PublicHeader: React.FC = () => {
               <BookOpenCheck className="w-6 h-6 text-white" />
             </div>
           )}
-          <div className="min-w-0">
-            <p className="font-extrabold text-sm sm:text-base tracking-tight truncate">
-              Rapor Digital
+          <div className="min-w-0 leading-tight">
+            <p className="font-extrabold text-lg sm:text-xl tracking-tight truncate">
+              {appSettings?.app_name || 'Rapor Digital'}
             </p>
-            <p className="text-xs text-[#c8ffcb] truncate uppercase">
-              {(institution?.school_name ?? 'MADRASAH DINIYAH PP. WAHYU HIDAYATUL ISLAM').replace(
-                /PONDOK PESANTREN/gi,
-                'PP.'
-              )}
+            <p className="text-xs sm:text-sm font-semibold text-[#c8ffcb] tracking-wide truncate">
+              MyWHI
             </p>
           </div>
         </Link>
@@ -42,7 +39,7 @@ export const PublicHeader: React.FC = () => {
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#84d325] hover:bg-[#a6f94b] text-[#0f2000] text-xs sm:text-sm font-bold transition-all duration-200 hover:-translate-y-0.5 shrink-0 shadow-xs"
           >
             <LogIn className="w-4 h-4" />
-            <span>Login Admin</span>
+            <span>Login</span>
           </Link>
         )}
       </div>

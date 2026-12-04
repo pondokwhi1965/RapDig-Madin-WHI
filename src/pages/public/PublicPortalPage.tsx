@@ -361,13 +361,17 @@ export const PublicPortalPage: React.FC = () => {
 
   return (
     <div
-      className="min-h-screen flex flex-col bg-gradient-to-br from-[#f6fbf6] via-[#f0f5f0] to-[#e8f4e8] bg-cover bg-center bg-fixed"
+      className="min-h-screen flex flex-col bg-cover bg-center bg-fixed"
       style={
         showCustomBg && bgDataUrl
           ? {
               backgroundImage: `linear-gradient(rgba(10, 54, 26, 0.45), rgba(10, 54, 26, 0.45)), url(${bgDataUrl})`,
             }
-          : undefined
+          : {
+              backgroundImage:
+                'radial-gradient(rgba(27, 126, 60, 0.09) 1.25px, transparent 1.25px), linear-gradient(135deg, #f6fbf6 0%, #ebf5ec 52%, #dff0e2 100%)',
+              backgroundSize: '22px 22px, 100% 100%',
+            }
       }
     >
       <div className="no-print">

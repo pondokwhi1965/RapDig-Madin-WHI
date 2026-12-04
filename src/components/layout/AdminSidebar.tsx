@@ -91,9 +91,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
               <BookOpenCheck className="w-5 h-5 text-white" />
             </div>
           )}
-          <div className="min-w-0">
-            <p className="font-extrabold text-sm tracking-tight truncate">
+          <div className="min-w-0 leading-tight">
+            <p className="font-extrabold text-lg tracking-tight truncate">
               {appSettings?.app_name || 'Rapor Digital'}
+            </p>
+            <p className="text-xs font-semibold text-[#c8ffcb] tracking-wide truncate">
+              MyWHI
             </p>
           </div>
         </div>

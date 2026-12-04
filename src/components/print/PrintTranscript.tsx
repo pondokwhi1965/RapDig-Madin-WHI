@@ -100,7 +100,7 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
   const transcriptSigners = qrSigners
     .filter((q) => q.is_active && q.show_on_transcript_page)
     .sort((a, b) => a.sort_order - b.sort_order)
-    .slice(0, 3);
+    .slice(0, 5);
 
   const showFooter = isPortalView
     ? (layoutSettings?.footer_placement.portal ?? true)
@@ -404,7 +404,7 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
         )}
       </div>
 
-      {/* Blok Pengesahan Rapor (1 / 2 / 3 Penandatangan) */}
+      {/* Blok Pengesahan Rapor (1–5 Penandatangan) */}
       {transcriptSigners.length > 0 && (
         <div className="pt-2 break-inside-avoid">
           <div
@@ -413,7 +413,11 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                 ? 'flex justify-end pr-4'
                 : transcriptSigners.length === 2
                   ? 'grid grid-cols-2 gap-6 items-start'
-                  : 'grid grid-cols-3 gap-4 items-start'
+                  : transcriptSigners.length === 3
+                    ? 'grid grid-cols-3 gap-4 items-start'
+                    : transcriptSigners.length === 4
+                      ? 'grid grid-cols-4 gap-3 items-start'
+                      : 'grid grid-cols-5 gap-2 items-start'
             }
           >
             {transcriptSigners.map((signer) => (

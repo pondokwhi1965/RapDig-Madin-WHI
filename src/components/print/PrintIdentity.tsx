@@ -169,10 +169,14 @@ export const PrintIdentity: React.FC<PrintIdentityProps> = ({
                 ? 'flex justify-end pr-4 pt-2'
                 : identitySigners.length === 2
                   ? 'grid grid-cols-2 gap-6 items-start pt-2'
-                  : 'grid grid-cols-3 gap-4 items-start pt-2'
+                  : identitySigners.length === 3
+                    ? 'grid grid-cols-3 gap-4 items-start pt-2'
+                    : identitySigners.length === 4
+                      ? 'grid grid-cols-4 gap-3 items-start pt-2'
+                      : 'grid grid-cols-5 gap-2 items-start pt-2'
             }
           >
-            {identitySigners.slice(0, 3).map((signer) => (
+            {identitySigners.slice(0, 5).map((signer) => (
               <QrSignerBlock key={signer.id} signer={signer} size={82} />
             ))}
           </div>

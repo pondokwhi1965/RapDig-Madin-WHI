@@ -233,8 +233,18 @@ export const LayoutSettingPage: React.FC = () => {
       const otherTranscriptCount = qrSigners.filter(
         (q) => q.id !== editingSigner?.id && q.is_active && q.show_on_transcript_page
       ).length;
-      if (otherTranscriptCount >= 3) {
-        setError('Maksimal 3 penandatangan aktif untuk Lembar Nilai / Transkrip.');
+      if (otherTranscriptCount >= 5) {
+        setError('Maksimal 5 penandatangan aktif untuk Lembar Nilai / Transkrip.');
+        return;
+      }
+    }
+
+    if (signerActive && showOnIdentity) {
+      const otherIdentityCount = qrSigners.filter(
+        (q) => q.id !== editingSigner?.id && q.is_active && q.show_on_identity_page
+      ).length;
+      if (otherIdentityCount >= 5) {
+        setError('Maksimal 5 penandatangan aktif untuk Halaman Identitas.');
         return;
       }
     }
@@ -651,10 +661,10 @@ export const LayoutSettingPage: React.FC = () => {
             <div className="bg-white rounded-xl border border-emerald-100 p-4 space-y-2">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-whi-dark uppercase">
-                  Penandatangan Transkrip Nilai (1–3 Orang)
+                  Penandatangan Transkrip Nilai (1–5 Orang)
                 </p>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-whi-primary text-[11px] font-semibold">
-                  {qrSigners.filter((q) => q.is_active && q.show_on_transcript_page).slice(0, 3).length} / 3 Aktif
+                  {qrSigners.filter((q) => q.is_active && q.show_on_transcript_page).slice(0, 5).length} / 5 Aktif
                 </span>
               </div>
               {qrSigners.filter((q) => q.is_active && q.show_on_transcript_page).length === 0 ? (
@@ -664,7 +674,7 @@ export const LayoutSettingPage: React.FC = () => {
                   {qrSigners
                     .filter((q) => q.is_active && q.show_on_transcript_page)
                     .sort((a, b) => a.sort_order - b.sort_order)
-                    .slice(0, 3)
+                    .slice(0, 5)
                     .map((q, i) => (
                       <div key={q.id} className="flex items-center justify-between text-xs bg-slate-50 rounded-lg px-2.5 py-1.5">
                         <span className="font-medium text-slate-800 truncate">
@@ -685,7 +695,7 @@ export const LayoutSettingPage: React.FC = () => {
                   Penandatangan Halaman Identitas
                 </p>
                 <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[11px] font-semibold">
-                  {qrSigners.filter((q) => q.is_active && q.show_on_identity_page).slice(0, 3).length} Aktif
+                  {qrSigners.filter((q) => q.is_active && q.show_on_identity_page).slice(0, 5).length} / 5 Aktif
                 </span>
               </div>
               {qrSigners.filter((q) => q.is_active && q.show_on_identity_page).length === 0 ? (
@@ -695,7 +705,7 @@ export const LayoutSettingPage: React.FC = () => {
                   {qrSigners
                     .filter((q) => q.is_active && q.show_on_identity_page)
                     .sort((a, b) => a.sort_order - b.sort_order)
-                    .slice(0, 3)
+                    .slice(0, 5)
                     .map((q, i) => (
                       <div key={q.id} className="flex items-center justify-between text-xs bg-slate-50 rounded-lg px-2.5 py-1.5">
                         <span className="font-medium text-slate-800 truncate">

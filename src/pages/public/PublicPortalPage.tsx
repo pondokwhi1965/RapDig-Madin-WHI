@@ -76,6 +76,10 @@ export const PublicPortalPage: React.FC = () => {
   const [selectedPaperSize, setSelectedPaperSize] = useState<PaperSize>(
     layoutSettings?.paper_size ?? 'A4'
   );
+  const portalContainerRef = useRef<HTMLDivElement | null>(null);
+  const [fitScale, setFitScale] = useState<number>(1);
+  const [sheetsHeight, setSheetsHeight] = useState<number>(0);
+
   useEffect(() => {
     setSelectedPaperSize(layoutSettings?.paper_size ?? 'A4');
   }, [layoutSettings?.paper_size]);
@@ -385,6 +389,32 @@ export const PublicPortalPage: React.FC = () => {
         (r) => r.period_id === activePeriod.id && r.student_id === verifiedStudent.id
       ) ?? null
       : null;
+
+  useEffect(() => {
+    const container = portalContainerRef.current;
+    const sheets = portalSheetsRef.current;
+    if (!container || !sheets || !verifiedStudent) return;
+
+    const paperPx = selectedPaperSize === 'F4' ? 813 : 794;
+    const updateMetrics = () => {
+      const style = window.getComputedStyle(container);
+      const padX =
+        (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+      const availWidth = Math.max(240, container.clientWidth - padX);
+      setFitScale(Math.min(1, availWidth / paperPx));
+      setSheetsHeight(sheets.scrollHeight);
+    };
+
+    updateMetrics();
+    const ro = new ResizeObserver(updateMetrics);
+    ro.observe(container);
+    ro.observe(sheets);
+    window.addEventListener('resize', updateMetrics);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', updateMetrics);
+    };
+  }, [verifiedStudent, selectedPaperSize, layoutSettings, verifiedRecord]);
 
   const statusCode = verifiedRecord?.release_status_code ?? 'TERBIT';
   const statusMaster =
@@ -893,16 +923,31 @@ export const PublicPortalPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="overflow-auto rounded-2xl bg-slate-100 border border-emerald-100 p-3 sm:p-6 shadow-inner">
-                  <div
-                    ref={portalSheetsRef}
-                    className={`space-y-6 mx-auto ${getReportStyleClasses(layoutSettings)}`}
-                    style={{
-                      width: selectedPaperSize === 'F4' ? '215mm' : '210mm',
-                      minWidth: selectedPaperSize === 'F4' ? '215mm' : '210mm',
-                      zoom: portalZoomPct / 100,
-                    }}
-                  >
+                <div
+                  ref={portalContainerRef}
+                  className="overflow-x-auto rounded-2xl bg-slate-100 border border-emerald-100 p-2.5 sm:p-6 shadow-inner"
+                >
+                  {(() => {
+                    const paperWidthPx = selectedPaperSize === 'F4' ? 813 : 794;
+                    const effectiveScale = fitScale * (portalZoomPct / 100);
+                    return (
+                      <div
+                        className="mx-auto overflow-hidden"
+                        style={{
+                          width: `${Math.round(paperWidthPx * effectiveScale)}px`,
+                          height: sheetsHeight > 0 ? `${Math.ceil(sheetsHeight * effectiveScale)}px` : 'auto',
+                        }}
+                      >
+                        <div
+                          ref={portalSheetsRef}
+                          className={`space-y-6 ${getReportStyleClasses(layoutSettings)}`}
+                          style={{
+                            width: selectedPaperSize === 'F4' ? '215mm' : '210mm',
+                            minWidth: selectedPaperSize === 'F4' ? '215mm' : '210mm',
+                            transform: `scale(${effectiveScale})`,
+                            transformOrigin: 'top left',
+                          }}
+                        >
                     {layoutSettings?.show_cover_in_portal && (
                       <PrintCover
                         student={verifiedStudent}
@@ -941,7 +986,10 @@ export const PublicPortalPage: React.FC = () => {
                         isPortalView={true}
                       />
                     )}
-                  </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             ) : isVerifiedResidu ? (

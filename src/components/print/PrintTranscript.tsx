@@ -141,8 +141,8 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
         </p>
       </div>
 
-      {/* Biodata Ringkas Santri */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-y-2 gap-x-6 text-xs bg-whi-soft/50 border border-emerald-200 rounded-lg p-3.5">
+      {/* Biodata Ringkas Santri (selalu 2 kolom konsisten mode desktop pada kertas A4) */}
+      <div className="flex flex-row items-start justify-between gap-y-2 gap-x-6 text-xs bg-whi-soft/50 border border-emerald-200 rounded-lg p-3.5">
         <div className="flex-1 min-w-0 space-y-1.5">
           <div className="flex items-start">
             <span className="w-28 shrink-0 font-semibold text-slate-600">Nama Santri</span>
@@ -163,7 +163,7 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
           </div>
         </div>
 
-        <div className="sm:w-64 shrink-0 space-y-1.5">
+        <div className="w-64 shrink-0 space-y-1.5">
           <div className="flex items-center">
             <span className="w-28 shrink-0 font-semibold text-slate-600">Kelas</span>
             <span className="mr-2 shrink-0">:</span>

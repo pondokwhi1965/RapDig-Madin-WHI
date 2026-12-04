@@ -1,6 +1,5 @@
 import {
   collection,
-  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -885,10 +884,49 @@ export class CloudRepository implements IDataRepository {
 
   async saveImageAsset(key: string, dataUrl: string): Promise<string> {
     this.assetCache.set(key, dataUrl);
-    await setDoc(doc(this.db, ASSETS_COLLECTION, key), {
-      dataUrl,
-      updated_at: new Date().toISOString(),
+    const CHUNK_SIZE = 500_000;
+    const now = new Date().toISOString();
+
+    // Hapus chunk lama jika sebelumnya tersimpan dalam banyak potongan
+    const prevMeta = await getDoc(doc(this.db, ASSETS_COLLECTION, key));
+    const prevChunks = Number(prevMeta.data()?.chunkCount ?? 0);
+
+    if (dataUrl.length <= CHUNK_SIZE) {
+      const batch = writeBatch(this.db);
+      batch.set(doc(this.db, ASSETS_COLLECTION, key), {
+        dataUrl,
+        chunkCount: 0,
+        updated_at: now,
+      });
+      for (let i = 0; i < prevChunks; i += 1) {
+        batch.delete(doc(this.db, ASSETS_COLLECTION, `${key}__chunk_${i}`));
+      }
+      await batch.commit();
+      return key;
+    }
+
+    // Pecah ke beberapa dokumen <= 500 KB agar tidak melampaui batas 1 MiB per dokumen Firestore
+    const chunks: string[] = [];
+    for (let offset = 0; offset < dataUrl.length; offset += CHUNK_SIZE) {
+      chunks.push(dataUrl.slice(offset, offset + CHUNK_SIZE));
+    }
+
+    const batch = writeBatch(this.db);
+    batch.set(doc(this.db, ASSETS_COLLECTION, key), {
+      dataUrl: null,
+      chunkCount: chunks.length,
+      updated_at: now,
     });
+    chunks.forEach((part, idx) => {
+      batch.set(doc(this.db, ASSETS_COLLECTION, `${key}__chunk_${idx}`), {
+        index: idx,
+        part,
+      });
+    });
+    for (let i = chunks.length; i < prevChunks; i += 1) {
+      batch.delete(doc(this.db, ASSETS_COLLECTION, `${key}__chunk_${i}`));
+    }
+    await batch.commit();
     return key;
   }
 
@@ -897,16 +935,41 @@ export class CloudRepository implements IDataRepository {
     if (cached !== undefined) return cached;
     const snap = await getDoc(doc(this.db, ASSETS_COLLECTION, key));
     if (!snap.exists()) return null;
-    const dataUrl = (snap.data()?.dataUrl as string | undefined) ?? null;
-    if (dataUrl) {
-      this.assetCache.set(key, dataUrl);
+
+    const data = snap.data();
+    const chunkCount = Number(data?.chunkCount ?? 0);
+    let resolved: string | null = null;
+
+    if (chunkCount > 0) {
+      const chunkSnaps = await Promise.all(
+        Array.from({ length: chunkCount }, (_, idx) =>
+          getDoc(doc(this.db, ASSETS_COLLECTION, `${key}__chunk_${idx}`))
+        )
+      );
+      const parts = chunkSnaps.map((s) => (s.exists() ? String(s.data()?.part ?? '') : ''));
+      if (parts.every((p) => p.length > 0)) {
+        resolved = parts.join('');
+      }
+    } else {
+      resolved = (data?.dataUrl as string | undefined) ?? null;
     }
-    return dataUrl;
+
+    if (resolved) {
+      this.assetCache.set(key, resolved);
+    }
+    return resolved;
   }
 
   async deleteImageAsset(key: string): Promise<void> {
     this.assetCache.delete(key);
-    await deleteDoc(doc(this.db, ASSETS_COLLECTION, key));
+    const snap = await getDoc(doc(this.db, ASSETS_COLLECTION, key));
+    const chunkCount = snap.exists() ? Number(snap.data()?.chunkCount ?? 0) : 0;
+    const batch = writeBatch(this.db);
+    batch.delete(doc(this.db, ASSETS_COLLECTION, key));
+    for (let i = 0; i < chunkCount; i += 1) {
+      batch.delete(doc(this.db, ASSETS_COLLECTION, `${key}__chunk_${i}`));
+    }
+    await batch.commit();
   }
 
   private getCategoryEntities(category: BackupCategory): EntityName[] {

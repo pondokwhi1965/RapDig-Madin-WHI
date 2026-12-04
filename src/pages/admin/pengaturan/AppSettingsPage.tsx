@@ -93,36 +93,94 @@ export const AppSettingsPage: React.FC = () => {
     }
   };
 
+  const optimizeBgDataUrl = (rawDataUrl: string): Promise<string> =>
+    new Promise((resolve) => {
+      if (rawDataUrl.length <= 750_000) {
+        resolve(rawDataUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1920;
+          const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * ratio));
+          canvas.height = Math.max(1, Math.round(img.height * ratio));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(rawDataUrl);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const compressed = canvas.toDataURL('image/jpeg', 0.88);
+          resolve(compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
+        } catch {
+          resolve(rawDataUrl);
+        }
+      };
+      img.onerror = () => resolve(rawDataUrl);
+      img.src = rawDataUrl;
+    });
+
   const handleUploadBg = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null);
     setFeedback(null);
+
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setError('Format foto background harus PNG, JPG, atau WebP.');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError('Ukuran foto background maksimal 10 MB.');
+      e.target.value = '';
+      return;
+    }
+
+    setSaving(true);
     const reader = new FileReader();
     reader.onload = async () => {
-      const dataUrl = String(reader.result ?? '');
-      if (!dataUrl) return;
-      const assetKey = 'app-custom-bg-photo';
-      await dataRepository.saveImageAsset(assetKey, dataUrl);
-      const nextTarget = bgTarget === 'NONE' ? 'BOTH' : bgTarget;
-      if (appSettings) {
-        await dataRepository.update('app_settings', appSettings.id, {
-          bg_image_ref: assetKey,
-          bg_target: nextTarget,
-        });
-      } else {
-        await dataRepository.create('app_settings', {
-          app_name: appName.trim() || 'Rapor Digital',
-          app_subtitle: appSubtitle.trim() || 'Madin PP. Wahyu Hidayatul Islam',
-          secretariat_wa: secretariatWa,
-          bg_image_ref: assetKey,
-          bg_target: nextTarget,
-        });
+      try {
+        const rawDataUrl = String(reader.result ?? '');
+        if (!rawDataUrl) return;
+        const dataUrl = await optimizeBgDataUrl(rawDataUrl);
+        const assetKey = 'app-custom-bg-photo';
+        await dataRepository.saveImageAsset(assetKey, dataUrl);
+        const nextTarget = bgTarget === 'NONE' ? 'BOTH' : bgTarget;
+        if (appSettings) {
+          await dataRepository.update('app_settings', appSettings.id, {
+            bg_image_ref: assetKey,
+            bg_target: nextTarget,
+          });
+        } else {
+          await dataRepository.create('app_settings', {
+            app_name: appName.trim() || 'Rapor Digital',
+            app_subtitle: appSubtitle.trim() || 'Madin PP. Wahyu Hidayatul Islam',
+            secretariat_wa: secretariatWa,
+            bg_image_ref: assetKey,
+            bg_target: nextTarget,
+          });
+        }
+        setBgTarget(nextTarget);
+        await dataRepository.logActivity('UPLOAD_APP_BG', 'Mengunggah foto background aplikasi.');
+        setFeedback('Foto background berhasil disimpan ke database.');
+        await refresh();
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? `Gagal menyimpan foto background: ${err.message}`
+            : 'Gagal menyimpan foto background ke database.'
+        );
+      } finally {
+        setSaving(false);
       }
-      setBgTarget(nextTarget);
-      await dataRepository.logActivity('UPLOAD_APP_BG', 'Mengunggah foto background aplikasi.');
-      setFeedback('Foto background berhasil diunggah.');
-      await refresh();
+    };
+    reader.onerror = () => {
+      setSaving(false);
+      setError('Gagal membaca file gambar.');
     };
     reader.readAsDataURL(file);
     e.target.value = '';
@@ -516,7 +574,7 @@ export const AppSettingsPage: React.FC = () => {
             <div>
               <h2 className="text-sm font-bold text-slate-900">Upload Background Foto</h2>
               <p className="text-xs text-slate-500">
-                Terapkan foto latar belakang kustom ke Halaman Login, Portal Wali Santri, atau Keduanya.
+                Terapkan foto latar belakang kustom ke Halaman Login, Portal Wali Santri, atau Keduanya (PNG, JPG, WebP — maks. 10 MB).
               </p>
             </div>
             <div className="flex items-center gap-2">

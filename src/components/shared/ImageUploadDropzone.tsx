@@ -26,8 +26,8 @@ export const ImageUploadDropzone: React.FC<ImageUploadDropzoneProps> = ({
       setError('Format gambar harus PNG, JPG, atau WebP.');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Ukuran gambar maksimal 5 MB.');
+    if (file.size > 10 * 1024 * 1024) {
+      setError('Ukuran gambar maksimal 10 MB.');
       return;
     }
     const reader = new FileReader();
@@ -100,7 +100,7 @@ export const ImageUploadDropzone: React.FC<ImageUploadDropzoneProps> = ({
           <p className="text-xs font-semibold text-slate-700">
             Klik atau seret gambar ke sini
           </p>
-          <p className="text-[11px] text-slate-400 mt-0.5">PNG, JPG, WebP (maks. 5 MB)</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">PNG, JPG, WebP (maks. 10 MB)</p>
         </div>
       )}
 

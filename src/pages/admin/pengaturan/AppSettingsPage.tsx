@@ -320,8 +320,8 @@ export const AppSettingsPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex flex-wrap items-center justify-center gap-2.5">
-            <span className="text-xs text-slate-500 font-medium">dibuat dan dikelola oleh :</span>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-2.5">
+            <span className="text-xs text-slate-500 font-medium italic">dibuat dan dikelola oleh</span>
             <img
               src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
               alt="Logo Sekretariat"

@@ -236,15 +236,15 @@ export const PublicPortalPage: React.FC = () => {
     classActiveStudents.find((s) => s.id === selectedStudentId)?.full_name ?? '[Nama Santri]';
   const forgotNisWaUrl = secretariatWa
     ? buildWhatsappUrl(
-        secretariatWa,
-        `Halo Admin Sekretariat, saya ingin tanya NIS atas nama ${selectedStudentName} kelas ${selectedClassName}`
-      )
+      secretariatWa,
+      `Halo Admin Sekretariat, saya ingin tanya NIS atas nama ${selectedStudentName} kelas ${selectedClassName}`
+    )
     : '';
   const generalHelpWaUrl = secretariatWa
     ? buildWhatsappUrl(
-        secretariatWa,
-        `Halo Admin Sekretariat, saya mengalami kendala saat mengecek Rapor Digital.`
-      )
+      secretariatWa,
+      `Halo Admin Sekretariat, saya mengalami kendala saat mengecek Rapor Digital.`
+    )
     : '';
 
   // Dukungan Deep Link WhatsApp: /?kelas={classId}&nis={nis}
@@ -342,8 +342,8 @@ export const PublicPortalPage: React.FC = () => {
   const verifiedRecord =
     verifiedStudent && activePeriod
       ? reportRecords.find(
-          (r) => r.period_id === activePeriod.id && r.student_id === verifiedStudent.id
-        ) ?? null
+        (r) => r.period_id === activePeriod.id && r.student_id === verifiedStudent.id
+      ) ?? null
       : null;
 
   const statusCode = verifiedRecord?.release_status_code ?? 'TERBIT';
@@ -368,10 +368,10 @@ export const PublicPortalPage: React.FC = () => {
     () =>
       verifiedStudent
         ? students
-            .filter(
-              (s) => s.class_id === verifiedStudent.class_id && s.active_status === 'AKTIF'
-            )
-            .sort((a, b) => a.full_name.localeCompare(b.full_name))
+          .filter(
+            (s) => s.class_id === verifiedStudent.class_id && s.active_status === 'AKTIF'
+          )
+          .sort((a, b) => a.full_name.localeCompare(b.full_name))
         : [],
     [students, verifiedStudent]
   );
@@ -380,9 +380,9 @@ export const PublicPortalPage: React.FC = () => {
     () =>
       verifiedStudent && activePeriod
         ? subjectGrades.filter(
-            (g) =>
-              g.period_id === activePeriod.id && g.class_id === verifiedStudent.class_id
-          )
+          (g) =>
+            g.period_id === activePeriod.id && g.class_id === verifiedStudent.class_id
+        )
         : [],
     [subjectGrades, verifiedStudent, activePeriod]
   );
@@ -405,13 +405,13 @@ export const PublicPortalPage: React.FC = () => {
       style={
         showCustomBg && bgDataUrl
           ? {
-              backgroundImage: `linear-gradient(rgba(10, 54, 26, 0.45), rgba(10, 54, 26, 0.45)), url(${bgDataUrl})`,
-            }
+            backgroundImage: `linear-gradient(rgba(10, 54, 26, 0.45), rgba(10, 54, 26, 0.45)), url(${bgDataUrl})`,
+          }
           : {
-              backgroundImage:
-                'radial-gradient(rgba(27, 126, 60, 0.09) 1.25px, transparent 1.25px), linear-gradient(135deg, #f6fbf6 0%, #ebf5ec 52%, #dff0e2 100%)',
-              backgroundSize: '22px 22px, 100% 100%',
-            }
+            backgroundImage:
+              'radial-gradient(rgba(27, 126, 60, 0.09) 1.25px, transparent 1.25px), linear-gradient(135deg, #f6fbf6 0%, #ebf5ec 52%, #dff0e2 100%)',
+            backgroundSize: '22px 22px, 100% 100%',
+          }
       }
     >
       <div className="no-print">
@@ -481,11 +481,10 @@ export const PublicPortalPage: React.FC = () => {
                     setCheckMethod('MANUAL');
                     setFormError(null);
                   }}
-                  className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
-                    checkMethod === 'MANUAL'
-                      ? 'bg-white text-whi-dark shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all ${checkMethod === 'MANUAL'
+                    ? 'bg-white text-whi-dark shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                    }`}
                 >
                   <Search className="w-4 h-4" />
                   <span>Input Manual</span>
@@ -496,11 +495,10 @@ export const PublicPortalPage: React.FC = () => {
                     setCheckMethod('QR');
                     setFormError(null);
                   }}
-                  className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
-                    checkMethod === 'QR'
-                      ? 'bg-white text-whi-dark shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all ${checkMethod === 'QR'
+                    ? 'bg-white text-whi-dark shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                    }`}
                 >
                   <QrCode className="w-4 h-4" />
                   <span>Scan QR KTS</span>
@@ -558,88 +556,88 @@ export const PublicPortalPage: React.FC = () => {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  1. Pilih Kelas *
-                </label>
-                <select
-                  value={selectedClassId}
-                  onChange={(e) => handleClassChange(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-whi-primary"
-                >
-                  <option value="">-- Pilih Kelas --</option>
-                  {activeClasses.map((cls) => (
-                    <option key={cls.id} value={cls.id}>
-                      {cls.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  2. Pilih Nama Santri *
-                </label>
-                <select
-                  value={selectedStudentId}
-                  disabled={!selectedClassId}
-                  onChange={(e) => {
-                    setSelectedStudentId(e.target.value);
-                    setFormError(null);
-                  }}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white disabled:bg-slate-50 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-whi-primary"
-                >
-                  <option value="">
-                    {!selectedClassId
-                      ? '-- Pilih kelas terlebih dahulu --'
-                      : classActiveStudents.length === 0
-                        ? '-- Belum ada santri aktif di kelas ini --'
-                        : '-- Pilih Nama Santri --'}
-                  </option>
-                  {classActiveStudents.map((st) => (
-                    <option key={st.id} value={st.id}>
-                      {st.full_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    3. Masukkan NIS (8 Digit Angka) *
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    1. Pilih Kelas *
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => setForgotNisOpen(true)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-whi-primary hover:underline"
+                  <select
+                    value={selectedClassId}
+                    onChange={(e) => handleClassChange(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-whi-primary"
                   >
-                    <HelpCircle className="w-3.5 h-3.5" />
-                    <span>Lupa NIS?</span>
-                  </button>
+                    <option value="">-- Pilih Kelas --</option>
+                    {activeClasses.map((cls) => (
+                      <option key={cls.id} value={cls.id}>
+                        {cls.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={8}
-                  value={nisInput}
-                  onChange={(e) => {
-                    setNisInput(e.target.value.replace(/\D/g, ''));
-                    setFormError(null);
-                  }}
-                  placeholder="Contoh: 20250001"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-whi-primary"
-                />
-              </div>
 
-              <button
-                type="submit"
-                disabled={nisLockRemaining > 0}
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold transition-colors shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <Search className="w-4 h-4" />
-                <span>Tampilkan Rapor</span>
-              </button>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    2. Pilih Nama Santri *
+                  </label>
+                  <select
+                    value={selectedStudentId}
+                    disabled={!selectedClassId}
+                    onChange={(e) => {
+                      setSelectedStudentId(e.target.value);
+                      setFormError(null);
+                    }}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white disabled:bg-slate-50 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-whi-primary"
+                  >
+                    <option value="">
+                      {!selectedClassId
+                        ? '-- Pilih kelas terlebih dahulu --'
+                        : classActiveStudents.length === 0
+                          ? '-- Belum ada santri aktif di kelas ini --'
+                          : '-- Pilih Nama Santri --'}
+                    </option>
+                    {classActiveStudents.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      3. Masukkan NIS (8 Digit Angka) *
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setForgotNisOpen(true)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-whi-primary hover:underline"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5" />
+                      <span>Lupa NIS?</span>
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={8}
+                    value={nisInput}
+                    onChange={(e) => {
+                      setNisInput(e.target.value.replace(/\D/g, ''));
+                      setFormError(null);
+                    }}
+                    placeholder="Contoh: 20250001"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-whi-primary"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={nisLockRemaining > 0}
+                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold transition-colors shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Search className="w-4 h-4" />
+                  <span>Tampilkan Rapor</span>
+                </button>
               </form>
             )}
 
@@ -840,22 +838,22 @@ export const PublicPortalPage: React.FC = () => {
             )}
           </div>
         )}
-      </main>
 
-      <footer
-        className={`pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] px-4 text-center text-[11px] no-print ${
-          showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'
-        }`}
-      >
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2">
-          <p className="font-medium italic">dibuat dan dikelola oleh</p>
-          <img
-            src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
-            alt="Logo Sekretariat"
-            className="h-6 sm:h-7 w-auto object-contain"
-          />
-        </div>
-      </footer>
+        <footer
+          className={`mt-4 pb-[env(safe-area-inset-bottom)] px-4 text-center text-[11px] w-full flex justify-center no-print ${
+            showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 mx-auto">
+            <p className="font-medium italic">dibuat dan dikelola oleh</p>
+            <img
+              src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
+              alt="Logo Sekretariat"
+              className="h-6 sm:h-7 w-auto object-contain mx-auto sm:mx-0"
+            />
+          </div>
+        </footer>
+      </main>
 
       {/* Modal Leger Satu Kelas */}
       {verifiedStudent && activePeriod && (

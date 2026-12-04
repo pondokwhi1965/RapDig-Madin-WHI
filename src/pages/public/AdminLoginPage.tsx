@@ -220,16 +220,16 @@ export const AdminLoginPage: React.FC = () => {
       </div>
 
       <footer
-        className={`relative z-10 mt-4 px-4 text-center text-[11px] ${
+        className={`relative z-10 mt-4 px-4 text-center text-[11px] w-full max-w-md mx-auto flex justify-center ${
           showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'
         }`}
       >
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 mx-auto">
           <p className="font-medium italic">dibuat dan dikelola oleh</p>
           <img
             src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
             alt="Logo Sekretariat"
-            className="h-6 sm:h-7 w-auto object-contain"
+            className="h-6 sm:h-7 w-auto object-contain mx-auto sm:mx-0"
           />
         </div>
       </footer>

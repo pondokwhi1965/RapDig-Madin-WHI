@@ -57,6 +57,7 @@ export const ReleasePrintWaPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<ReleaseTab>('status');
   const [selectedClassId, setSelectedClassId] = useState('');
+  const [statusStudentSearch, setStatusStudentSearch] = useState('');
   const [printStudentSearch, setPrintStudentSearch] = useState('');
   const [bulkStatusCode, setBulkStatusCode] = useState('TERBIT');
   const [saving, setSaving] = useState(false);
@@ -463,17 +464,17 @@ export const ReleasePrintWaPage: React.FC = () => {
       {/* TAB 1: STATUS TAYANG RAPOR */}
       {activeTab === 'status' && (
         <div className="space-y-6 no-print">
-          {/* Penerapan Massal & Individu */}
-          <div className="bg-white rounded-xl border border-emerald-100 p-5 shadow-xs space-y-4">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-4 border-b border-slate-100">
+          {/* Penerapan Massal & Pengaturan Portal */}
+          <div className="bg-white rounded-xl border border-emerald-100 p-4 sm:p-5 shadow-xs space-y-3.5">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3.5 border-b border-slate-100">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-slate-600">
-                  Terapkan Massal ke Kelas {currentClass?.name}:
+                <span className="text-xs font-semibold text-slate-600 shrink-0">
+                  Terapkan Massal ({currentClass?.name ?? '-'}):
                 </span>
                 <select
                   value={bulkStatusCode}
                   onChange={(e) => setBulkStatusCode(e.target.value)}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium"
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium min-w-[210px] max-w-xs"
                 >
                   {activeStatuses.map((st) => (
                     <option key={st.code} value={st.code}>
@@ -485,31 +486,41 @@ export const ReleasePrintWaPage: React.FC = () => {
                   type="button"
                   disabled={saving || activeStudents.length === 0}
                   onClick={handleApplyBulkStatus}
-                  className="px-4 py-1.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold disabled:opacity-50"
+                  className="px-3.5 py-1.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold disabled:opacity-50 shrink-0"
                 >
                   Terapkan ke Semua
                 </button>
               </div>
 
-              {isSuperAdmin && (
-                <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer bg-whi-soft px-3 py-1.5 rounded-lg border border-emerald-200">
-                  <input
-                    type="checkbox"
-                    checked={layoutSettings?.show_class_ledger_in_portal ?? true}
-                    onChange={handleTogglePortalLedger}
-                    className="accent-whi-primary"
-                  />
-                  <span>Tampilkan Tombol "Lihat Leger Satu Kelas" di Portal</span>
-                </label>
-              )}
+              {/* Cari nama / NIS santri manual */}
+              <div className="relative w-full lg:w-72 shrink-0">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={statusStudentSearch}
+                  onChange={(e) => setStatusStudentSearch(e.target.value)}
+                  placeholder="Cari nama atau NIS santri..."
+                  className="w-full rounded-lg border border-slate-300 pl-8 pr-8 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary"
+                />
+                {statusStudentSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setStatusStudentSearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    title="Bersihkan pencarian"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
 
             {isSuperAdmin && (
-              <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-3 flex flex-wrap items-center gap-3">
-                <span className="text-xs font-semibold text-[#0f4624]">
-                  Tampilkan Saat Status TERBIT:
+              <div className="bg-emerald-50/50 border border-emerald-200/80 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center gap-2.5">
+                <span className="text-xs font-semibold text-[#0f4624] mr-1">
+                  Tampilkan di Portal saat TERBIT:
                 </span>
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer bg-white px-3 py-1.5 rounded-lg border border-emerald-200">
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer bg-white px-2.5 py-1 rounded-lg border border-emerald-200">
                   <input
                     type="checkbox"
                     checked={layoutSettings?.show_cover_in_portal ?? false}
@@ -520,7 +531,7 @@ export const ReleasePrintWaPage: React.FC = () => {
                   />
                   <span>Cover Rapor</span>
                 </label>
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer bg-white px-3 py-1.5 rounded-lg border border-emerald-200">
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer bg-white px-2.5 py-1 rounded-lg border border-emerald-200">
                   <input
                     type="checkbox"
                     checked={layoutSettings?.show_identity_in_portal ?? false}
@@ -531,7 +542,7 @@ export const ReleasePrintWaPage: React.FC = () => {
                   />
                   <span>Identitas Santri</span>
                 </label>
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer bg-white px-3 py-1.5 rounded-lg border border-emerald-200">
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer bg-white px-2.5 py-1 rounded-lg border border-emerald-200">
                   <input
                     type="checkbox"
                     checked={layoutSettings?.show_transcript_in_portal ?? true}
@@ -541,6 +552,15 @@ export const ReleasePrintWaPage: React.FC = () => {
                     className="accent-whi-primary"
                   />
                   <span>Transkrip Nilai</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer bg-white px-2.5 py-1 rounded-lg border border-emerald-200">
+                  <input
+                    type="checkbox"
+                    checked={layoutSettings?.show_class_ledger_in_portal ?? true}
+                    onChange={handleTogglePortalLedger}
+                    className="accent-whi-primary"
+                  />
+                  <span>Tombol Leger Kelas</span>
                 </label>
               </div>
             )}
@@ -556,14 +576,27 @@ export const ReleasePrintWaPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {activeStudents.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="py-6 text-center text-slate-500">
-                        Belum ada santri aktif di kelas ini.
-                      </td>
-                    </tr>
-                  ) : (
-                    activeStudents.map((st) => {
+                  {(() => {
+                    const q = statusStudentSearch.trim().toLowerCase();
+                    const filteredStatusStudents = q
+                      ? activeStudents.filter(
+                          (s) =>
+                            s.full_name.toLowerCase().includes(q) ||
+                            s.nis.toLowerCase().includes(q)
+                        )
+                      : activeStudents;
+                    if (filteredStatusStudents.length === 0) {
+                      return (
+                        <tr>
+                          <td colSpan={4} className="py-6 text-center text-slate-500">
+                            {activeStudents.length === 0
+                              ? 'Belum ada santri aktif di kelas ini.'
+                              : 'Santri tidak ditemukan sesuai kata kunci pencarian.'}
+                          </td>
+                        </tr>
+                      );
+                    }
+                    return filteredStatusStudents.map((st) => {
                       const rec = getRecordForStudent(st.id);
                       const isResidu = residuIds.has(st.id);
                       const currentCode = rec?.release_status_code ?? 'TERBIT';
@@ -619,8 +652,8 @@ export const ReleasePrintWaPage: React.FC = () => {
                           </td>
                         </tr>
                       );
-                    })
-                  )}
+                    });
+                  })()}
                 </tbody>
               </table>
             </div>

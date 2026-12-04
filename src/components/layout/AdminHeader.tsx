@@ -55,7 +55,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleMobileMenu }) 
         </a>
 
         <div className="hidden md:flex items-center gap-2.5 pl-2.5 border-l border-[#d5e8d8]">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#167a3b] via-[#289c4c] to-[#5cc232] text-white text-xs font-bold flex items-center justify-center shadow-xs ring-2 ring-[#a6f94b]/50">
+          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#0b4722] via-[#116430] to-[#1b7e3c] text-white text-xs font-bold flex items-center justify-center shadow-xs ring-2 ring-[#a6f94b]/40">
             {initials}
           </div>
           <div className="text-left">

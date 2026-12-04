@@ -48,7 +48,7 @@ export const EcoModal: React.FC<EcoModalProps> = ({
       <div
         className={`w-full ${maxWidthClass} eco-modal rounded-2xl overflow-hidden animate-scale-in max-h-[85vh] flex flex-col`}
       >
-        <div className="bg-gradient-to-r from-[#167a3b] via-[#2ea851] to-[#5cc232] text-white px-5 py-4 flex items-center justify-between shrink-0">
+        <div className="bg-gradient-to-r from-[#09351a] via-[#0f5228] to-[#1a7a3b] text-white px-5 py-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             {icon}
             <div className="min-w-0">

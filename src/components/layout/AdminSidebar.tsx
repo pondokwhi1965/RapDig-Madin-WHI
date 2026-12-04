@@ -67,8 +67,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-all duration-200 ${
       isActive
-        ? 'bg-gradient-to-r from-[#289c4c] to-[#5cc232] text-white font-semibold shadow-sm shadow-[#0b3d1e]/25 translate-x-0.5 border border-[#a6f94b]/50'
-        : 'text-emerald-50/90 hover:bg-white/15 hover:text-white hover:translate-x-0.5'
+        ? 'bg-gradient-to-r from-[#116430] to-[#1f8a42] text-white font-semibold shadow-sm shadow-[#05200e]/35 translate-x-0.5 border border-[#84d325]/40'
+        : 'text-emerald-100/85 hover:bg-white/10 hover:text-white hover:translate-x-0.5'
     }`;
 
   const subLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -79,8 +79,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
     }`;
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-gradient-to-b from-[#167a3b] via-[#1f8f47] to-[#2ea851] text-white w-[260px] select-none border-r border-emerald-300/30 shadow-xl">
-      <div className="px-4 py-4 border-b border-white/15 bg-[#115e2d]/35 flex items-center justify-between gap-2">
+    <div className="flex flex-col h-full bg-gradient-to-b from-[#09351a] via-[#0d4723] to-[#146632] text-white w-[260px] select-none border-r border-emerald-900/40 shadow-xl">
+      <div className="px-4 py-4 border-b border-white/10 bg-[#062411]/45 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
             src="/pwa-192x192.png"

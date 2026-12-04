@@ -802,7 +802,7 @@ export const PublicPortalPage: React.FC = () => {
                   href={forgotNisWaUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] text-white text-xs sm:text-sm font-semibold shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] text-white text-xs sm:text-sm font-semibold shadow-xs"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>Tanya NIS ke Sekretariat</span>

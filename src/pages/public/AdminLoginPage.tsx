@@ -113,7 +113,7 @@ export const AdminLoginPage: React.FC = () => {
       />
 
       <div className="relative z-10 w-full max-w-md eco-modal rounded-3xl overflow-hidden animate-fade-up">
-        <div className="bg-gradient-to-br from-[#167a3b] via-[#2ea851] to-[#76cf2e] text-white px-6 py-8 text-center relative">
+        <div className="bg-gradient-to-br from-[#09351a] via-[#0f5228] to-[#1a7a3b] text-white px-6 py-8 text-center relative">
           <img
             src={logoDataUrl || '/logo-lembaga.png'}
             alt="Logo Lembaga"
@@ -211,7 +211,7 @@ export const AdminLoginPage: React.FC = () => {
           <button
             type="submit"
             disabled={submitting || lockRemaining > 0}
-            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] hover:from-[#166a32] hover:to-[#4cb028] text-white text-sm font-bold shadow-md shadow-[#0f4624]/15 transition-all duration-200 hover:-translate-y-0.5 disabled:opacity-60"
+            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] hover:from-[#083518] hover:to-[#156930] text-white text-sm font-bold shadow-md shadow-[#09351a]/20 transition-all duration-200 hover:-translate-y-0.5 disabled:opacity-60"
           >
             <LogIn className="w-4 h-4" />
             <span>{submitting ? 'Memproses...' : 'Masuk ke Panel Admin'}</span>

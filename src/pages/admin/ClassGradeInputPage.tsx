@@ -962,7 +962,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                   <button
                     type="button"
                     onClick={() => recordIoInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] text-white text-xs font-semibold shadow-xs"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] text-white text-xs font-semibold shadow-xs"
                   >
                     <FileUp className="w-4 h-4" />
                     <span>Pilih File Excel / CSV</span>
@@ -1010,7 +1010,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                         type="button"
                         disabled={saving || targetImportPreview.filter((r) => r.validToImport).length === 0}
                         onClick={handleCommitRecordImport}
-                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] text-white text-xs font-semibold disabled:opacity-50"
+                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] text-white text-xs font-semibold disabled:opacity-50"
                       >
                         {saving
                           ? 'Menyimpan...'
@@ -1055,7 +1055,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                         type="button"
                         disabled={saving || textImportPreview.filter((r) => r.validToImport).length === 0}
                         onClick={handleCommitRecordImport}
-                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] text-white text-xs font-semibold disabled:opacity-50"
+                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] text-white text-xs font-semibold disabled:opacity-50"
                       >
                         {saving
                           ? 'Menyimpan...'
@@ -1184,7 +1184,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                           <button
                             type="button"
                             onClick={() => gradeFileInputRef.current?.click()}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] text-white text-xs font-semibold shadow-xs"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] text-white text-xs font-semibold shadow-xs"
                           >
                             <FileUp className="w-4 h-4" />
                             <span>Pilih File Excel / CSV</span>
@@ -1948,7 +1948,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                   type="button"
                   disabled={saving || !isSemester2}
                   onClick={handleSaveDecisions}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#1b7e3c] via-[#289c4c] to-[#5cc232] hover:from-[#0f4624] hover:to-[#229548] text-white text-sm font-semibold shadow-sm transition-all duration-200 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] hover:from-[#0f4624] hover:to-[#229548] text-white text-sm font-semibold shadow-sm transition-all duration-200 disabled:opacity-60"
                 >
                   <Check className="w-4 h-4" />
                   <span>{saving ? 'Menyimpan...' : 'Simpan Keputusan Semester 2'}</span>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { BookOpenCheck } from 'lucide-react';
+import { resolveTextStyle, toCssTextStyle } from '../../constants/reportTypography';
 import type { Institution, LayoutSettings, Student } from '../../types';
 
 interface PrintCoverProps {
@@ -18,6 +19,9 @@ export const PrintCover: React.FC<PrintCoverProps> = ({
   footerDataUrl,
 }) => {
   const showFooter = layoutSettings?.footer_placement.cover ?? true;
+  const typo = layoutSettings?.report_typography;
+  const cssOf = (key: Parameters<typeof resolveTextStyle>[1]) =>
+    toCssTextStyle(resolveTextStyle(typo, key));
 
   return (
     <div className="print-page-sheet border border-emerald-200 rounded-xl p-10 sm:p-14 min-h-[1040px] flex flex-col justify-center items-center text-center bg-white relative">
@@ -38,10 +42,16 @@ export const PrintCover: React.FC<PrintCoverProps> = ({
           </div>
 
           <div className="pt-3 space-y-2">
-            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-[0.25em] text-whi-dark">
+            <h1
+              className="tracking-[0.25em] text-whi-dark leading-tight"
+              style={cssOf('cover_title')}
+            >
               RAPOR
             </h1>
-            <p className="text-lg sm:text-xl font-bold tracking-wider text-whi-primary uppercase">
+            <p
+              className="tracking-wider text-whi-primary uppercase"
+              style={cssOf('cover_subtitle')}
+            >
               LAPORAN HASIL BELAJAR PESERTA DIDIK
             </p>
           </div>
@@ -67,15 +77,21 @@ export const PrintCover: React.FC<PrintCoverProps> = ({
 
               return (
                 <>
-                  <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 uppercase tracking-wide">
+                  <p
+                    className="text-slate-900 uppercase tracking-wide"
+                    style={cssOf('cover_institution_main')}
+                  >
                     {line1}
                   </p>
                   {line2 && (
-                    <p className="text-base sm:text-lg font-bold text-slate-800 uppercase">
+                    <p
+                      className="text-slate-800 uppercase"
+                      style={cssOf('cover_institution_sub')}
+                    >
                       {line2}
                     </p>
                   )}
-                  <div className="pt-1 text-xs text-slate-600 leading-relaxed">
+                  <div className="pt-1 text-slate-600 leading-relaxed" style={cssOf('cover_address')}>
                     <p>{addrLine1}</p>
                     {addrLine2 && <p>{addrLine2}</p>}
                   </div>
@@ -92,7 +108,10 @@ export const PrintCover: React.FC<PrintCoverProps> = ({
               Nama Peserta Didik / Santri
             </p>
             <div className="border-2 border-whi-dark rounded-xl py-3 px-4 bg-whi-soft/40">
-              <p className="text-lg font-extrabold text-slate-900 uppercase tracking-wide">
+              <p
+                className="text-slate-900 uppercase tracking-wide"
+                style={cssOf('cover_student_name')}
+              >
                 {student.full_name}
               </p>
             </div>
@@ -119,10 +138,16 @@ export const PrintCover: React.FC<PrintCoverProps> = ({
               className="max-h-14 mx-auto object-contain mb-2"
             />
           )}
-          <p className="text-sm sm:text-base font-extrabold text-whi-dark uppercase tracking-wide">
+          <p
+            className="text-whi-dark uppercase tracking-wide"
+            style={cssOf('cover_foundation_name')}
+          >
             {institution?.foundation_name ?? 'YAYASAN WAHYU HIDAYATUL ISLAM'}
           </p>
-          <p className="text-xs sm:text-sm font-semibold text-slate-600 uppercase">
+          <p
+            className="text-slate-600 uppercase"
+            style={cssOf('cover_foundation_sk')}
+          >
             {institution?.foundation_sk ??
               'SK KEMENKUMHAM NOMOR AHU-0014475.AH.01.04.TAHUN 2015'}
           </p>

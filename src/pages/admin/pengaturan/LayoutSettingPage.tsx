@@ -17,6 +17,7 @@ import {
   QrCode,
   RotateCcw,
   Trash2,
+  Type,
   UserSquare2,
   X,
 } from 'lucide-react';
@@ -24,6 +25,11 @@ import {
   DEFAULT_IDENTITY_FIELDS_CONFIG,
   DEFAULT_TARGET_ASPECTS_CONFIG,
 } from '../../../constants';
+import {
+  DEFAULT_REPORT_TYPOGRAPHY,
+  mergeReportTypography,
+  TYPOGRAPHY_GROUPS,
+} from '../../../constants/reportTypography';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
 import { ImageUploadDropzone } from '../../../components/shared/ImageUploadDropzone';
@@ -38,10 +44,11 @@ import type {
   QrSigner,
   ReportDesignTheme,
   ReportFontFamily,
+  ReportTypographyConfig,
   TargetAspectConfig,
 } from '../../../types';
 
-type LayoutTab = 'visual' | 'qr' | 'identity' | 'targets';
+type LayoutTab = 'visual' | 'qr' | 'identity' | 'targets' | 'typography';
 
 function sanitizeSlug(raw: string): string {
   return raw
@@ -107,6 +114,11 @@ export const LayoutSettingPage: React.FC = () => {
     DEFAULT_TARGET_ASPECTS_CONFIG
   );
 
+  // Tab 5: Report Typography config
+  const [reportTypography, setReportTypography] = useState<ReportTypographyConfig>(
+    DEFAULT_REPORT_TYPOGRAPHY
+  );
+
   useEffect(() => {
     if (institution) {
       setFooterText(institution.footer_signature_text ?? '');
@@ -138,6 +150,7 @@ export const LayoutSettingPage: React.FC = () => {
           (a, b) => a.sort_order - b.sort_order
         )
       );
+      setReportTypography(mergeReportTypography(layoutSettings.report_typography));
     }
   }, [layoutSettings]);
 
@@ -498,6 +511,19 @@ export const LayoutSettingPage: React.FC = () => {
         >
           <ListChecks className="w-4 h-4" />
           <span>4. Susunan Aspek Target</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('typography')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
+            activeTab === 'typography'
+              ? 'bg-whi-primary text-white shadow-xs'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-whi-soft'
+          }`}
+        >
+          <Type className="w-4 h-4" />
+          <span>5. Tipografi & Teks Rapor</span>
         </button>
       </div>
 
@@ -1342,6 +1368,172 @@ export const LayoutSettingPage: React.FC = () => {
             >
               <Check className="w-4 h-4" />
               <span>{saving ? 'Menyimpan...' : 'Simpan Susunan Aspek Target'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: TIPOGRAFI & UKURAN TEKS RAPOR */}
+      {activeTab === 'typography' && (
+        <div className="space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-white rounded-xl border border-emerald-100 p-4">
+            <div>
+              <h2 className="font-bold text-slate-900">Pengaturan Ukuran, Tebal & Miring Teks Rapor</h2>
+              <p className="text-xs text-slate-500">
+                Sesuaikan ukuran font (px), ketebalan (Bold), dan gaya miring (Italic) untuk setiap bagian Cover, Kop, Identitas, maupun Transkrip Nilai.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setReportTypography(DEFAULT_REPORT_TYPOGRAPHY)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 shrink-0"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset ke Default</span>
+            </button>
+          </div>
+
+          {TYPOGRAPHY_GROUPS.map((group) => (
+            <div
+              key={group.title}
+              className="bg-white rounded-xl border border-emerald-100 shadow-xs overflow-hidden"
+            >
+              <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
+                <h3 className="text-sm font-bold text-whi-dark">{group.title}</h3>
+                <p className="text-xs text-slate-500">{group.description}</p>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {group.fields.map((field) => {
+                  const current = reportTypography[field.key];
+                  const minPx = field.minPx ?? 8;
+                  const maxPx = field.maxPx ?? 64;
+                  return (
+                    <div
+                      key={field.key}
+                      className="px-5 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-slate-800">{field.label}</p>
+                        <p
+                          className="text-slate-600 truncate mt-0.5"
+                          style={{
+                            fontSize: `${Math.min(current.font_size_px, 24)}px`,
+                            fontWeight: current.bold ? 700 : 400,
+                            fontStyle: current.italic ? 'italic' : 'normal',
+                          }}
+                        >
+                          {field.sample}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1">
+                          <span className="text-[11px] font-medium text-slate-500">Ukuran</span>
+                          <input
+                            type="number"
+                            min={minPx}
+                            max={maxPx}
+                            value={current.font_size_px}
+                            onChange={(e) => {
+                              const raw = Number(e.target.value);
+                              setReportTypography((prev) => ({
+                                ...prev,
+                                [field.key]: {
+                                  ...prev[field.key],
+                                  font_size_px: Number.isFinite(raw) ? raw : minPx,
+                                },
+                              }));
+                            }}
+                            className="w-12 text-xs font-mono text-slate-900 border-0 focus:outline-none text-center"
+                          />
+                          <span className="text-[11px] text-slate-500">px</span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReportTypography((prev) => ({
+                              ...prev,
+                              [field.key]: {
+                                ...prev[field.key],
+                                bold: !prev[field.key].bold,
+                              },
+                            }))
+                          }
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs transition-colors ${
+                            current.bold
+                              ? 'bg-whi-primary text-white border-whi-primary font-bold'
+                              : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          <Bold className="w-3.5 h-3.5" />
+                          <span>Bold</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReportTypography((prev) => ({
+                              ...prev,
+                              [field.key]: {
+                                ...prev[field.key],
+                                italic: !prev[field.key].italic,
+                              },
+                            }))
+                          }
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs transition-colors ${
+                            current.italic
+                              ? 'bg-whi-primary text-white border-whi-primary font-semibold'
+                              : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          <Italic className="w-3.5 h-3.5" />
+                          <span>Italic</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          <div className="flex justify-end pt-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={async () => {
+                if (!layoutSettings) return;
+                setSaving(true);
+                setError(null);
+                setSuccessMsg(null);
+                try {
+                  const clamped: ReportTypographyConfig = { ...reportTypography };
+                  for (const k of Object.keys(clamped) as Array<keyof ReportTypographyConfig>) {
+                    const v = clamped[k];
+                    clamped[k] = {
+                      font_size_px: Math.max(8, Math.min(72, Number(v.font_size_px) || 12)),
+                      bold: Boolean(v.bold),
+                      italic: Boolean(v.italic),
+                    };
+                  }
+                  await dataRepository.update('layout_settings', layoutSettings.id, {
+                    report_typography: clamped,
+                  });
+                  await dataRepository.logActivity(
+                    'UPDATE_LAYOUT',
+                    'Menyimpan pengaturan tipografi (ukuran, tebal, miring) teks rapor.'
+                  );
+                  setSuccessMsg('Pengaturan tipografi & ukuran teks rapor berhasil disimpan.');
+                  await refresh();
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold disabled:opacity-60"
+            >
+              <Check className="w-4 h-4" />
+              <span>{saving ? 'Menyimpan...' : 'Simpan Tipografi Rapor'}</span>
             </button>
           </div>
         </div>

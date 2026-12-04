@@ -1,5 +1,6 @@
 import React from 'react';
 import { DEFAULT_IDENTITY_FIELDS_CONFIG } from '../../constants';
+import { resolveTextStyle, toCssTextStyle } from '../../constants/reportTypography';
 import type {
   ClassRoom,
   Institution,
@@ -105,6 +106,9 @@ export const PrintIdentity: React.FC<PrintIdentityProps> = ({
     .sort((a, b) => a.sort_order - b.sort_order);
 
   const showFooter = layoutSettings?.footer_placement.identity ?? true;
+  const typo = layoutSettings?.report_typography;
+  const cssOf = (key: Parameters<typeof resolveTextStyle>[1]) =>
+    toCssTextStyle(resolveTextStyle(typo, key));
 
   return (
     <div className="print-page-sheet border border-emerald-200 rounded-xl p-8 sm:p-10 min-h-[960px] flex flex-col justify-between bg-white">
@@ -124,27 +128,38 @@ export const PrintIdentity: React.FC<PrintIdentityProps> = ({
               <img src={logoDataUrl} alt="Logo" className="w-16 h-16 object-contain shrink-0" />
             )}
             <div className="text-center flex-1 min-w-0 space-y-0.5">
-              <p className="text-sm sm:text-base font-extrabold text-whi-primary uppercase tracking-wide leading-tight">
+              <p
+                className="text-whi-primary uppercase tracking-wide leading-tight"
+                style={cssOf('kop_foundation')}
+              >
                 {institution?.foundation_name ?? 'YAYASAN WAHYU HIDAYATUL ISLAM'}
               </p>
-              <p className="text-[13px] sm:text-sm font-extrabold text-slate-900 uppercase tracking-tight leading-tight">
+              <p
+                className="text-slate-900 uppercase tracking-tight leading-tight"
+                style={cssOf('kop_school')}
+              >
                 {institution?.school_name ??
                   'MADRASAH DINIYAH PONDOK PESANTREN WAHYU HIDAYATUL ISLAM'}
               </p>
-              <p className="text-[11px] text-slate-600 leading-snug">{institution?.address}</p>
+              <p className="text-slate-600 leading-snug" style={cssOf('kop_address')}>
+                {institution?.address}
+              </p>
             </div>
           </div>
         )}
 
         <div className="text-center">
-          <h2 className="text-lg font-extrabold tracking-wide text-whi-dark uppercase underline underline-offset-4">
+          <h2
+            className="tracking-wide text-whi-dark uppercase underline underline-offset-4"
+            style={cssOf('identity_title')}
+          >
             IDENTITAS PESERTA DIDIK
           </h2>
         </div>
 
         {/* Tabel Biodata Dinamis */}
         <div className="border border-slate-300 rounded-lg overflow-hidden">
-          <table className="w-full text-sm">
+          <table className="w-full" style={cssOf('identity_body')}>
             <tbody className="divide-y divide-slate-200">
               {fields.map((field, idx) => (
                 <tr key={field.key} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}>

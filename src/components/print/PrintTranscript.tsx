@@ -1,5 +1,6 @@
 import React from 'react';
 import { DEFAULT_EXAM_COMPONENTS, DEFAULT_TARGET_ASPECTS_CONFIG } from '../../constants';
+import { resolveTextStyle, toCssTextStyle } from '../../constants/reportTypography';
 import { useAppData } from '../../context/AppDataContext';
 import type {
   AcademicPeriod,
@@ -106,6 +107,9 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
   const showFooter = isPortalView
     ? (layoutSettings?.footer_placement.portal ?? true)
     : (layoutSettings?.footer_placement.transcript ?? true);
+  const typo = layoutSettings?.report_typography;
+  const cssOf = (key: Parameters<typeof resolveTextStyle>[1]) =>
+    toCssTextStyle(resolveTextStyle(typo, key));
 
   return (
     <div className="print-page-sheet border border-emerald-200 rounded-xl p-6 sm:p-8 bg-white space-y-5">
@@ -124,30 +128,47 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
             <img src={logoDataUrl} alt="Logo" className="w-16 h-16 object-contain shrink-0" />
           )}
           <div className="text-center flex-1 min-w-0 space-y-0.5">
-            <p className="text-sm sm:text-base font-extrabold text-whi-primary uppercase tracking-wide leading-tight">
+            <p
+              className="text-whi-primary uppercase tracking-wide leading-tight"
+              style={cssOf('kop_foundation')}
+            >
               {institution?.foundation_name ?? 'YAYASAN WAHYU HIDAYATUL ISLAM'}
             </p>
-            <p className="text-[13px] sm:text-sm font-extrabold text-slate-900 uppercase tracking-tight leading-tight">
+            <p
+              className="text-slate-900 uppercase tracking-tight leading-tight"
+              style={cssOf('kop_school')}
+            >
               {institution?.school_name ??
                 'MADRASAH DINIYAH PONDOK PESANTREN WAHYU HIDAYATUL ISLAM'}
             </p>
-            <p className="text-[11px] text-slate-600 leading-snug">{institution?.address}</p>
+            <p className="text-slate-600 leading-snug" style={cssOf('kop_address')}>
+              {institution?.address}
+            </p>
           </div>
         </div>
       )}
 
       {/* Judul Rapor */}
       <div className="text-center space-y-1 py-0.5">
-        <h2 className="text-2xl sm:text-3xl font-extrabold text-whi-dark uppercase tracking-wider leading-tight">
+        <h2
+          className="text-whi-dark uppercase tracking-wider leading-tight"
+          style={cssOf('transcript_title')}
+        >
           TRANSKRIP NILAI
         </h2>
-        <p className="text-base sm:text-lg font-bold text-slate-700 uppercase tracking-wide leading-snug">
+        <p
+          className="text-slate-700 uppercase tracking-wide leading-snug"
+          style={cssOf('transcript_subtitle')}
+        >
           LAPORAN HASIL CAPAIAN BELAJAR
         </p>
       </div>
 
       {/* Biodata Ringkas Santri (selalu 2 kolom konsisten mode desktop pada kertas A4) */}
-      <div className="flex flex-row items-start justify-between gap-y-2 gap-x-6 text-xs bg-whi-soft/50 border border-emerald-200 rounded-lg p-3.5">
+      <div
+        className="flex flex-row items-start justify-between gap-y-2 gap-x-6 bg-whi-soft/50 border border-emerald-200 rounded-lg p-3.5"
+        style={cssOf('transcript_biodata')}
+      >
         <div className="flex-1 min-w-0 space-y-1.5">
           <div className="flex items-start">
             <span className="w-28 shrink-0 font-semibold text-slate-600">Nama Santri</span>
@@ -191,12 +212,15 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
 
       {/* A. Tabel Nilai Hasil Ujian */}
       <div>
-        <h3 className="text-xs font-extrabold uppercase tracking-wider text-whi-dark mb-1.5">
+        <h3
+          className="uppercase tracking-wider text-whi-dark mb-1.5"
+          style={cssOf('transcript_section_title')}
+        >
           A. Nilai Hasil Ujian
         </h3>
         <div className="border border-slate-300 rounded-lg overflow-hidden">
-          <table className="w-full text-xs sm:text-sm text-left">
-            <thead className="bg-whi-dark text-white text-xs uppercase">
+          <table className="w-full text-left" style={cssOf('transcript_table_body')}>
+            <thead className="bg-whi-dark text-white uppercase" style={cssOf('transcript_table_header')}>
               <tr>
                 <th className="py-2 px-3 w-10 text-center">No</th>
                 <th className="py-2 px-3">Mata Pelajaran / Kitab</th>
@@ -291,11 +315,14 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
 
       {/* B. Aspek Nilai Target */}
       <div className="break-inside-avoid">
-        <h3 className="text-xs font-extrabold uppercase tracking-wider text-whi-dark mb-1.5">
+        <h3
+          className="uppercase tracking-wider text-whi-dark mb-1.5"
+          style={cssOf('transcript_section_title')}
+        >
           B. Aspek Nilai Target
         </h3>
         <div className="border border-slate-300 rounded-lg overflow-hidden">
-          <table className="w-full text-xs">
+          <table className="w-full" style={cssOf('transcript_table_body')}>
             <tbody className="divide-y divide-slate-200">
               {targetAspects.map((aspect) => {
                 if (aspect.key === 'kitab') {
@@ -385,17 +412,26 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
       {/* C. Catatan Wali Kelas & Keputusan Semester 2 */}
       <div className="grid grid-cols-1 gap-3 break-inside-avoid">
         <div className="border border-slate-300 rounded-lg p-3 bg-slate-50/40">
-          <p className="text-xs font-extrabold uppercase text-whi-dark mb-1">
+          <p
+            className="uppercase text-whi-dark mb-1"
+            style={cssOf('transcript_section_title')}
+          >
             C. Catatan Wali Kelas
           </p>
-          <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-line">
+          <p
+            className="text-slate-800 leading-relaxed whitespace-pre-line"
+            style={cssOf('transcript_table_body')}
+          >
             {record?.homeroom_note?.trim() || '—'}
           </p>
         </div>
 
         {period.semester === '2' && (
           <div className="border-2 border-whi-dark rounded-lg p-3 bg-whi-soft/50">
-            <p className="text-xs font-extrabold uppercase text-whi-dark mb-0.5">
+            <p
+              className="uppercase text-whi-dark mb-0.5"
+              style={cssOf('transcript_section_title')}
+            >
               D. Keputusan Akhir Tahun (Semester 2)
             </p>
             <p className="text-sm font-extrabold text-slate-900 uppercase">

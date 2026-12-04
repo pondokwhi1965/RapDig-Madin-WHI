@@ -253,6 +253,34 @@ export interface FooterTextStyle {
   align: FooterTextAlign;
 }
 
+export interface TextStyleConfig {
+  font_size_px: number;
+  bold: boolean;
+  italic?: boolean;
+}
+
+export interface ReportTypographyConfig {
+  cover_title: TextStyleConfig;
+  cover_subtitle: TextStyleConfig;
+  cover_institution_main: TextStyleConfig;
+  cover_institution_sub: TextStyleConfig;
+  cover_address: TextStyleConfig;
+  cover_student_name: TextStyleConfig;
+  cover_foundation_name: TextStyleConfig;
+  cover_foundation_sk: TextStyleConfig;
+  kop_foundation: TextStyleConfig;
+  kop_school: TextStyleConfig;
+  kop_address: TextStyleConfig;
+  identity_title: TextStyleConfig;
+  identity_body: TextStyleConfig;
+  transcript_title: TextStyleConfig;
+  transcript_subtitle: TextStyleConfig;
+  transcript_biodata: TextStyleConfig;
+  transcript_section_title: TextStyleConfig;
+  transcript_table_header: TextStyleConfig;
+  transcript_table_body: TextStyleConfig;
+}
+
 export interface LayoutSettings extends BaseTimestamps {
   id: string;
   kop_image_ref: string | null;
@@ -260,6 +288,7 @@ export interface LayoutSettings extends BaseTimestamps {
   footer_image_ref: string | null;
   footer_placement: FooterPlacement;
   footer_text_style?: FooterTextStyle;
+  report_typography?: Partial<ReportTypographyConfig>;
   paper_size: PaperSize;
   print_margin_mm: number;
   report_theme?: ReportDesignTheme;

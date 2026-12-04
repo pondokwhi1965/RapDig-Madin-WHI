@@ -391,7 +391,7 @@ export const PublicPortalPage: React.FC = () => {
                 </div>
               )}
               <div>
-                <h1 className="text-xl sm:text-2xl font-extrabold text-[#0f2617]">
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0f2617]">
                   Cek Rapor Digital
                 </h1>
                 {(() => {

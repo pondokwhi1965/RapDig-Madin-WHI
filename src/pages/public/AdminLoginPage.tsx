@@ -77,7 +77,7 @@ export const AdminLoginPage: React.FC = () => {
               <BookOpenCheck className="w-8 h-8 text-white" />
             </div>
           )}
-          <h1 className="text-lg sm:text-xl font-extrabold leading-snug tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-extrabold leading-snug tracking-tight">
             Login Admin {appSettings?.app_name || 'Rapor Digital'}
           </h1>
           {(() => {

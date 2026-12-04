@@ -359,6 +359,22 @@ export class LocalRepository implements IDataRepository {
       }
     }
 
+    if (!oldDb.version || oldDb.version < 6) {
+      migratedData.academic_periods = (migratedData.academic_periods ?? []).map((p) =>
+        p.id === 'period-2025-2026-s1' ||
+        (p.academic_year === '2025/2026' &&
+          p.semester === '1' &&
+          p.exam_title_label === 'PENILAIAN AKHIR SEMESTER GANJIL')
+          ? {
+              ...p,
+              academic_year: '2026/2027',
+              exam_title_label: 'UJIAN SEMESTER GANJIL',
+              updated_at: now,
+            }
+          : p
+      );
+    }
+
     return {
       version: DB_SCHEMA_VERSION,
       seeded: Boolean(oldDb.seeded),
@@ -488,10 +504,10 @@ export class LocalRepository implements IDataRepository {
 
     if (db.data.academic_periods.length === 0) {
       const period: AcademicPeriod = {
-        id: 'period-2025-2026-s1',
-        academic_year: '2025/2026',
+        id: 'period-2026-2027-s1',
+        academic_year: '2026/2027',
         semester: '1',
-        exam_title_label: 'PENILAIAN AKHIR SEMESTER GANJIL',
+        exam_title_label: 'UJIAN SEMESTER GANJIL',
         is_active: true,
         created_at: now,
         updated_at: now,

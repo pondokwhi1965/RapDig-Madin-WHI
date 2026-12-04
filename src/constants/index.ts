@@ -9,7 +9,7 @@ import type {
 } from '../types';
 
 export const DB_STORAGE_KEY = 'rapdig_whi_db_v1';
-export const DB_SCHEMA_VERSION = 5;
+export const DB_SCHEMA_VERSION = 6;
 export const IDB_NAME = 'rapdig_whi_assets_v1';
 export const IDB_STORE_NAME = 'images';
 export const SESSION_STORAGE_KEY = 'rapdig_whi_session_v1';

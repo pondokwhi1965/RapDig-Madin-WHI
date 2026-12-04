@@ -9,16 +9,16 @@ export const AcademicPeriodPage: React.FC = () => {
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<AcademicPeriod | null>(null);
-  const [academicYear, setAcademicYear] = useState('2025/2026');
+  const [academicYear, setAcademicYear] = useState('2026/2027');
   const [semester, setSemester] = useState<Semester>('1');
-  const [examTitleLabel, setExamTitleLabel] = useState('PENILAIAN AKHIR SEMESTER GANJIL');
+  const [examTitleLabel, setExamTitleLabel] = useState('UJIAN SEMESTER GANJIL');
   const [error, setError] = useState<string | null>(null);
 
   const openNew = () => {
     setEditing(null);
-    setAcademicYear('2025/2026');
+    setAcademicYear('2026/2027');
     setSemester('2');
-    setExamTitleLabel('PENILAIAN AKHIR SEMESTER GENAP');
+    setExamTitleLabel('UJIAN SEMESTER GENAP');
     setError(null);
     setShowForm(true);
   };

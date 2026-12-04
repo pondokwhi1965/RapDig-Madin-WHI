@@ -178,7 +178,7 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
           <div className="flex items-center">
             <span className="w-28 shrink-0 font-semibold text-slate-600">NIS</span>
             <span className="mr-2 shrink-0">:</span>
-            <span className="font-mono font-bold text-whi-dark">{student.nis}</span>
+            <span className="font-bold text-whi-dark">{student.nis}</span>
           </div>
           <div className="flex items-center">
             <span className="w-28 shrink-0 font-semibold text-slate-600">Jenis Kelamin</span>
@@ -248,7 +248,7 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                     <tr key={sub.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}>
                       <td className="py-2 px-3 text-center text-slate-600">{idx + 1}</td>
                       <td className="py-2 px-3 font-medium text-slate-900">
-                        {formatSubjectDisplayName(sub)}
+                        {formatSubjectDisplayName(sub, effectiveExamSettings?.subject_display_mode)}
                       </td>
                       {activeExamComponents.map((comp) => {
                         const val = g?.component_scores?.[comp.code];

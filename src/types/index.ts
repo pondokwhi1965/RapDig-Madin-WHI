@@ -151,6 +151,8 @@ export interface PredicateRule {
   desc: string;
 }
 
+export type SubjectDisplayMode = 'BOTH' | 'SUBJECT_ONLY' | 'KITAB_ONLY';
+
 export interface ExamSettings extends BaseTimestamps {
   id: string;
   period_id: string;
@@ -158,6 +160,7 @@ export interface ExamSettings extends BaseTimestamps {
   components: ExamComponentConfig[];
   predicate_rules: PredicateRule[];
   show_components_in_transcript?: boolean;
+  subject_display_mode?: SubjectDisplayMode;
   red_score_threshold?: number | null;
 }
 

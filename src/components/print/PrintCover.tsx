@@ -122,7 +122,7 @@ export const PrintCover: React.FC<PrintCoverProps> = ({
               Nomor Induk Santri (NIS)
             </p>
             <div className="border-2 border-whi-dark rounded-xl py-2.5 px-4 bg-whi-soft/40">
-              <p className="text-base font-mono font-bold text-whi-dark tracking-widest">
+              <p className="text-base font-bold text-whi-dark tracking-widest">
                 {student.nis}
               </p>
             </div>

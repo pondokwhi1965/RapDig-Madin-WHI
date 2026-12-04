@@ -17,6 +17,7 @@ import type {
   CalculationMode,
   ExamComponentConfig,
   PredicateRule,
+  SubjectDisplayMode,
 } from '../../../types';
 import { calculateFinalScore, resolvePredicate } from '../../../utils/gradeCalculator';
 
@@ -32,6 +33,7 @@ export const ExamConfigPage: React.FC = () => {
   const [components, setComponents] = useState<ExamComponentConfig[]>(DEFAULT_EXAM_COMPONENTS);
   const [predicateRules, setPredicateRules] = useState<PredicateRule[]>(DEFAULT_PREDICATE_RULES);
   const [showInTranscript, setShowInTranscript] = useState(true);
+  const [subjectDisplayMode, setSubjectDisplayMode] = useState<SubjectDisplayMode>('BOTH');
   const [enableRedThreshold, setEnableRedThreshold] = useState(true);
   const [redThreshold, setRedThreshold] = useState<number>(50);
 
@@ -51,6 +53,7 @@ export const ExamConfigPage: React.FC = () => {
       );
       setPredicateRules([...currentPeriodSetting.predicate_rules]);
       setShowInTranscript(currentPeriodSetting.show_components_in_transcript ?? true);
+      setSubjectDisplayMode(currentPeriodSetting.subject_display_mode ?? 'BOTH');
       setEnableRedThreshold(currentPeriodSetting.red_score_threshold !== null);
       setRedThreshold(currentPeriodSetting.red_score_threshold ?? 50);
     } else {
@@ -63,6 +66,7 @@ export const ExamConfigPage: React.FC = () => {
       );
       setPredicateRules(fallback ? [...fallback.predicate_rules] : DEFAULT_PREDICATE_RULES);
       setShowInTranscript(fallback?.show_components_in_transcript ?? true);
+      setSubjectDisplayMode(fallback?.subject_display_mode ?? 'BOTH');
       setEnableRedThreshold(fallback?.red_score_threshold !== null);
       setRedThreshold(fallback?.red_score_threshold ?? 50);
     }
@@ -216,6 +220,7 @@ export const ExamConfigPage: React.FC = () => {
           components: normalizedComponents,
           predicate_rules: normalizedRules,
           show_components_in_transcript: showInTranscript,
+          subject_display_mode: subjectDisplayMode,
           red_score_threshold: normalizedRedThreshold,
         });
       } else {
@@ -225,6 +230,7 @@ export const ExamConfigPage: React.FC = () => {
           components: normalizedComponents,
           predicate_rules: normalizedRules,
           show_components_in_transcript: showInTranscript,
+          subject_display_mode: subjectDisplayMode,
           red_score_threshold: normalizedRedThreshold,
         });
       }
@@ -485,7 +491,7 @@ export const ExamConfigPage: React.FC = () => {
             </table>
           </div>
 
-          <div className="pt-2">
+          <div className="pt-2 space-y-3">
             <label className="inline-flex items-center gap-2.5 cursor-pointer select-none bg-emerald-50/70 border border-emerald-200 px-3.5 py-2.5 rounded-xl">
               <input
                 type="checkbox"
@@ -498,6 +504,45 @@ export const ExamConfigPage: React.FC = () => {
                 Tampilkan rincian nilai Jenis Ujian (Musyafahah, Katabah, UH, dll.) di Transkrip Rapor
               </span>
             </label>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
+              <p className="text-xs font-bold text-slate-800">
+                Tampilan Nama Pelajaran di Daftar Nilai Hasil Ujian (Rapor):
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(
+                  [
+                    ['BOTH', 'Mapel & Kitab (Keduanya)', 'Contoh: FIQIH - Fathul Qorib'],
+                    ['SUBJECT_ONLY', 'Mapel Saja', 'Contoh: FIQIH'],
+                    ['KITAB_ONLY', 'Kitab Saja', 'Contoh: Fathul Qorib'],
+                  ] as Array<[SubjectDisplayMode, string, string]>
+                ).map(([val, label, hint]) => (
+                  <label
+                    key={val}
+                    className={`flex items-start gap-2 p-2.5 rounded-lg border text-xs cursor-pointer ${
+                      subjectDisplayMode === val
+                        ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="subjectDisplayMode"
+                      checked={subjectDisplayMode === val}
+                      onChange={() => setSubjectDisplayMode(val)}
+                      disabled={!isSuperAdmin}
+                      className="mt-0.5 accent-whi-primary"
+                    />
+                    <span>
+                      <span className="block">{label}</span>
+                      <span className="block text-[10px] font-normal text-slate-500 mt-0.5">
+                        {hint}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
           </div>
 
           {isSuperAdmin && (

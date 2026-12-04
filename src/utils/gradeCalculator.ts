@@ -4,10 +4,20 @@ import type {
   PredicateRule,
   Student,
   Subject,
+  SubjectDisplayMode,
   SubjectGrade,
 } from '../types';
 
-export function formatSubjectDisplayName(subject: Subject): string {
+export function formatSubjectDisplayName(
+  subject: Subject,
+  displayMode: SubjectDisplayMode = 'BOTH'
+): string {
+  if (displayMode === 'SUBJECT_ONLY') {
+    return subject.subject_name;
+  }
+  if (displayMode === 'KITAB_ONLY') {
+    return subject.kitab_name?.trim() || subject.subject_name;
+  }
   return subject.kitab_name
     ? `${subject.subject_name} - ${subject.kitab_name}`
     : subject.subject_name;

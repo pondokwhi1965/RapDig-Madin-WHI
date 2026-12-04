@@ -320,12 +320,12 @@ export const AppSettingsPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex flex-col items-center justify-center gap-2">
-            <span className="text-xs text-slate-500">dibuat dan dikelola oleh :</span>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex flex-wrap items-center justify-center gap-2.5">
+            <span className="text-xs text-slate-500 font-medium">dibuat dan dikelola oleh :</span>
             <img
               src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
               alt="Logo Sekretariat"
-              className="h-10 w-auto object-contain"
+              className="h-9 w-auto object-contain"
             />
           </div>
         </div>

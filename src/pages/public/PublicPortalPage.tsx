@@ -791,12 +791,12 @@ export const PublicPortalPage: React.FC = () => {
       </main>
 
       <footer className="py-5 px-4 text-center text-xs text-slate-600 border-t border-emerald-100 bg-white no-print">
-        <div className="flex flex-col items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
           <p className="font-medium">dibuat dan dikelola oleh :</p>
           <img
             src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
             alt="Logo Sekretariat"
-            className="h-9 sm:h-10 w-auto object-contain"
+            className="h-8 sm:h-9 w-auto object-contain"
           />
         </div>
       </footer>

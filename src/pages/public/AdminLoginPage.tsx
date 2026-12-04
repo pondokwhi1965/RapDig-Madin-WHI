@@ -45,7 +45,7 @@ export const AdminLoginPage: React.FC = () => {
 
   return (
     <div
-      className="relative min-h-screen overflow-hidden flex flex-col justify-center items-center px-4 py-10 bg-cover bg-center"
+      className="relative min-h-dvh overflow-hidden flex flex-col justify-center items-center px-4 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))] bg-cover bg-center overscroll-none"
       style={
         showCustomBg && bgDataUrl
           ? {

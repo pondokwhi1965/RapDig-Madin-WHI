@@ -9,7 +9,7 @@ export const PublicHeader: React.FC = () => {
   const isHomePage = location.pathname === '/';
 
   return (
-    <header className="bg-gradient-to-r from-[#0f4624] via-[#1b7e3c] to-[#00632a] text-white shadow-md border-b border-[#84d325]/25">
+    <header className="bg-gradient-to-r from-[#0f4624] via-[#1b7e3c] to-[#00632a] text-white shadow-md border-b border-[#84d325]/25 pt-[env(safe-area-inset-top)]">
       <div className="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between gap-4">
         <Link to="/" className="flex items-center gap-3 min-w-0 group">
           {logoDataUrl ? (

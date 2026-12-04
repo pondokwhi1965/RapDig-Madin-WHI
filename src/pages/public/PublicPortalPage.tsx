@@ -361,7 +361,7 @@ export const PublicPortalPage: React.FC = () => {
 
   return (
     <div
-      className="min-h-screen flex flex-col bg-cover bg-center bg-fixed"
+      className="min-h-dvh flex flex-col bg-cover bg-center bg-fixed overscroll-none"
       style={
         showCustomBg && bgDataUrl
           ? {
@@ -794,7 +794,7 @@ export const PublicPortalPage: React.FC = () => {
         )}
       </main>
 
-      <footer className="py-5 px-4 text-center text-xs text-slate-600 border-t border-emerald-100 bg-white no-print">
+      <footer className="pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] px-4 text-center text-xs text-slate-600 border-t border-emerald-100 bg-white no-print">
         <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-2.5">
           <p className="font-medium italic">dibuat dan dikelola oleh</p>
           <img

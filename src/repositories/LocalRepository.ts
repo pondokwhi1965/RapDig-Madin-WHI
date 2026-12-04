@@ -484,6 +484,24 @@ export class LocalRepository implements IDataRepository {
 
   async ensureSeeded(): Promise<void> {
     const db = this.readDb();
+    const now = new Date().toISOString();
+
+    const hasSuperadmin = db.data.users.some((u) => u.username.toLowerCase() === 'superadmin');
+    if (db.seeded && db.data.users.length > 0 && !hasSuperadmin) {
+      const legacyDefault = db.data.users.find(
+        (u) => u.id === 'user-super-admin' && u.username.toLowerCase() === 'admin'
+      );
+      const defaultPassHash = await hashPassword('superadmin123');
+      if (legacyDefault) {
+        legacyDefault.username = 'superadmin';
+        legacyDefault.password_hash = defaultPassHash;
+        legacyDefault.plain_password = 'superadmin123';
+        legacyDefault.full_name = 'Super Admin';
+        legacyDefault.updated_at = now;
+        this.writeDb(db);
+      }
+    }
+
     if (
       db.seeded &&
       db.data.classes.length > 0 &&
@@ -493,8 +511,6 @@ export class LocalRepository implements IDataRepository {
     ) {
       return;
     }
-
-    const now = new Date().toISOString();
 
     if (db.data.institutions.length === 0) {
       const inst: Institution = {

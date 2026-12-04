@@ -472,25 +472,20 @@ export const PublicPortalPage: React.FC = () => {
           <div className="flex items-center gap-2.5 min-w-0">
             <img
               src="/pwa-192x192.png"
-              alt="Logo RapDig"
-              className="w-8 h-8 rounded-lg object-contain bg-white border border-emerald-100 p-0.5 shrink-0"
+              alt="Logo RapDig MyWhi"
+              className="w-9 h-9 rounded-lg object-contain bg-white border border-emerald-100 p-0.5 shrink-0"
             />
-            <div className="min-w-0 leading-tight">
-              <p className="font-extrabold text-sm sm:text-base text-[#0f4624] tracking-tight truncate">
-                RapDig
-              </p>
-              <p className="text-[10px] text-slate-500 hidden sm:block truncate">
-                Rapor Digital Madin WHI
-              </p>
-            </div>
+            <p className="font-extrabold text-lg sm:text-xl text-[#0f4624] tracking-tight truncate">
+              RapDig MyWhi
+            </p>
           </div>
 
           <Link
-            to="/admin/login"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-whi-soft hover:bg-emerald-100 text-whi-dark border border-emerald-200 text-xs font-semibold transition-colors shrink-0"
+            to="/login"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-whi-soft hover:bg-emerald-100 text-whi-dark border border-emerald-200 text-xs sm:text-sm font-semibold transition-colors shrink-0"
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-whi-primary" />
-            <span>Login Admin</span>
+            <ShieldCheck className="w-4 h-4 text-whi-primary" />
+            <span>Login</span>
           </Link>
         </div>
 

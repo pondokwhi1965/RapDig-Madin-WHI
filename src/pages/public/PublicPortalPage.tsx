@@ -842,13 +842,17 @@ export const PublicPortalPage: React.FC = () => {
         )}
       </main>
 
-      <footer className="pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] px-4 text-center text-xs text-slate-600 border-t border-emerald-100 bg-white no-print">
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-2.5">
+      <footer
+        className={`pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] px-4 text-center text-[11px] no-print ${
+          showCustomBg && bgDataUrl ? 'text-white/90 drop-shadow-xs' : 'text-slate-600'
+        }`}
+      >
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2">
           <p className="font-medium italic">dibuat dan dikelola oleh</p>
           <img
             src={secretariatLogoDataUrl || '/logo-sekretariat.png'}
             alt="Logo Sekretariat"
-            className="h-8 sm:h-9 w-auto object-contain"
+            className="h-6 sm:h-7 w-auto object-contain"
           />
         </div>
       </footer>

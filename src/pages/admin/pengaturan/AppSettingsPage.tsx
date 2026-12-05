@@ -22,6 +22,7 @@ export const AppSettingsPage: React.FC = () => {
   const [bgTarget, setBgTarget] = useState<BgTarget>('NONE');
   const [enableManual, setEnableManual] = useState(true);
   const [enableQrScan, setEnableQrScan] = useState(true);
+  const [portalSkipNis, setPortalSkipNis] = useState(false);
   const [logoSizePx, setLogoSizePx] = useState<number>(85);
   const [footerPlacement, setFooterPlacement] = useState<FooterPlacementMode>('BELOW_CARD');
   const [footerLogoLayout, setFooterLogoLayout] = useState<FooterLogoLayout>('AUTO');
@@ -42,6 +43,7 @@ export const AppSettingsPage: React.FC = () => {
       setBgTarget(appSettings.bg_target || 'NONE');
       setEnableManual(appSettings.enable_portal_manual ?? true);
       setEnableQrScan(appSettings.enable_portal_qr_scan ?? true);
+      setPortalSkipNis(Boolean(appSettings.portal_skip_nis));
       setLogoSizePx(appSettings.logo_size_px ?? 85);
       setFooterPlacement(appSettings.footer_placement ?? 'BELOW_CARD');
       setFooterLogoLayout(appSettings.footer_logo_layout ?? 'AUTO');
@@ -88,6 +90,7 @@ export const AppSettingsPage: React.FC = () => {
         show_footer_text: showFooterText,
         enable_portal_manual: enableManual,
         enable_portal_qr_scan: enableQrScan,
+        portal_skip_nis: portalSkipNis,
         cutoff_locked: cutoffLocked,
         cutoff_deadline_at: cutoffDeadlineLocal
           ? new Date(cutoffDeadlineLocal).toISOString()
@@ -412,6 +415,23 @@ export const AppSettingsPage: React.FC = () => {
               </div>
             </label>
           </div>
+
+          <label className="flex items-start gap-2.5 p-3 rounded-xl border border-amber-200 bg-amber-50/60 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={portalSkipNis}
+              onChange={(e) => setPortalSkipNis(e.target.checked)}
+              className="mt-0.5 accent-whi-primary"
+            />
+            <div>
+              <p className="text-xs sm:text-sm font-semibold text-slate-900">
+                Cek Rapor Tanpa Memasukkan NIS (Cukup Pilih Kelas &amp; Nama Santri)
+              </p>
+              <p className="text-[11px] text-slate-600">
+                Jika diaktifkan, wali santri tidak perlu mengetik NIS 8 digit untuk membuka rapor—cukup memilih kelas dan nama santri saja.
+              </p>
+            </div>
+          </label>
         </div>
 
         {/* Upload Logo Pondok / Lembaga */}

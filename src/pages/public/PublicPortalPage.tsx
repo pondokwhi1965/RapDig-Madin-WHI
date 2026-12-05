@@ -40,7 +40,7 @@ import {
 } from '../../utils/loginRateLimit';
 
 export const PublicPortalPage: React.FC = () => {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     loading,
     institution,
@@ -78,6 +78,7 @@ export const PublicPortalPage: React.FC = () => {
   const secretariatWa = appSettings?.secretariat_wa?.trim() || '085854772280';
   const enableManual = appSettings?.enable_portal_manual ?? true;
   const enableQrScan = appSettings?.enable_portal_qr_scan ?? true;
+  const skipNisCheck = Boolean(appSettings?.portal_skip_nis);
   const footerPlacement = appSettings?.footer_placement ?? 'BELOW_CARD';
   const footerLogoLayout = appSettings?.footer_logo_layout ?? 'AUTO';
   const footerLogoSizePx = appSettings?.footer_logo_size_px ?? 28;
@@ -172,6 +173,7 @@ export const PublicPortalPage: React.FC = () => {
     setSelectedStudentId(matched.id);
     setNisInput(matched.nis);
     setVerifiedStudent(matched);
+    setSearchParams({ nis: matched.nis }, { replace: true });
     setFormError(null);
     stopCamera();
     return true;
@@ -357,40 +359,48 @@ export const PublicPortalPage: React.FC = () => {
       triggerFormError('Silakan pilih nama santri.');
       return;
     }
-    const cleanNis = nisInput.trim();
-    if (!isValidNis(cleanNis)) {
-      const rate = recordFailedAttempt('portal_nis');
-      if (rate.lockedSeconds > 0) {
-        setNisLockRemaining(rate.lockedSeconds);
-      } else {
-        triggerFormError(
-          `NIS wajib diisi tepat 8 digit angka. (Percobaan salah ${rate.attempts}/${rate.maxAttempts})`
-        );
-      }
-      return;
-    }
 
     const candidate = classActiveStudents.find((s) => s.id === selectedStudentId);
-    if (!candidate || candidate.nis !== cleanNis) {
-      const rate = recordFailedAttempt('portal_nis');
-      if (rate.lockedSeconds > 0) {
-        setNisLockRemaining(rate.lockedSeconds);
-      } else {
-        triggerFormError(
-          `NIS 8 digit tidak sesuai dengan santri yang dipilih. (Percobaan salah ${rate.attempts}/${rate.maxAttempts})`
-        );
+    if (!skipNisCheck) {
+      const cleanNis = nisInput.trim();
+      if (!isValidNis(cleanNis)) {
+        const rate = recordFailedAttempt('portal_nis');
+        if (rate.lockedSeconds > 0) {
+          setNisLockRemaining(rate.lockedSeconds);
+        } else {
+          triggerFormError(
+            `NIS wajib diisi tepat 8 digit angka. (Percobaan salah ${rate.attempts}/${rate.maxAttempts})`
+          );
+        }
+        return;
       }
+
+      if (!candidate || candidate.nis !== cleanNis) {
+        const rate = recordFailedAttempt('portal_nis');
+        if (rate.lockedSeconds > 0) {
+          setNisLockRemaining(rate.lockedSeconds);
+        } else {
+          triggerFormError(
+            `NIS 8 digit tidak sesuai dengan santri yang dipilih. (Percobaan salah ${rate.attempts}/${rate.maxAttempts})`
+          );
+        }
+        return;
+      }
+    } else if (!candidate) {
+      triggerFormError('Data santri tidak ditemukan di kelas yang dipilih.');
       return;
     }
 
     clearFailedAttempts('portal_nis');
     setVerifiedStudent(candidate);
+    setSearchParams({ nis: candidate.nis }, { replace: true });
   };
 
   const handleReset = () => {
     setVerifiedStudent(null);
     setNisInput('');
     setFormError(null);
+    setSearchParams({}, { replace: true });
   };
 
   const verifiedClass = verifiedStudent
@@ -731,33 +741,35 @@ export const PublicPortalPage: React.FC = () => {
                   </select>
                 </div>
 
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="block text-xs font-semibold text-slate-700">
-                      3. Masukkan NIS (8 Digit Angka) *
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setForgotNisOpen(true)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-whi-primary hover:underline"
-                    >
-                      <HelpCircle className="w-3.5 h-3.5" />
-                      <span>Lupa NIS?</span>
-                    </button>
+                {!skipNisCheck && (
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-xs font-semibold text-slate-700">
+                        3. Masukkan NIS (8 Digit Angka) *
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setForgotNisOpen(true)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-whi-primary hover:underline"
+                      >
+                        <HelpCircle className="w-3.5 h-3.5" />
+                        <span>Lupa NIS?</span>
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={8}
+                      value={nisInput}
+                      onChange={(e) => {
+                        setNisInput(e.target.value.replace(/\D/g, ''));
+                        setFormError(null);
+                      }}
+                      placeholder="Contoh: 20250001"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-whi-primary"
+                    />
                   </div>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={8}
-                    value={nisInput}
-                    onChange={(e) => {
-                      setNisInput(e.target.value.replace(/\D/g, ''));
-                      setFormError(null);
-                    }}
-                    placeholder="Contoh: 20250001"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-whi-primary"
-                  />
-                </div>
+                )}
 
                 <button
                   type="submit"

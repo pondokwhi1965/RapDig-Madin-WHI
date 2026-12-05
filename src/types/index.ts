@@ -386,6 +386,7 @@ export interface AppSettings extends BaseTimestamps {
   show_footer_text?: boolean;
   enable_portal_manual?: boolean;
   enable_portal_qr_scan?: boolean;
+  portal_skip_nis?: boolean;
   cutoff_locked?: boolean;
   cutoff_deadline_at?: string | null;
 }

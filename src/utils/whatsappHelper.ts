@@ -12,6 +12,21 @@ export function buildWhatsappUrl(phone62: string, message: string): string {
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
+export const DEFAULT_WA_MESSAGE_TEMPLATE = [
+  "Assalamu'alaikum Wr. Wb. Yth. {sapaan}, berikut informasi Rapdig (Rapor Digital) ananda dari {sekolah}:",
+  '',
+  'Nama Santri: *{nama}*',
+  'NIS: {nis}',
+  'Kelas: {kelas}',
+  'Periode: {periode}',
+  'Status Rapor: *{status}*',
+  '',
+  'Silakan buka tautan Rapdig berikut untuk melihat laporan belajar ananda:',
+  '{link}',
+  '',
+  "Wassalamu'alaikum Wr. Wb.",
+].join('\n');
+
 export interface ReportWaMessageParams {
   student: Student;
   className: string;
@@ -20,6 +35,7 @@ export interface ReportWaMessageParams {
   schoolName: string;
   deepLink: string;
   customIntro?: string;
+  customTemplate?: string;
 }
 
 export function buildReportWhatsappMessage({
@@ -30,6 +46,7 @@ export function buildReportWhatsappMessage({
   schoolName,
   deepLink,
   customIntro,
+  customTemplate,
 }: ReportWaMessageParams): string {
   const sapaan = student.guardian_name
     ? `Bapak/Ibu ${student.guardian_name}`
@@ -40,6 +57,20 @@ export function buildReportWhatsappMessage({
   const periodeText = period
     ? `TP ${period.academic_year} Semester ${period.semester}`
     : 'Periode Berjalan';
+
+  const statusTitle = statusMaster?.title ?? 'Tersedia';
+
+  if (customTemplate?.trim()) {
+    return customTemplate
+      .replace(/\{sapaan\}/gi, sapaan)
+      .replace(/\{sekolah\}/gi, schoolName)
+      .replace(/\{nama\}/gi, student.full_name)
+      .replace(/\{nis\}/gi, student.nis)
+      .replace(/\{kelas\}/gi, className)
+      .replace(/\{periode\}/gi, periodeText)
+      .replace(/\{status\}/gi, statusTitle)
+      .replace(/\{link\}/gi, deepLink);
+  }
 
   const statusLine = statusMaster
     ? `Status Rapor: *${statusMaster.title}*`

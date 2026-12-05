@@ -414,6 +414,7 @@ export interface AppSettings extends BaseTimestamps {
   login_require_security_capture?: boolean;
   idle_logout_minutes?: number;
   login_history_retention_days?: number;
+  wa_message_template?: string | null;
 }
 
 export type EntityName =

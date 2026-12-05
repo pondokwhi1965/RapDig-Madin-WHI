@@ -28,6 +28,7 @@ import {
   buildReportDeepLink,
   buildReportWhatsappMessage,
   buildWhatsappUrl,
+  DEFAULT_WA_MESSAGE_TEMPLATE,
 } from '../../utils/whatsappHelper';
 import { classifyStudentsResidu } from '../../utils/validators';
 import { SortableHeader } from '../../components/shared/SortableHeader';
@@ -48,6 +49,7 @@ export const ReleasePrintWaPage: React.FC = () => {
     reportRecords,
     reportStatusMasters,
     layoutSettings,
+    appSettings,
     qrSigners,
     kopDataUrl,
     logoDataUrl,
@@ -84,8 +86,13 @@ export const ReleasePrintWaPage: React.FC = () => {
   const [statusActive, setStatusActive] = useState(true);
 
   // WA state
-  const [customWaIntro, setCustomWaIntro] = useState('');
+  const [waTemplate, setWaTemplate] = useState(DEFAULT_WA_MESSAGE_TEMPLATE);
+  const [savingWaTemplate, setSavingWaTemplate] = useState(false);
   const [queueIndex, setQueueIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    setWaTemplate(appSettings?.wa_message_template?.trim() || DEFAULT_WA_MESSAGE_TEMPLATE);
+  }, [appSettings?.wa_message_template]);
 
   // Print state
   const [printPackageMode, setPrintPackageMode] = useState<PrintPackageMode>('FULL_BOOK');
@@ -409,6 +416,30 @@ export const ReleasePrintWaPage: React.FC = () => {
     }
   };
 
+  const handleSaveWaTemplate = async () => {
+    setSavingWaTemplate(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const cleaned = waTemplate.trim() || DEFAULT_WA_MESSAGE_TEMPLATE;
+      if (appSettings?.id) {
+        await dataRepository.update('app_settings', appSettings.id, {
+          wa_message_template: cleaned,
+        });
+      }
+      await dataRepository.logActivity(
+        'UPDATE_WA_TEMPLATE',
+        'Memperbarui template teks pesan WhatsApp untuk wali santri.'
+      );
+      await refresh();
+      setFeedback('Template pesan WhatsApp wali santri berhasil disimpan.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan template WA.');
+    } finally {
+      setSavingWaTemplate(false);
+    }
+  };
+
   // WA Helpers
   const waReadyStudents = useMemo(
     () => activeStudents.filter((s) => Boolean(s.guardian_wa)),
@@ -429,7 +460,7 @@ export const ReleasePrintWaPage: React.FC = () => {
       statusMaster: stMaster,
       schoolName: institution?.school_name ?? 'Madin PP. Wahyu Hidayatul Islam',
       deepLink,
-      customIntro: customWaIntro,
+      customTemplate: waTemplate,
     });
     const url = buildWhatsappUrl(student.guardian_wa, msg);
     window.open(url, '_blank', 'noopener,noreferrer');
@@ -1045,17 +1076,51 @@ export const ReleasePrintWaPage: React.FC = () => {
               )}
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Kalimat Pembuka Pesan Kustom (Opsional)
-              </label>
-              <input
-                type="text"
-                value={customWaIntro}
-                onChange={(e) => setCustomWaIntro(e.target.value)}
-                placeholder="Kosongkan untuk memakai salam & kalimat bawaan resmi Rapdig..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Template Pesan WhatsApp Wali Santri (Dapat Diedit)
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setWaTemplate(DEFAULT_WA_MESSAGE_TEMPLATE)}
+                    className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  >
+                    Reset Bawaan
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingWaTemplate}
+                    onClick={handleSaveWaTemplate}
+                    className="px-3 py-1 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold disabled:opacity-60"
+                  >
+                    {savingWaTemplate ? 'Menyimpan...' : 'Simpan Template'}
+                  </button>
+                </div>
+              </div>
+              <textarea
+                rows={7}
+                value={waTemplate}
+                onChange={(e) => setWaTemplate(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm font-sans leading-relaxed"
               />
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                <span className="font-semibold text-slate-600">Variabel otomatis:</span>
+                {['{sapaan}', '{nama}', '{nis}', '{kelas}', '{periode}', '{status}', '{link}', '{sekolah}'].map(
+                  (token) => (
+                    <button
+                      key={token}
+                      type="button"
+                      onClick={() => setWaTemplate((prev) => `${prev}${prev.endsWith(' ') || prev.endsWith('\n') || !prev ? '' : ' '}${token}`)}
+                      className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono hover:bg-emerald-100"
+                      title={`Sisipkan ${token}`}
+                    >
+                      {token}
+                    </button>
+                  )
+                )}
+              </div>
             </div>
 
             <div className="overflow-x-auto">

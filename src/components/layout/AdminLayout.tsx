@@ -10,13 +10,6 @@ import { AdminSidebar } from './AdminSidebar';
 
 const IDLE_ACTIVITY_STORAGE_KEY = 'rapdig_last_activity_at';
 export const IDLE_LOGOUT_REASON_KEY = 'rapdig_idle_logout_reason';
-const LOGIN_LOG_TYPES = new Set([
-  'LOGIN',
-  'LOGIN_FAILED',
-  'LOGIN_BLOCKED',
-  'LOGOUT',
-  'AUTO_LOGOUT_IDLE',
-]);
 
 export const AdminLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -29,21 +22,26 @@ export const AdminLayout: React.FC = () => {
   const retentionCleanedRef = useRef(false);
   const retentionDays = appSettings?.login_history_retention_days ?? 0;
 
-  // Auto-hapus riwayat login yang melewati batas retensi hari
+  // Auto-hapus riwayat rekam login dengan lokasi & foto yang melewati batas retensi hari (tanpa menghapus log aktivitas)
   useEffect(() => {
     if (!user || retentionDays <= 0 || retentionCleanedRef.current || activityLogs.length === 0) {
       return;
     }
     retentionCleanedRef.current = true;
     const cutoffMs = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
-    const expiredLogs = activityLogs.filter(
-      (l) => LOGIN_LOG_TYPES.has(l.action_type) && new Date(l.created_at).getTime() < cutoffMs
+    const expiredSecurityLogs = activityLogs.filter(
+      (l) =>
+        Boolean(l.security_location || l.security_photo_data_url) &&
+        new Date(l.created_at).getTime() < cutoffMs
     );
-    if (expiredLogs.length === 0) return;
+    if (expiredSecurityLogs.length === 0) return;
     (async () => {
       try {
-        for (const log of expiredLogs) {
-          await dataRepository.delete('activity_logs', log.id);
+        for (const log of expiredSecurityLogs) {
+          await dataRepository.update('activity_logs', log.id, {
+            security_location: null,
+            security_photo_data_url: null,
+          });
         }
         await refresh();
       } catch {

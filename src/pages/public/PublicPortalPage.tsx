@@ -129,12 +129,38 @@ export const PublicPortalPage: React.FC = () => {
   }, [nisLockRemaining]);
 
   // QR Scanner refs & state
+  const lastLoggedStudentIdRef = useRef<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [qrStatus, setQrStatus] = useState<'IDLE' | 'SCANNING' | 'ERROR'>('IDLE');
   const [qrErrorMsg, setQrErrorMsg] = useState<string | null>(null);
   const [qrRetryNonce, setQrRetryNonce] = useState(0);
+
+  useEffect(() => {
+    if (!verifiedStudent) {
+      lastLoggedStudentIdRef.current = null;
+      return;
+    }
+    if (lastLoggedStudentIdRef.current === verifiedStudent.id) return;
+    lastLoggedStudentIdRef.current = verifiedStudent.id;
+    const cls = classes.find((c) => c.id === verifiedStudent.class_id);
+    const className = cls?.name ?? '-';
+    void dataRepository
+      .logActivity(
+        'PUBLIC_CHECK_RAPOR',
+        `Cek rapor santri ${verifiedStudent.full_name} (NIS ${verifiedStudent.nis}, Kelas ${className})`,
+        { user_id: null, actor_name: 'PUBLIK' },
+        {
+          public_nis: verifiedStudent.nis,
+          public_student_name: verifiedStudent.full_name,
+          public_class_name: className,
+        }
+      )
+      .catch(() => {
+        // Abaikan jika gagal mencatat log publik
+      });
+  }, [verifiedStudent, classes]);
 
   useEffect(() => {
     if (!enableManual && enableQrScan) {

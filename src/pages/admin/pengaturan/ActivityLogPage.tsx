@@ -1,5 +1,15 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Activity, Camera, Filter, MapPin, Search, Trash2, User as UserIcon } from 'lucide-react';
+import {
+  Activity,
+  Camera,
+  Filter,
+  Globe,
+  MapPin,
+  Search,
+  ShieldCheck,
+  Trash2,
+  User as UserIcon,
+} from 'lucide-react';
 import { useAppData } from '../../../context/AppDataContext';
 import { useAuth } from '../../../context/AuthContext';
 import { dataRepository } from '../../../repositories';
@@ -9,11 +19,14 @@ import { SortableHeader } from '../../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
 import type { ActivityLog } from '../../../types';
 
+type LogTab = 'admin' | 'public';
+
 export const ActivityLogPage: React.FC = () => {
   const { role } = useAuth();
   const { activityLogs, users, refresh } = useAppData();
   const isSuperAdmin = role === 'SUPER_ADMIN';
 
+  const [activeTab, setActiveTab] = useState<LogTab>('admin');
   const [selectedUserFilter, setSelectedUserFilter] = useState<string>('ALL');
   const [selectedActionFilter, setSelectedActionFilter] = useState<string>('ALL');
   const [search, setSearch] = useState('');
@@ -29,13 +42,30 @@ export const ActivityLogPage: React.FC = () => {
     cancelling: boolean;
   }>({ open: false, current: 0, total: 0, label: '', cancelling: false });
   const cancelDeleteRef = useRef(false);
+
   const { sortKey, sortDir, toggleSort } = useTableSort<
-    'created_at' | 'actor_name' | 'action_type' | 'description'
+    | 'created_at'
+    | 'actor_name'
+    | 'action_type'
+    | 'description'
+    | 'public_nis'
+    | 'public_student_name'
+    | 'public_class_name'
   >('created_at', 'desc');
 
-  const distinctActions = useMemo(
-    () => Array.from(new Set(activityLogs.map((l) => l.action_type))).sort(),
+  const adminLogs = useMemo(
+    () => activityLogs.filter((l) => l.action_type !== 'PUBLIC_CHECK_RAPOR'),
     [activityLogs]
+  );
+
+  const publicLogs = useMemo(
+    () => activityLogs.filter((l) => l.action_type === 'PUBLIC_CHECK_RAPOR'),
+    [activityLogs]
+  );
+
+  const distinctActions = useMemo(
+    () => Array.from(new Set(adminLogs.map((l) => l.action_type))).sort(),
+    [adminLogs]
   );
 
   const actorOptions = useMemo(() => {
@@ -43,37 +73,57 @@ export const ActivityLogPage: React.FC = () => {
     for (const u of users) {
       map.set(u.id, `${u.full_name} (${u.username})`);
     }
-    for (const l of activityLogs) {
+    for (const l of adminLogs) {
       if (l.user_id && !map.has(l.user_id)) {
         map.set(l.user_id, l.actor_name);
       }
     }
     return Array.from(map.entries()).map(([id, label]) => ({ id, label }));
-  }, [users, activityLogs]);
+  }, [users, adminLogs]);
 
   const filteredLogs = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return activityLogs.filter((l) => {
-      if (selectedUserFilter !== 'ALL') {
-        if (selectedUserFilter === 'SYSTEM_ANON') {
-          if (l.user_id !== null) return false;
-        } else if (l.user_id !== selectedUserFilter) {
+    const base = activeTab === 'public' ? publicLogs : adminLogs;
+    return base.filter((l) => {
+      if (activeTab === 'admin') {
+        if (selectedUserFilter !== 'ALL') {
+          if (selectedUserFilter === 'SYSTEM_ANON') {
+            if (l.user_id !== null) return false;
+          } else if (l.user_id !== selectedUserFilter) {
+            return false;
+          }
+        }
+        if (selectedActionFilter !== 'ALL' && l.action_type !== selectedActionFilter) {
           return false;
         }
-      }
-      if (selectedActionFilter !== 'ALL' && l.action_type !== selectedActionFilter) {
-        return false;
       }
       if (q) {
         const hit =
           l.actor_name.toLowerCase().includes(q) ||
           l.description.toLowerCase().includes(q) ||
-          l.action_type.toLowerCase().includes(q);
+          l.action_type.toLowerCase().includes(q) ||
+          (l.public_nis ?? '').toLowerCase().includes(q) ||
+          (l.public_student_name ?? '').toLowerCase().includes(q) ||
+          (l.public_class_name ?? '').toLowerCase().includes(q);
         if (!hit) return false;
       }
       return true;
     });
-  }, [activityLogs, selectedUserFilter, selectedActionFilter, search]);
+  }, [activeTab, adminLogs, publicLogs, selectedUserFilter, selectedActionFilter, search]);
+
+  const sortedLogs = useMemo(
+    () =>
+      sortRowsBy(filteredLogs, sortDir, (l) => {
+        if (sortKey === 'public_nis') return l.public_nis ?? '';
+        if (sortKey === 'public_student_name') return l.public_student_name ?? '';
+        if (sortKey === 'public_class_name') return l.public_class_name ?? '';
+        if (sortKey === 'actor_name') return l.actor_name;
+        if (sortKey === 'action_type') return l.action_type;
+        if (sortKey === 'description') return l.description;
+        return l.created_at;
+      }),
+    [filteredLogs, sortDir, sortKey]
+  );
 
   const selectedLogs = useMemo(
     () => filteredLogs.filter((l) => selectedIds.has(l.id)),
@@ -81,6 +131,11 @@ export const ActivityLogPage: React.FC = () => {
   );
   const allFilteredSelected =
     filteredLogs.length > 0 && filteredLogs.every((l) => selectedIds.has(l.id));
+
+  const switchTab = (next: LogTab) => {
+    setActiveTab(next);
+    setSelectedIds(new Set());
+  };
 
   const toggleSelectAll = () => {
     if (allFilteredSelected) {
@@ -166,7 +221,7 @@ export const ActivityLogPage: React.FC = () => {
             <span>Log Aktivitas Sistem</span>
           </h1>
           <p className="text-sm text-slate-500">
-            Rekam jejak seluruh perubahan data, persetujuan, penguncian nilai, dan aktivitas pengguna.
+            Rekam jejak aktivitas admin dan pengecekan rapor publik oleh wali santri.
           </p>
         </div>
         {isSuperAdmin && filteredLogs.length > 0 && (
@@ -195,163 +250,334 @@ export const ActivityLogPage: React.FC = () => {
         )}
       </div>
 
+      {/* 2 Tab: Aktivitas Admin & Aktivitas Publik */}
+      <div className="flex flex-wrap gap-2 border-b border-emerald-100 pb-2">
+        <button
+          type="button"
+          onClick={() => switchTab('admin')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+            activeTab === 'admin'
+              ? 'bg-whi-primary text-white shadow-xs'
+              : 'bg-white text-slate-600 hover:bg-emerald-50 border border-slate-200'
+          }`}
+        >
+          <ShieldCheck className="w-4 h-4" />
+          <span>Aktivitas Admin ({adminLogs.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => switchTab('public')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+            activeTab === 'public'
+              ? 'bg-whi-primary text-white shadow-xs'
+              : 'bg-white text-slate-600 hover:bg-emerald-50 border border-slate-200'
+          }`}
+        >
+          <Globe className="w-4 h-4" />
+          <span>Aktivitas Publik ({publicLogs.length})</span>
+        </button>
+      </div>
+
       <div className="bg-white rounded-2xl border border-emerald-100 p-4 shadow-xs space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className={`grid grid-cols-1 ${activeTab === 'admin' ? 'md:grid-cols-3' : ''} gap-3`}>
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari deskripsi aktivitas..."
+              placeholder={
+                activeTab === 'public'
+                  ? 'Cari NIS, nama santri, atau kelas yang dicek...'
+                  : 'Cari deskripsi aktivitas...'
+              }
               className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm"
             />
           </div>
 
-          <div className="relative flex items-center">
-            <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
-            <select
-              value={selectedUserFilter}
-              onChange={(e) => setSelectedUserFilter(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
-            >
-              <option value="ALL">Semua Pengguna ({activityLogs.length})</option>
-              {actorOptions.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-              <option value="SYSTEM_ANON">Anonim / Gagal Login</option>
-            </select>
-          </div>
+          {activeTab === 'admin' && (
+            <>
+              <div className="relative flex items-center">
+                <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
+                <select
+                  value={selectedUserFilter}
+                  onChange={(e) => setSelectedUserFilter(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                >
+                  <option value="ALL">Semua Pengguna ({adminLogs.length})</option>
+                  {actorOptions.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                  <option value="SYSTEM_ANON">Anonim / Gagal Login</option>
+                </select>
+              </div>
 
-          <div className="relative flex items-center">
-            <Filter className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
-            <select
-              value={selectedActionFilter}
-              onChange={(e) => setSelectedActionFilter(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
-            >
-              <option value="ALL">Semua Jenis Aksi</option>
-              {distinctActions.map((act) => (
-                <option key={act} value={act}>
-                  {act}
-                </option>
-              ))}
-            </select>
-          </div>
+              <div className="relative flex items-center">
+                <Filter className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
+                <select
+                  value={selectedActionFilter}
+                  onChange={(e) => setSelectedActionFilter(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                >
+                  <option value="ALL">Semua Jenis Aksi</option>
+                  {distinctActions.map((act) => (
+                    <option key={act} value={act}>
+                      {act}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="overflow-x-auto max-h-[600px] overflow-y-auto border border-slate-100 rounded-xl">
-          <table className="w-full text-xs sm:text-sm text-left">
-            <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 sticky top-0">
-              <tr>
-                {isSuperAdmin && (
-                  <th className="py-2.5 px-3 w-10 text-center">
-                    <input
-                      type="checkbox"
-                      checked={allFilteredSelected}
-                      onChange={toggleSelectAll}
-                      className="accent-whi-primary w-4 h-4 cursor-pointer"
-                      aria-label="Pilih semua log"
+          {activeTab === 'admin' ? (
+            <table className="w-full text-xs sm:text-sm text-left">
+              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 sticky top-0">
+                <tr>
+                  {isSuperAdmin && (
+                    <th className="py-2.5 px-3 w-10 text-center">
+                      <input
+                        type="checkbox"
+                        checked={allFilteredSelected}
+                        onChange={toggleSelectAll}
+                        className="accent-whi-primary w-4 h-4 cursor-pointer"
+                        aria-label="Pilih semua log"
+                      />
+                    </th>
+                  )}
+                  <th className="py-2.5 px-3">
+                    <SortableHeader
+                      label="Waktu"
+                      active={sortKey === 'created_at'}
+                      dir={sortDir}
+                      onClick={() => toggleSort('created_at')}
                     />
                   </th>
-                )}
-                <th className="py-2.5 px-3">
-                  <SortableHeader label="Waktu" active={sortKey === 'created_at'} dir={sortDir} onClick={() => toggleSort('created_at')} />
-                </th>
-                <th className="py-2.5 px-3">
-                  <SortableHeader label="Pengguna" active={sortKey === 'actor_name'} dir={sortDir} onClick={() => toggleSort('actor_name')} />
-                </th>
-                <th className="py-2.5 px-3">
-                  <SortableHeader label="Aksi" active={sortKey === 'action_type'} dir={sortDir} onClick={() => toggleSort('action_type')} />
-                </th>
-                <th className="py-2.5 px-3">
-                  <SortableHeader label="Keterangan" active={sortKey === 'description'} dir={sortDir} onClick={() => toggleSort('description')} />
-                </th>
-                {isSuperAdmin && <th className="py-2.5 px-3 text-right">Hapus</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredLogs.length === 0 ? (
-                <tr>
-                  <td colSpan={isSuperAdmin ? 6 : 4} className="py-8 text-center text-slate-500">
-                    Belum ada catatan aktivitas yang cocok dengan filter.
-                  </td>
+                  <th className="py-2.5 px-3">
+                    <SortableHeader
+                      label="Pengguna"
+                      active={sortKey === 'actor_name'}
+                      dir={sortDir}
+                      onClick={() => toggleSort('actor_name')}
+                    />
+                  </th>
+                  <th className="py-2.5 px-3">
+                    <SortableHeader
+                      label="Aksi"
+                      active={sortKey === 'action_type'}
+                      dir={sortDir}
+                      onClick={() => toggleSort('action_type')}
+                    />
+                  </th>
+                  <th className="py-2.5 px-3">
+                    <SortableHeader
+                      label="Keterangan"
+                      active={sortKey === 'description'}
+                      dir={sortDir}
+                      onClick={() => toggleSort('description')}
+                    />
+                  </th>
+                  {isSuperAdmin && <th className="py-2.5 px-3 text-right">Hapus</th>}
                 </tr>
-              ) : (
-                sortRowsBy(filteredLogs, sortDir, (l) => l[sortKey]).map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50/70">
-                    {isSuperAdmin && (
-                      <td className="py-2.5 px-3 text-center">
-                        <input
-                          type="checkbox"
-                          checked={selectedIds.has(log.id)}
-                          onChange={() => toggleSelectOne(log.id)}
-                          className="accent-whi-primary w-4 h-4 cursor-pointer"
-                          aria-label={`Pilih log ${log.action_type}`}
-                        />
-                      </td>
-                    )}
-                    <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap font-mono text-xs">
-                      {new Date(log.created_at).toLocaleString('id-ID')}
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {sortedLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={isSuperAdmin ? 6 : 4} className="py-8 text-center text-slate-500">
+                      Belum ada catatan aktivitas admin yang cocok dengan filter.
                     </td>
-                    <td className="py-2.5 px-3 font-semibold text-slate-800">
-                      {log.actor_name}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-[11px]">
-                        {log.action_type}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 text-slate-700">
-                      <div>{log.description}</div>
-                      {(log.security_location || log.security_photo_data_url) && (
-                        <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                          {log.security_location && (
-                            <a
-                              href={`https://maps.google.com/?q=${log.security_location.lat},${log.security_location.lng}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-mono hover:bg-sky-100"
-                            >
-                              <MapPin className="w-3 h-3" />
-                              <span>
-                                Lokasi: {log.security_location.lat}, {log.security_location.lng}
-                              </span>
-                            </a>
-                          )}
-                          {log.security_photo_data_url && (
-                            <button
-                              type="button"
-                              onClick={() => setPreviewLog(log)}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold hover:bg-emerald-100"
-                            >
-                              <Camera className="w-3 h-3" />
-                              <span>Foto Kamera</span>
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    {isSuperAdmin && (
-                      <td className="py-2.5 px-3 text-right">
-                        <button
-                          type="button"
-                          disabled={deleting}
-                          onClick={() => handleDeleteSingleLog(log)}
-                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-50"
-                          title="Hapus Log Ini"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    )}
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  sortedLogs.map((log) => (
+                    <tr key={log.id} className="hover:bg-slate-50/70">
+                      {isSuperAdmin && (
+                        <td className="py-2.5 px-3 text-center">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.has(log.id)}
+                            onChange={() => toggleSelectOne(log.id)}
+                            className="accent-whi-primary w-4 h-4 cursor-pointer"
+                            aria-label={`Pilih log ${log.action_type}`}
+                          />
+                        </td>
+                      )}
+                      <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap font-mono text-xs">
+                        {new Date(log.created_at).toLocaleString('id-ID')}
+                      </td>
+                      <td className="py-2.5 px-3 font-semibold text-slate-800">
+                        {log.actor_name}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-[11px]">
+                          {log.action_type}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-700">
+                        <div>{log.description}</div>
+                        {(log.security_location || log.security_photo_data_url) && (
+                          <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                            {log.security_location && (
+                              <a
+                                href={`https://maps.google.com/?q=${log.security_location.lat},${log.security_location.lng}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-mono hover:bg-sky-100"
+                              >
+                                <MapPin className="w-3 h-3" />
+                                <span>
+                                  Lokasi: {log.security_location.lat}, {log.security_location.lng}
+                                </span>
+                              </a>
+                            )}
+                            {log.security_photo_data_url && (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewLog(log)}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold hover:bg-emerald-100"
+                              >
+                                <Camera className="w-3 h-3" />
+                                <span>Foto Kamera</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                      {isSuperAdmin && (
+                        <td className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            disabled={deleting}
+                            onClick={() => handleDeleteSingleLog(log)}
+                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                            title="Hapus Log Ini"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          ) : (
+            <table className="w-full text-xs sm:text-sm text-left">
+              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 sticky top-0">
+                <tr>
+                  {isSuperAdmin && (
+                    <th className="py-2.5 px-3 w-10 text-center">
+                      <input
+                        type="checkbox"
+                        checked={allFilteredSelected}
+                        onChange={toggleSelectAll}
+                        className="accent-whi-primary w-4 h-4 cursor-pointer"
+                        aria-label="Pilih semua log publik"
+                      />
+                    </th>
+                  )}
+                  <th className="py-2.5 px-3">
+                    <SortableHeader
+                      label="Waktu"
+                      active={sortKey === 'created_at'}
+                      dir={sortDir}
+                      onClick={() => toggleSort('created_at')}
+                    />
+                  </th>
+                  <th className="py-2.5 px-3">
+                    <SortableHeader
+                      label="NIS"
+                      active={sortKey === 'public_nis'}
+                      dir={sortDir}
+                      onClick={() => toggleSort('public_nis')}
+                    />
+                  </th>
+                  <th className="py-2.5 px-3">
+                    <SortableHeader
+                      label="Nama Santri"
+                      active={sortKey === 'public_student_name'}
+                      dir={sortDir}
+                      onClick={() => toggleSort('public_student_name')}
+                    />
+                  </th>
+                  <th className="py-2.5 px-3">
+                    <SortableHeader
+                      label="Kelas"
+                      active={sortKey === 'public_class_name'}
+                      dir={sortDir}
+                      onClick={() => toggleSort('public_class_name')}
+                    />
+                  </th>
+                  <th className="py-2.5 px-3">
+                    <SortableHeader
+                      label="Keterangan"
+                      active={sortKey === 'description'}
+                      dir={sortDir}
+                      onClick={() => toggleSort('description')}
+                    />
+                  </th>
+                  {isSuperAdmin && <th className="py-2.5 px-3 text-right">Hapus</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {sortedLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={isSuperAdmin ? 7 : 5} className="py-8 text-center text-slate-500">
+                      Belum ada riwayat pengecekan rapor publik.
+                    </td>
+                  </tr>
+                ) : (
+                  sortedLogs.map((log) => (
+                    <tr key={log.id} className="hover:bg-slate-50/70">
+                      {isSuperAdmin && (
+                        <td className="py-2.5 px-3 text-center">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.has(log.id)}
+                            onChange={() => toggleSelectOne(log.id)}
+                            className="accent-whi-primary w-4 h-4 cursor-pointer"
+                            aria-label={`Pilih log ${log.public_nis ?? log.id}`}
+                          />
+                        </td>
+                      )}
+                      <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap font-mono text-xs">
+                        {new Date(log.created_at).toLocaleString('id-ID')}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-xs font-semibold text-whi-primary">
+                        {log.public_nis ?? '—'}
+                      </td>
+                      <td className="py-2.5 px-3 font-semibold text-slate-900">
+                        {log.public_student_name ?? '—'}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold">
+                          {log.public_class_name ?? '—'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-700">{log.description}</td>
+                      {isSuperAdmin && (
+                        <td className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            disabled={deleting}
+                            onClick={() => handleDeleteSingleLog(log)}
+                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                            title="Hapus Log Ini"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
 
@@ -392,6 +618,7 @@ export const ActivityLogPage: React.FC = () => {
           </div>
         )}
       </EcoModal>
+
       <EcoModal
         open={Boolean(confirmMode)}
         onClose={() => setConfirmMode(null)}

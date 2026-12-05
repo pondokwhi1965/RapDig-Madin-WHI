@@ -332,6 +332,9 @@ export interface ActivityLog {
   description: string;
   security_location?: ActivitySecurityLocation | null;
   security_photo_data_url?: string | null;
+  public_nis?: string | null;
+  public_student_name?: string | null;
+  public_class_name?: string | null;
   created_at: string;
   updated_at: string;
 }

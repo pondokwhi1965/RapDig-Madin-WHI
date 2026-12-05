@@ -46,6 +46,9 @@ export interface IDataRepository {
     securityMeta?: {
       security_location?: EntityMap['activity_logs']['security_location'];
       security_photo_data_url?: string | null;
+      public_nis?: string | null;
+      public_student_name?: string | null;
+      public_class_name?: string | null;
     }
   ): Promise<void>;
 

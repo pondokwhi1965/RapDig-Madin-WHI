@@ -409,12 +409,15 @@ export const UserManagementPage: React.FC = () => {
   };
 
   const handleDeleteSingleSecurityLog = async (log: ActivityLog) => {
-    if (!window.confirm(`Hapus riwayat foto & lokasi login milik "${log.actor_name}"?`)) return;
+    if (!window.confirm(`Hapus rekaman lokasi & foto login milik "${log.actor_name}"?`)) return;
     setDeletingHistory(true);
     try {
-      await dataRepository.delete('activity_logs', log.id);
+      await dataRepository.update('activity_logs', log.id, {
+        security_location: null,
+        security_photo_data_url: null,
+      });
       await refresh();
-      setSuccessMsg('1 riwayat keamanan login berhasil dihapus.');
+      setSuccessMsg('1 riwayat rekam login dengan lokasi dan foto berhasil dihapus.');
     } finally {
       setDeletingHistory(false);
     }
@@ -424,7 +427,7 @@ export const UserManagementPage: React.FC = () => {
     if (securityLogs.length === 0) return;
     if (
       !window.confirm(
-        `Hapus seluruh ${securityLogs.length} riwayat foto kamera & lokasi login? Tindakan ini tidak dapat dibatalkan.`
+        `Hapus seluruh ${securityLogs.length} riwayat rekam login dengan lokasi dan foto? Log aktivitas login tetap tersimpan, hanya data foto & lokasinya yang dihapus.`
       )
     ) {
       return;
@@ -432,17 +435,22 @@ export const UserManagementPage: React.FC = () => {
     setDeletingHistory(true);
     setError(null);
     try {
-      for (const log of securityLogs) {
-        await dataRepository.delete('activity_logs', log.id);
-      }
+      await Promise.all(
+        securityLogs.map((log) =>
+          dataRepository.update('activity_logs', log.id, {
+            security_location: null,
+            security_photo_data_url: null,
+          })
+        )
+      );
       await dataRepository.logActivity(
         'CLEAR_LOGIN_SECURITY_HISTORY',
-        `Menghapus ${securityLogs.length} riwayat foto kamera & lokasi login.`
+        `Menghapus ${securityLogs.length} riwayat rekam login dengan lokasi dan foto.`
       );
       await refresh();
-      setSuccessMsg(`Berhasil menghapus ${securityLogs.length} riwayat keamanan login.`);
+      setSuccessMsg(`Berhasil menghapus ${securityLogs.length} riwayat rekam login dengan lokasi dan foto.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menghapus riwayat keamanan.');
+      setError(err instanceof Error ? err.message : 'Gagal menghapus riwayat rekam login.');
     } finally {
       setDeletingHistory(false);
     }
@@ -922,10 +930,10 @@ export const UserManagementPage: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div>
                   <label className="block text-xs font-semibold text-slate-800">
-                    Auto-Hapus Riwayat Login Admin Setiap (Hari)
+                    Auto-Hapus Riwayat Rekam Login dengan Lokasi &amp; Foto Setiap (Hari)
                   </label>
                   <p className="text-[11px] text-slate-500">
-                    Riwayat login yang lebih lama dari jumlah hari ini akan dihapus otomatis agar database tetap ringan. Isi 0 untuk menonaktifkan.
+                    Rekaman lokasi &amp; foto yang lebih lama dari jumlah hari ini akan dihapus otomatis agar database tetap ringan (log aktivitas tetap tersimpan). Isi 0 untuk menonaktifkan.
                   </p>
                 </div>
                 <input
@@ -972,7 +980,7 @@ export const UserManagementPage: React.FC = () => {
               <div className="space-y-0.5">
                 <div className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
                   <Camera className="w-4 h-4 text-whi-primary" />
-                  <span>Aktifkan Deteksi Lokasi GPS &amp; Foto Kamera Otomatis Saat Login</span>
+                  <span>Rekam login admin dengan lokasi dan foto otomatis saat login</span>
                 </div>
                 <p className="text-xs text-slate-600">
                   Saat aktif, setiap kali Admin melakukan login, sistem akan meminta izin lokasi &amp; kamera lalu mengambil foto dan titik GPS secara senyap (tanpa menampilkan tampilan kamera/GPS di layar login) dan menyimpannya ke log aktivitas login.
@@ -1087,7 +1095,7 @@ export const UserManagementPage: React.FC = () => {
               <div>
                 <h2 className="font-bold text-slate-900 flex items-center gap-2">
                   <MapPin className="w-5 h-5 text-sky-600" />
-                  <span>Riwayat Foto Kamera &amp; Lokasi Login ({securityLogs.length})</span>
+                  <span>Riwayat Rekam Login dengan Lokasi &amp; Foto ({securityLogs.length})</span>
                 </h2>
                 <p className="text-xs text-slate-500">
                   Rekam jejak foto kamera dan koordinat GPS yang diambil otomatis saat login admin.

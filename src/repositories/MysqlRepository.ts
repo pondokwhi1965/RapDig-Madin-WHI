@@ -234,6 +234,9 @@ export class MysqlRepository implements IDataRepository {
     securityMeta?: {
       security_location?: { lat: number; lng: number; accuracy?: number; label?: string } | null;
       security_photo_data_url?: string | null;
+      public_nis?: string | null;
+      public_student_name?: string | null;
+      public_class_name?: string | null;
     }
   ): Promise<void> {
     await this.request<void>('/logs', {
@@ -247,6 +250,9 @@ export class MysqlRepository implements IDataRepository {
         ...(securityMeta?.security_photo_data_url
           ? { security_photo_data_url: securityMeta.security_photo_data_url }
           : {}),
+        ...(securityMeta?.public_nis ? { public_nis: securityMeta.public_nis } : {}),
+        ...(securityMeta?.public_student_name ? { public_student_name: securityMeta.public_student_name } : {}),
+        ...(securityMeta?.public_class_name ? { public_class_name: securityMeta.public_class_name } : {}),
       }),
     });
   }

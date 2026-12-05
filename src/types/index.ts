@@ -403,6 +403,7 @@ export interface AppSettings extends BaseTimestamps {
   login_max_attempts?: number;
   login_lock_seconds?: number;
   login_require_security_capture?: boolean;
+  idle_logout_minutes?: number;
 }
 
 export type EntityName =

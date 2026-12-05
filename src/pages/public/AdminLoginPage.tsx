@@ -58,7 +58,18 @@ export const AdminLoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const [resetNotice, setResetNotice] = useState<string | null>(() => {
+    try {
+      const mins = sessionStorage.getItem('rapdig_idle_logout_reason');
+      if (mins) {
+        sessionStorage.removeItem('rapdig_idle_logout_reason');
+        return `Sesi Anda otomatis keluar karena tidak ada aktivitas selama ${mins} menit.`;
+      }
+    } catch {
+      // Ignore
+    }
+    return null;
+  });
   const [requestingReset, setRequestingReset] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [lockRemaining, setLockRemaining] = useState<number>(() =>

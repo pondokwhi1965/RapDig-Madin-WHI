@@ -60,6 +60,7 @@ export const UserManagementPage: React.FC = () => {
   // State Pengaturan Keamanan Login
   const [loginMaxAttempts, setLoginMaxAttempts] = useState<number>(3);
   const [loginLockSeconds, setLoginLockSeconds] = useState<number>(60);
+  const [idleLogoutMinutes, setIdleLogoutMinutes] = useState<number>(30);
   const [loginRequireCapture, setLoginRequireCapture] = useState<boolean>(false);
   const [savingSecurity, setSavingSecurity] = useState(false);
 
@@ -76,6 +77,7 @@ export const UserManagementPage: React.FC = () => {
   useEffect(() => {
     setLoginMaxAttempts(appSettings?.login_max_attempts ?? 3);
     setLoginLockSeconds(appSettings?.login_lock_seconds ?? 60);
+    setIdleLogoutMinutes(appSettings?.idle_logout_minutes ?? 30);
     setLoginRequireCapture(Boolean(appSettings?.login_require_security_capture));
   }, [appSettings]);
 
@@ -261,11 +263,16 @@ export const UserManagementPage: React.FC = () => {
     setSuccessMsg(null);
     const safeMaxAttempts = Math.min(20, Math.max(1, Math.floor(Number(loginMaxAttempts) || 3)));
     const safeLockSeconds = Math.min(86400, Math.max(5, Math.floor(Number(loginLockSeconds) || 60)));
+    const parsedIdle = Number(idleLogoutMinutes);
+    const safeIdleMinutes = Number.isFinite(parsedIdle)
+      ? Math.min(1440, Math.max(0, Math.floor(parsedIdle)))
+      : 30;
     setSavingSecurity(true);
     try {
       const payload = {
         login_max_attempts: safeMaxAttempts,
         login_lock_seconds: safeLockSeconds,
+        idle_logout_minutes: safeIdleMinutes,
         login_require_security_capture: loginRequireCapture,
       };
       if (appSettings?.id) {
@@ -282,7 +289,7 @@ export const UserManagementPage: React.FC = () => {
       }
       await dataRepository.logActivity(
         'UPDATE_LOGIN_SECURITY',
-        `Mengubah keamanan login: maks ${safeMaxAttempts}x salah, tunggu ${safeLockSeconds} detik, deteksi lokasi & kamera ${loginRequireCapture ? 'AKTIF' : 'NONAKTIF'}.`
+        `Mengubah keamanan login: maks ${safeMaxAttempts}x salah, tunggu ${safeLockSeconds} detik, auto-logout idle ${safeIdleMinutes > 0 ? `${safeIdleMinutes} menit` : 'NONAKTIF'}, deteksi lokasi & kamera ${loginRequireCapture ? 'AKTIF' : 'NONAKTIF'}.`
       );
       await refresh();
       setSuccessMsg('Pengaturan keamanan login berhasil disimpan.');
@@ -812,7 +819,7 @@ export const UserManagementPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Maksimal Kesalahan Input Password (Kali)
@@ -844,6 +851,25 @@ export const UserManagementPage: React.FC = () => {
                 />
                 <p className="text-[11px] text-slate-500 mt-1">
                   Setara {Math.floor((loginLockSeconds || 60) / 60)} menit {(loginLockSeconds || 60) % 60} detik. Saat terkunci, admin dapat mengklik tombol &quot;Minta Reset&quot; ke Super Admin.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Otomatis Logout Jika Tidak Aktif (Menit)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={1440}
+                  value={idleLogoutMinutes}
+                  onChange={(e) => setIdleLogoutMinutes(Number(e.target.value))}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  {idleLogoutMinutes > 0
+                    ? `Jika tidak ada aktivitas selama ${idleLogoutMinutes} menit, akun otomatis logout. Isi 0 untuk menonaktifkan.`
+                    : 'Auto-logout saat idle sedang dinonaktifkan (0 menit).'}
                 </p>
               </div>
             </div>

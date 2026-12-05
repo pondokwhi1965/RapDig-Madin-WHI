@@ -1,18 +1,24 @@
 import React, { useMemo, useState } from 'react';
-import { Activity, Camera, Filter, MapPin, Search, User as UserIcon } from 'lucide-react';
+import { Activity, Camera, Filter, MapPin, Search, Trash2, User as UserIcon } from 'lucide-react';
 import { useAppData } from '../../../context/AppDataContext';
+import { useAuth } from '../../../context/AuthContext';
+import { dataRepository } from '../../../repositories';
 import { EcoModal } from '../../../components/shared/EcoModal';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
 import type { ActivityLog } from '../../../types';
 
 export const ActivityLogPage: React.FC = () => {
-  const { activityLogs, users } = useAppData();
+  const { role } = useAuth();
+  const { activityLogs, users, refresh } = useAppData();
+  const isSuperAdmin = role === 'SUPER_ADMIN';
 
   const [selectedUserFilter, setSelectedUserFilter] = useState<string>('ALL');
   const [selectedActionFilter, setSelectedActionFilter] = useState<string>('ALL');
   const [search, setSearch] = useState('');
   const [previewLog, setPreviewLog] = useState<ActivityLog | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const { sortKey, sortDir, toggleSort } = useTableSort<
     'created_at' | 'actor_name' | 'action_type' | 'description'
   >('created_at', 'desc');
@@ -59,16 +65,55 @@ export const ActivityLogPage: React.FC = () => {
     });
   }, [activityLogs, selectedUserFilter, selectedActionFilter, search]);
 
+  const handleDeleteSingleLog = async (log: ActivityLog) => {
+    if (!isSuperAdmin) return;
+    if (!window.confirm(`Hapus catatan log "${log.action_type}" oleh ${log.actor_name}?`)) return;
+    setDeleting(true);
+    try {
+      await dataRepository.delete('activity_logs', log.id);
+      await refresh();
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleConfirmClearFilteredLogs = async () => {
+    if (!isSuperAdmin || filteredLogs.length === 0) return;
+    setDeleting(true);
+    try {
+      for (const log of filteredLogs) {
+        await dataRepository.delete('activity_logs', log.id);
+      }
+      setConfirmClearOpen(false);
+      await refresh();
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-          <Activity className="w-6 h-6 text-whi-primary" />
-          <span>Log Aktivitas Sistem</span>
-        </h1>
-        <p className="text-sm text-slate-500">
-          Rekam jejak seluruh perubahan data, persetujuan, penguncian nilai, dan aktivitas pengguna.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <Activity className="w-6 h-6 text-whi-primary" />
+            <span>Log Aktivitas Sistem</span>
+          </h1>
+          <p className="text-sm text-slate-500">
+            Rekam jejak seluruh perubahan data, persetujuan, penguncian nilai, dan aktivitas pengguna.
+          </p>
+        </div>
+        {isSuperAdmin && filteredLogs.length > 0 && (
+          <button
+            type="button"
+            disabled={deleting}
+            onClick={() => setConfirmClearOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold disabled:opacity-50"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>Hapus Log ({filteredLogs.length})</span>
+          </button>
+        )}
       </div>
 
       <div className="bg-white rounded-2xl border border-emerald-100 p-4 shadow-xs space-y-4">
@@ -134,12 +179,13 @@ export const ActivityLogPage: React.FC = () => {
                 <th className="py-2.5 px-3">
                   <SortableHeader label="Keterangan" active={sortKey === 'description'} dir={sortDir} onClick={() => toggleSort('description')} />
                 </th>
+                {isSuperAdmin && <th className="py-2.5 px-3 text-right">Hapus</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-8 text-center text-slate-500">
+                  <td colSpan={isSuperAdmin ? 5 : 4} className="py-8 text-center text-slate-500">
                     Belum ada catatan aktivitas yang cocok dengan filter.
                   </td>
                 </tr>
@@ -187,6 +233,19 @@ export const ActivityLogPage: React.FC = () => {
                         </div>
                       )}
                     </td>
+                    {isSuperAdmin && (
+                      <td className="py-2.5 px-3 text-right">
+                        <button
+                          type="button"
+                          disabled={deleting}
+                          onClick={() => handleDeleteSingleLog(log)}
+                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                          title="Hapus Log Ini"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
@@ -231,6 +290,37 @@ export const ActivityLogPage: React.FC = () => {
             )}
           </div>
         )}
+      </EcoModal>
+      <EcoModal
+        open={confirmClearOpen}
+        onClose={() => setConfirmClearOpen(false)}
+        title="Hapus Log Aktivitas"
+        subtitle={`Total ${filteredLogs.length} catatan log sesuai filter saat ini`}
+        icon={<Trash2 className="w-5 h-5 text-[#a6f94b] shrink-0" />}
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-700 leading-relaxed">
+            Apakah Anda yakin ingin menghapus <strong>{filteredLogs.length}</strong> catatan log aktivitas? Tindakan ini tidak dapat dibatalkan.
+          </p>
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setConfirmClearOpen(false)}
+              className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={handleConfirmClearFilteredLogs}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-60"
+            >
+              {deleting ? 'Menghapus...' : 'Ya, Hapus Log'}
+            </button>
+          </div>
+        </div>
       </EcoModal>
     </div>
   );

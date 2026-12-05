@@ -11,8 +11,10 @@ import {
   Search,
   Send,
   Settings2,
+  Trash2,
   X,
 } from 'lucide-react';
+import { EcoModal } from '../../components/shared/EcoModal';
 import { getReportStatusVisual } from '../../utils/reportStatusVisuals';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
@@ -71,6 +73,8 @@ export const ReleasePrintWaPage: React.FC = () => {
 
   // Master status CRUD state
   const [showStatusForm, setShowStatusForm] = useState(false);
+  const [confirmAllClassesOpen, setConfirmAllClassesOpen] = useState(false);
+  const [statusDeleteTarget, setStatusDeleteTarget] = useState<ReportStatusMaster | null>(null);
   const [editingStatus, setEditingStatus] = useState<ReportStatusMaster | null>(null);
   const [statusCode, setStatusCode] = useState('');
   const [statusTitle, setStatusTitle] = useState('');
@@ -214,22 +218,24 @@ export const ReleasePrintWaPage: React.FC = () => {
     await applyBulkStatusToStudents(activeStudents, `kelas ${currentClass?.name ?? ''}`);
   };
 
-  const handleApplyBulkStatusAllClasses = async () => {
-    if (!activePeriod || visibleClasses.length === 0) return;
+  const handleApplyBulkStatusAllClasses = () => {
+    if (!isSuperAdmin || !activePeriod || visibleClasses.length === 0) return;
     const visibleClassIds = new Set(visibleClasses.map((c) => c.id));
     const allVisibleActiveStudents = students.filter(
       (s) => s.active_status === 'AKTIF' && visibleClassIds.has(s.class_id)
     );
     if (allVisibleActiveStudents.length === 0) return;
+    setConfirmAllClassesOpen(true);
+  };
 
-    const statusLabel = statusMap.get(bulkStatusCode)?.title ?? bulkStatusCode;
-    if (
-      !window.confirm(
-        `Terapkan status "${statusLabel}" ke seluruh ${allVisibleActiveStudents.length} santri aktif di semua kelas (${visibleClasses.length} kelas)?`
-      )
-    ) {
-      return;
-    }
+  const handleConfirmApplyBulkStatusAllClasses = async () => {
+    if (!isSuperAdmin || !activePeriod || visibleClasses.length === 0) return;
+    const visibleClassIds = new Set(visibleClasses.map((c) => c.id));
+    const allVisibleActiveStudents = students.filter(
+      (s) => s.active_status === 'AKTIF' && visibleClassIds.has(s.class_id)
+    );
+    setConfirmAllClassesOpen(false);
+    if (allVisibleActiveStudents.length === 0) return;
 
     await applyBulkStatusToStudents(
       allVisibleActiveStudents,
@@ -371,6 +377,35 @@ export const ReleasePrintWaPage: React.FC = () => {
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan master status.');
+    }
+  };
+
+  const handleConfirmDeleteStatusMaster = async () => {
+    if (!isSuperAdmin || !statusDeleteTarget) return;
+    if (statusDeleteTarget.code === 'TERBIT') {
+      setError('Status bawaan TERBIT tidak dapat dihapus.');
+      setStatusDeleteTarget(null);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      await dataRepository.delete('report_status_masters', statusDeleteTarget.id);
+      await dataRepository.logActivity(
+        'DELETE_STATUS_MASTER',
+        `Menghapus master status rapor "${statusDeleteTarget.code}" (${statusDeleteTarget.title}).`
+      );
+      if (bulkStatusCode === statusDeleteTarget.code) {
+        setBulkStatusCode('TERBIT');
+      }
+      setFeedback(`Master status "${statusDeleteTarget.title}" berhasil dihapus.`);
+      setStatusDeleteTarget(null);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus master status.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -554,7 +589,7 @@ export const ReleasePrintWaPage: React.FC = () => {
                 >
                   Terapkan ke Kelas Ini
                 </button>
-                {visibleClasses.length > 1 && (
+                {isSuperAdmin && visibleClasses.length > 1 && (
                   <button
                     type="button"
                     disabled={saving}
@@ -912,15 +947,28 @@ export const ReleasePrintWaPage: React.FC = () => {
                             <h3 className="font-bold text-sm text-slate-900">{st.title}</h3>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => openEditStatus(st)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 text-slate-600 text-xs font-medium"
-                          title="Edit redaksi pesan status"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                          <span>Edit Pesan</span>
-                        </button>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditStatus(st)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 text-slate-600 text-xs font-medium"
+                            title="Edit redaksi pesan status"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Edit Pesan</span>
+                          </button>
+                          {st.code !== 'TERBIT' && (
+                            <button
+                              type="button"
+                              onClick={() => setStatusDeleteTarget(st)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-rose-50 text-rose-600 text-xs font-medium"
+                              title="Hapus status rapor"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Hapus</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <p className="text-xs text-slate-600 mt-2">{st.message_body}</p>
                       {st.action_instruction && (
@@ -1349,6 +1397,74 @@ export const ReleasePrintWaPage: React.FC = () => {
         logoDataUrl={logoDataUrl}
         footerDataUrl={footerDataUrl}
       />
+      <EcoModal
+        open={confirmAllClassesOpen}
+        onClose={() => setConfirmAllClassesOpen(false)}
+        title="Konfirmasi Terapkan ke Semua Kelas"
+        subtitle={`Khusus Super Admin • ${visibleClasses.length} kelas aktif`}
+        icon={<AlertTriangle className="w-5 h-5 text-[#a6f94b] shrink-0" />}
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-700 leading-relaxed">
+            Apakah Anda yakin ingin menerapkan status{' '}
+            <strong>
+              {statusMap.get(bulkStatusCode)?.title ?? bulkStatusCode} ({bulkStatusCode})
+            </strong>{' '}
+            ke seluruh santri aktif di semua kelas ({visibleClasses.length} kelas)?
+          </p>
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setConfirmAllClassesOpen(false)}
+              className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleConfirmApplyBulkStatusAllClasses}
+              className="px-4 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold disabled:opacity-60"
+            >
+              {saving ? 'Menerapkan...' : 'Ya, Terapkan Semua Kelas'}
+            </button>
+          </div>
+        </div>
+      </EcoModal>
+
+      <EcoModal
+        open={Boolean(statusDeleteTarget)}
+        onClose={() => setStatusDeleteTarget(null)}
+        title="Hapus Status Rapor"
+        subtitle={statusDeleteTarget ? `Kode: ${statusDeleteTarget.code}` : ''}
+        icon={<Trash2 className="w-5 h-5 text-[#a6f94b] shrink-0" />}
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-700 leading-relaxed">
+            Hapus status rapor <strong>{statusDeleteTarget?.title}</strong> (
+            <span className="font-mono">{statusDeleteTarget?.code}</span>)? Santri yang sebelumnya memakai status ini dapat diatur ulang ke status lain.
+          </p>
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setStatusDeleteTarget(null)}
+              className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleConfirmDeleteStatusMaster}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-60"
+            >
+              {saving ? 'Menghapus...' : 'Ya, Hapus Status'}
+            </button>
+          </div>
+        </div>
+      </EcoModal>
     </div>
   );
 };

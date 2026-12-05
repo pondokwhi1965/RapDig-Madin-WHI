@@ -193,7 +193,12 @@ export const PrintIdentity: React.FC<PrintIdentityProps> = ({
             }
           >
             {identitySigners.slice(0, 5).map((signer) => (
-              <QrSignerBlock key={signer.id} signer={signer} size={82} />
+              <QrSignerBlock
+                key={signer.id}
+                signer={signer}
+                size={82}
+                typography={layoutSettings?.report_typography}
+              />
             ))}
           </div>
         )}

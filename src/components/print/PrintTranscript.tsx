@@ -468,7 +468,12 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
             }
           >
             {transcriptSigners.map((signer) => (
-              <QrSignerBlock key={signer.id} signer={signer} size={78} />
+              <QrSignerBlock
+                key={signer.id}
+                signer={signer}
+                size={78}
+                typography={layoutSettings?.report_typography}
+              />
             ))}
           </div>
         </div>

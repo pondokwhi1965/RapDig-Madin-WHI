@@ -291,6 +291,9 @@ export interface ReportTypographyConfig {
   transcript_section_title: TextStyleConfig;
   transcript_table_header: TextStyleConfig;
   transcript_table_body: TextStyleConfig;
+  signature_position: TextStyleConfig;
+  signature_name: TextStyleConfig;
+  signature_niy: TextStyleConfig;
 }
 
 export interface LayoutSettings extends BaseTimestamps {

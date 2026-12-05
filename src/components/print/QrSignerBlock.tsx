@@ -1,20 +1,29 @@
 import React from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import type { QrSigner } from '../../types';
+import type { QrSigner, ReportTypographyConfig } from '../../types';
+import { resolveTextStyle, toCssTextStyle } from '../../constants/reportTypography';
 
 interface QrSignerBlockProps {
   signer: QrSigner;
   size?: number;
+  typography?: Partial<ReportTypographyConfig>;
 }
 
-export const QrSignerBlock: React.FC<QrSignerBlockProps> = ({ signer, size = 84 }) => {
+export const QrSignerBlock: React.FC<QrSignerBlockProps> = ({
+  signer,
+  size = 84,
+  typography,
+}) => {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const verifyUrl = `${origin}/ttd/${signer.custom_slug}`;
   const useElectronic = signer.use_electronic_signature !== false;
 
   return (
     <div className="flex flex-col items-center text-center p-2 break-inside-avoid">
-      <p className="text-[11px] font-semibold text-slate-700 whitespace-pre-line leading-tight mb-2">
+      <p
+        className="text-slate-700 whitespace-pre-line leading-tight mb-2"
+        style={toCssTextStyle(resolveTextStyle(typography, 'signature_position'))}
+      >
         {signer.position_title}
       </p>
       {useElectronic ? (
@@ -29,11 +38,19 @@ export const QrSignerBlock: React.FC<QrSignerBlockProps> = ({ signer, size = 84 
           <span>(Tanda Tangan)</span>
         </div>
       )}
-      <p className="text-xs font-bold text-slate-900 mt-2 underline decoration-slate-400 underline-offset-2">
+      <p
+        className="text-slate-900 mt-2 underline decoration-slate-400 underline-offset-2"
+        style={toCssTextStyle(resolveTextStyle(typography, 'signature_name'))}
+      >
         {signer.full_name}
       </p>
       {signer.identity_number && (
-        <p className="text-[10px] text-slate-600 mt-0.5">NIY. {signer.identity_number}</p>
+        <p
+          className="text-slate-600 mt-0.5"
+          style={toCssTextStyle(resolveTextStyle(typography, 'signature_niy'))}
+        >
+          NIY. {signer.identity_number}
+        </p>
       )}
     </div>
   );

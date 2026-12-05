@@ -21,6 +21,9 @@ export const DEFAULT_REPORT_TYPOGRAPHY: ReportTypographyConfig = {
   transcript_section_title: { font_size_px: 12, bold: true, italic: false },
   transcript_table_header: { font_size_px: 12, bold: true, italic: false },
   transcript_table_body: { font_size_px: 12, bold: false, italic: false },
+  signature_position: { font_size_px: 11, bold: true, italic: false },
+  signature_name: { font_size_px: 12, bold: true, italic: false },
+  signature_niy: { font_size_px: 10, bold: false, italic: false },
 };
 
 export interface TypographyFieldMeta {
@@ -73,6 +76,15 @@ export const TYPOGRAPHY_GROUPS: TypographyGroupMeta[] = [
       { key: 'transcript_section_title', label: 'Judul Seksi (A, B, C, D)', sample: 'A. Nilai Hasil Ujian', minPx: 9, maxPx: 22 },
       { key: 'transcript_table_header', label: 'Header Tabel Nilai', sample: 'No | Mata Pelajaran | Nilai', minPx: 8, maxPx: 20 },
       { key: 'transcript_table_body', label: 'Isian Tabel Nilai & Target', sample: 'Fathul Qorib | 92 | Mumtaz', minPx: 8, maxPx: 20 },
+    ],
+  },
+  {
+    title: 'D. Tanda Tangan (TTD)',
+    description: 'Mengatur ukuran huruf, tebal (bold), dan miring (italic) pada blok tanda tangan & QR Signer.',
+    fields: [
+      { key: 'signature_position', label: 'Jabatan / Keterangan TTD', sample: 'Kepala Madrasah Diniyah', minPx: 8, maxPx: 22 },
+      { key: 'signature_name', label: 'Nama Penandatangan', sample: 'Ust. Ahmad Fauzi', minPx: 8, maxPx: 24 },
+      { key: 'signature_niy', label: 'Nomor Identitas (NIY)', sample: 'NIY. 19650101', minPx: 8, maxPx: 18 },
     ],
   },
 ];

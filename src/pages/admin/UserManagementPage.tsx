@@ -65,8 +65,9 @@ export const UserManagementPage: React.FC = () => {
   const [loginRequireCapture, setLoginRequireCapture] = useState<boolean>(false);
   const [savingSecurity, setSavingSecurity] = useState(false);
 
-  // State Modal Reset Password dari Permintaan Admin
+  // State Modal Reset Password (dari Permintaan Admin atau langsung di Daftar Pengguna)
   const [resetTargetReq, setResetTargetReq] = useState<ApprovalRequest | null>(null);
+  const [resetTargetUser, setResetTargetUser] = useState<User | null>(null);
   const [newResetPass, setNewResetPass] = useState('');
   const [showNewResetPass, setShowNewResetPass] = useState(false);
   const [savingReset, setSavingReset] = useState(false);
@@ -320,6 +321,16 @@ export const UserManagementPage: React.FC = () => {
 
   const openResetPasswordModal = (req: ApprovalRequest) => {
     setResetTargetReq(req);
+    setResetTargetUser(null);
+    setNewResetPass('');
+    setShowNewResetPass(true);
+    setError(null);
+  };
+
+  const openResetPasswordForUser = (u: User) => {
+    const pendingReq = pendingResetByUserId.get(u.id) ?? null;
+    setResetTargetReq(pendingReq);
+    setResetTargetUser(u);
     setNewResetPass('');
     setShowNewResetPass(true);
     setError(null);
@@ -337,7 +348,7 @@ export const UserManagementPage: React.FC = () => {
 
   const handleConfirmResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resetTargetReq) return;
+    if (!resetTargetReq && !resetTargetUser) return;
     if (newResetPass.trim().length < 6) {
       setError('Password baru minimal 6 karakter.');
       return;
@@ -346,18 +357,22 @@ export const UserManagementPage: React.FC = () => {
     setError(null);
     setSuccessMsg(null);
     try {
-      let parsedUsername = '';
-      try {
-        const parsed = JSON.parse(resetTargetReq.payload_json || '{}') as { username?: string };
-        parsedUsername = parsed.username ?? '';
-      } catch {
-        // Ignore
+      let targetUser = resetTargetUser;
+      if (!targetUser && resetTargetReq) {
+        let parsedUsername = '';
+        try {
+          const parsed = JSON.parse(resetTargetReq.payload_json || '{}') as { username?: string };
+          parsedUsername = parsed.username ?? '';
+        } catch {
+          // Ignore
+        }
+        targetUser =
+          users.find((u) => u.id === resetTargetReq.requested_by_user_id) ??
+          users.find((u) => u.username.toLowerCase() === parsedUsername.toLowerCase()) ??
+          null;
       }
-      const targetUser =
-        users.find((u) => u.id === resetTargetReq.requested_by_user_id) ??
-        users.find((u) => u.username.toLowerCase() === parsedUsername.toLowerCase());
       if (!targetUser) {
-        setError('Akun pengguna pemohon tidak ditemukan.');
+        setError('Akun pengguna tidak ditemukan.');
         return;
       }
 
@@ -367,24 +382,25 @@ export const UserManagementPage: React.FC = () => {
         plain_password: newResetPass.trim(),
         must_change_password: true,
       });
-      await dataRepository.update('approval_requests', resetTargetReq.id, {
-        status: 'APPROVED',
-        reviewed_by_user_id: currentUser?.id ?? null,
-        reviewed_by_name: currentUser?.full_name ?? 'Super Admin',
-        reviewed_at: new Date().toISOString(),
-        review_note: 'Password baru telah dibuat oleh Super Admin.',
-      });
+      if (resetTargetReq) {
+        await dataRepository.update('approval_requests', resetTargetReq.id, {
+          status: 'APPROVED',
+          reviewed_by_user_id: currentUser?.id ?? null,
+          reviewed_by_name: currentUser?.full_name ?? 'Super Admin',
+          reviewed_at: new Date().toISOString(),
+          review_note: 'Password baru telah dibuat oleh Super Admin.',
+        });
+      }
       clearFailedAttempts('admin_login');
       await dataRepository.logActivity(
         'RESET_PASSWORD_APPROVED',
-        `Membuat password baru untuk akun "${targetUser.username}" (${targetUser.full_name}) atas permintaan reset login.`
+        `Mereset password akun "${targetUser.username}" (${targetUser.full_name}).`
       );
       setResetTargetReq(null);
+      setResetTargetUser(null);
       setNewResetPass('');
       await refresh();
-      setSuccessMsg(
-        `Password baru untuk "${targetUser.username}" berhasil dibuat dan permintaan reset disetujui.`
-      );
+      setSuccessMsg(`Password baru untuk "${targetUser.username}" berhasil disimpan.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mereset password.');
     } finally {
@@ -814,17 +830,19 @@ export const UserManagementPage: React.FC = () => {
                       </button>
                     </td>
                     <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
-                      {pendingReset && (
-                        <button
-                          type="button"
-                          onClick={() => openResetPasswordModal(pendingReset)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-semibold mr-1"
-                          title="Buat Password Baru (Minta Reset)"
-                        >
-                          <KeyRound className="w-3 h-3" />
-                          <span>Reset</span>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => openResetPasswordForUser(u)}
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold mr-1 ${
+                          pendingReset
+                            ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                            : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'
+                        }`}
+                        title="Reset Password Pengguna"
+                      >
+                        <KeyRound className="w-3 h-3" />
+                        <span>Reset Password</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => openEditForm(u)}
@@ -1196,15 +1214,20 @@ export const UserManagementPage: React.FC = () => {
         </div>
       )}
 
-      {/* Modal Buat Password Baru untuk Permintaan Reset */}
+      {/* Modal Buat Password Baru (Reset Password) */}
       <EcoModal
-        open={Boolean(resetTargetReq)}
-        onClose={() => setResetTargetReq(null)}
-        title="Buat Password Baru"
+        open={Boolean(resetTargetReq || resetTargetUser)}
+        onClose={() => {
+          setResetTargetReq(null);
+          setResetTargetUser(null);
+        }}
+        title="Reset Password Pengguna"
         subtitle={
-          resetTargetReq
-            ? `Permintaan reset login dari ${resetTargetReq.requested_by_name}`
-            : ''
+          resetTargetUser
+            ? `Akun: ${resetTargetUser.full_name} (${resetTargetUser.username})`
+            : resetTargetReq
+              ? `Permintaan reset login dari ${resetTargetReq.requested_by_name}`
+              : ''
         }
         icon={<KeyRound className="w-5 h-5 text-[#a6f94b] shrink-0" />}
         maxWidthClass="max-w-md"

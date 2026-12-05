@@ -333,9 +333,11 @@ export const AdminLoginPage: React.FC = () => {
             </div>
           )}
           {requireSecurityCapture && (
-            <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-whi-primary shrink-0" />
-              <span>Keamanan Login Aktif</span>
+            <div className="flex justify-center">
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold">
+                <ShieldCheck className="w-3.5 h-3.5 text-whi-primary shrink-0" />
+                <span>Keamanan Login Aktif</span>
+              </span>
             </div>
           )}
 

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Component, Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -94,6 +94,63 @@ const PageLoader: React.FC = () => (
   </div>
 );
 
+interface ErrorBoundaryState {
+  error: Error | null;
+}
+
+class AppErrorBoundary extends Component<{ children: React.ReactNode }, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { error: null };
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { error };
+  }
+
+  componentDidCatch(error: Error): void {
+    const msg = error?.message ?? '';
+    const isChunkError =
+      msg.includes('Failed to fetch dynamically imported module') ||
+      msg.includes('Importing a module script failed') ||
+      msg.includes('Loading chunk') ||
+      error.name === 'ChunkLoadError';
+    if (isChunkError) {
+      try {
+        const key = 'rapdig_chunk_reload_at';
+        const last = Number(sessionStorage.getItem(key) || '0');
+        if (Date.now() - last > 10_000) {
+          sessionStorage.setItem(key, String(Date.now()));
+          window.location.reload();
+        }
+      } catch {
+        window.location.reload();
+      }
+    }
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-[#f6fbf6] p-4">
+          <div className="max-w-md w-full bg-white rounded-2xl border border-rose-200 p-6 text-center shadow-sm space-y-3">
+            <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto" />
+            <h2 className="text-base font-bold text-slate-900">Terjadi Kendala Memuat Halaman</h2>
+            <p className="text-xs text-slate-600 break-words">{this.state.error.message}</p>
+            <div className="flex justify-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-4 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold"
+              >
+                Muat Ulang Halaman
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const AccessDeniedBox: React.FC<{ message: string }> = ({ message }) => (
   <div className="max-w-lg mx-auto mt-10 bg-white rounded-2xl border border-rose-200 p-6 text-center shadow-xs">
     <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-2" />
@@ -153,7 +210,8 @@ export const App: React.FC = () => {
     <AuthProvider>
       <AppDataProvider>
         <BrowserRouter>
-          <Suspense fallback={<PageLoader />}>
+          <AppErrorBoundary>
+            <Suspense fallback={<PageLoader />}>
             <Routes>
               {/* Rute Publik */}
               <Route path="/" element={<PublicPortalPage />} />
@@ -280,6 +338,7 @@ export const App: React.FC = () => {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
+          </AppErrorBoundary>
         </BrowserRouter>
       </AppDataProvider>
     </AuthProvider>

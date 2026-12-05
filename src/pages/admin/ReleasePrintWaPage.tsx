@@ -87,6 +87,8 @@ export const ReleasePrintWaPage: React.FC = () => {
 
   // WA state
   const [waTemplate, setWaTemplate] = useState(DEFAULT_WA_MESSAGE_TEMPLATE);
+  const [waTemplateDraft, setWaTemplateDraft] = useState(DEFAULT_WA_MESSAGE_TEMPLATE);
+  const [waTemplateModalOpen, setWaTemplateModalOpen] = useState(false);
   const [savingWaTemplate, setSavingWaTemplate] = useState(false);
   const [queueIndex, setQueueIndex] = useState<number | null>(null);
 
@@ -416,17 +418,24 @@ export const ReleasePrintWaPage: React.FC = () => {
     }
   };
 
+  const openWaTemplateModal = () => {
+    setWaTemplateDraft(waTemplate);
+    setWaTemplateModalOpen(true);
+  };
+
   const handleSaveWaTemplate = async () => {
     setSavingWaTemplate(true);
     setError(null);
     setFeedback(null);
     try {
-      const cleaned = waTemplate.trim() || DEFAULT_WA_MESSAGE_TEMPLATE;
+      const cleaned = waTemplateDraft.trim() || DEFAULT_WA_MESSAGE_TEMPLATE;
       if (appSettings?.id) {
         await dataRepository.update('app_settings', appSettings.id, {
           wa_message_template: cleaned,
         });
       }
+      setWaTemplate(cleaned);
+      setWaTemplateModalOpen(false);
       await dataRepository.logActivity(
         'UPDATE_WA_TEMPLATE',
         'Memperbarui template teks pesan WhatsApp untuk wali santri.'
@@ -1030,95 +1039,59 @@ export const ReleasePrintWaPage: React.FC = () => {
                 </p>
               </div>
 
-              {waReadyStudents.length > 0 && (
-                <div className="flex items-center gap-2">
-                  {queueIndex === null ? (
-                    <button
-                      type="button"
-                      onClick={() => setQueueIndex(0)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
-                    >
-                      <Send className="w-4 h-4" />
-                      <span>Mulai Antrean Kirim Massal ({waReadyStudents.length})</span>
-                    </button>
-                  ) : (
-                    <div className="flex items-center gap-2 bg-whi-soft border border-emerald-200 px-3 py-1.5 rounded-lg text-xs">
-                      <span className="font-semibold text-whi-dark">
-                        Antrean {queueIndex + 1}/{waReadyStudents.length}:{' '}
-                        {waReadyStudents[queueIndex]?.full_name}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const target = waReadyStudents[queueIndex];
-                          if (target) await handleSendWaToStudent(target);
-                          if (queueIndex + 1 < waReadyStudents.length) {
-                            setQueueIndex(queueIndex + 1);
-                          } else {
-                            setQueueIndex(null);
-                            setFeedback('Antrean kirim WA untuk kelas ini telah selesai.');
-                          }
-                        }}
-                        className="px-2.5 py-1 rounded bg-whi-primary text-white font-semibold"
-                      >
-                        Kirim & Lanjut →
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setQueueIndex(null)}
-                        className="text-slate-500 hover:text-slate-800"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={openWaTemplateModal}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-emerald-300 bg-whi-soft hover:bg-emerald-100 text-whi-dark text-xs font-semibold"
+                >
+                  <Settings2 className="w-4 h-4" />
+                  <span>Setting Template WA</span>
+                </button>
 
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Template Pesan WhatsApp Wali Santri (Dapat Diedit)
-                </label>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setWaTemplate(DEFAULT_WA_MESSAGE_TEMPLATE)}
-                    className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                  >
-                    Reset Bawaan
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingWaTemplate}
-                    onClick={handleSaveWaTemplate}
-                    className="px-3 py-1 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold disabled:opacity-60"
-                  >
-                    {savingWaTemplate ? 'Menyimpan...' : 'Simpan Template'}
-                  </button>
-                </div>
-              </div>
-              <textarea
-                rows={7}
-                value={waTemplate}
-                onChange={(e) => setWaTemplate(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm font-sans leading-relaxed"
-              />
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                <span className="font-semibold text-slate-600">Variabel otomatis:</span>
-                {['{sapaan}', '{nama}', '{nis}', '{kelas}', '{periode}', '{status}', '{link}', '{sekolah}'].map(
-                  (token) => (
-                    <button
-                      key={token}
-                      type="button"
-                      onClick={() => setWaTemplate((prev) => `${prev}${prev.endsWith(' ') || prev.endsWith('\n') || !prev ? '' : ' '}${token}`)}
-                      className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono hover:bg-emerald-100"
-                      title={`Sisipkan ${token}`}
-                    >
-                      {token}
-                    </button>
-                  )
+                {waReadyStudents.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    {queueIndex === null ? (
+                      <button
+                        type="button"
+                        onClick={() => setQueueIndex(0)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                      >
+                        <Send className="w-4 h-4" />
+                        <span>Mulai Antrean Kirim Massal ({waReadyStudents.length})</span>
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-2 bg-whi-soft border border-emerald-200 px-3 py-1.5 rounded-lg text-xs">
+                        <span className="font-semibold text-whi-dark">
+                          Antrean {queueIndex + 1}/{waReadyStudents.length}:{' '}
+                          {waReadyStudents[queueIndex]?.full_name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const target = waReadyStudents[queueIndex];
+                            if (target) await handleSendWaToStudent(target);
+                            if (queueIndex + 1 < waReadyStudents.length) {
+                              setQueueIndex(queueIndex + 1);
+                            } else {
+                              setQueueIndex(null);
+                              setFeedback('Antrean kirim WA untuk kelas ini telah selesai.');
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded bg-whi-primary text-white font-semibold"
+                        >
+                          Kirim & Lanjut →
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setQueueIndex(null)}
+                          className="text-slate-500 hover:text-slate-800"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
@@ -1526,6 +1499,76 @@ export const ReleasePrintWaPage: React.FC = () => {
               className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-60"
             >
               {saving ? 'Menghapus...' : 'Ya, Hapus Status'}
+            </button>
+          </div>
+        </div>
+      </EcoModal>
+      <EcoModal
+        open={waTemplateModalOpen}
+        onClose={() => setWaTemplateModalOpen(false)}
+        title="Setting Template Pesan WhatsApp"
+        subtitle="Ubah isi teks template pesan yang dikirim ke wali santri."
+        icon={<Settings2 className="w-5 h-5 text-[#a6f94b] shrink-0" />}
+        maxWidthClass="max-w-xl"
+      >
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-slate-700">
+                Isi Teks Pesan
+              </label>
+              <button
+                type="button"
+                onClick={() => setWaTemplateDraft(DEFAULT_WA_MESSAGE_TEMPLATE)}
+                className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Reset Bawaan
+              </button>
+            </div>
+            <textarea
+              rows={9}
+              value={waTemplateDraft}
+              onChange={(e) => setWaTemplateDraft(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm font-sans leading-relaxed"
+            />
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+              <span className="font-semibold text-slate-600">Sisipkan variabel:</span>
+              {['{sapaan}', '{nama}', '{nis}', '{kelas}', '{periode}', '{status}', '{link}', '{sekolah}'].map(
+                (token) => (
+                  <button
+                    key={token}
+                    type="button"
+                    onClick={() =>
+                      setWaTemplateDraft(
+                        (prev) =>
+                          `${prev}${prev.endsWith(' ') || prev.endsWith('\n') || !prev ? '' : ' '}${token}`
+                      )
+                    }
+                    className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono hover:bg-emerald-100"
+                    title={`Sisipkan ${token}`}
+                  >
+                    {token}
+                  </button>
+                )
+              )}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setWaTemplateModalOpen(false)}
+              className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={savingWaTemplate}
+              onClick={handleSaveWaTemplate}
+              className="px-4 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold disabled:opacity-60"
+            >
+              {savingWaTemplate ? 'Menyimpan...' : 'Simpan'}
             </button>
           </div>
         </div>

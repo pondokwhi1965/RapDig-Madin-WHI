@@ -64,6 +64,7 @@ export const GradeRecapPage: React.FC = () => {
     return sortRowsBy(base, sortDir, (row) => {
       if (sortKey === 'nis') return row.student.nis;
       if (sortKey === 'full_name') return row.student.full_name;
+      if (sortKey === 'gender') return row.student.gender;
       if (sortKey === 'total_score') return row.total_score;
       if (sortKey === 'average_score') return row.average_score;
       if (sortKey === 'status') return row.filled_count;
@@ -78,11 +79,12 @@ export const GradeRecapPage: React.FC = () => {
   const selectedClass = visibleClasses.find((c) => c.id === selectedClassId) ?? null;
 
   const handleDownloadLegerExcel = () => {
-    const colCount = 6 + classSubjects.length;
+    const colCount = 7 + classSubjects.length;
     const headerRow = [
       'Rank',
       'NIS',
       'Nama Santri',
+      'L/P',
       ...classSubjects.map((s) => formatSubjectDisplayName(s)),
       'Jumlah',
       'Rata-Rata',
@@ -92,6 +94,7 @@ export const GradeRecapPage: React.FC = () => {
       row.rank,
       row.student.nis,
       row.student.full_name,
+      row.student.gender,
       ...classSubjects.map((sub) => {
         const sc = row.scoresBySubjectId[sub.id];
         return typeof sc === 'number' ? sc : '';
@@ -301,6 +304,9 @@ export const GradeRecapPage: React.FC = () => {
                 <th className="py-3 px-3 min-w-[170px]">
                   <SortableHeader label="Nama Santri" active={sortKey === 'full_name'} dir={sortDir} onClick={() => toggleSort('full_name')} />
                 </th>
+                <th className="py-3 px-3 text-center w-14">
+                  <SortableHeader label="L/P" active={sortKey === 'gender'} dir={sortDir} onClick={() => toggleSort('gender')} className="mx-auto" />
+                </th>
                 {classSubjects.map((sub) => (
                   <th key={sub.id} className="py-3 px-2.5 text-center min-w-[90px]">
                     <button
@@ -334,7 +340,7 @@ export const GradeRecapPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {displayedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={classSubjects.length + 6} className="py-8 text-center text-slate-500">
+                  <td colSpan={classSubjects.length + 7} className="py-8 text-center text-slate-500">
                     {onlyIncomplete
                       ? 'Seluruh santri di kelas ini sudah terisi lengkap nilai mapelnya.'
                       : 'Belum ada data santri aktif di kelas ini.'}
@@ -354,6 +360,17 @@ export const GradeRecapPage: React.FC = () => {
                       </td>
                       <td className="py-2.5 px-3 font-semibold text-slate-900">
                         {row.student.full_name}
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
+                            row.student.gender === 'L'
+                              ? 'bg-sky-50 text-sky-700'
+                              : 'bg-pink-50 text-pink-700'
+                          }`}
+                        >
+                          {row.student.gender}
+                        </span>
                       </td>
                       {classSubjects.map((sub) => {
                         const score = row.scoresBySubjectId[sub.id];

@@ -1459,6 +1459,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                             const draft = scoreDrafts[st.id] ?? {};
                             if (gradeSortKey === 'nis') return st.nis;
                             if (gradeSortKey === 'full_name') return st.full_name;
+                            if (gradeSortKey === 'gender') return st.gender;
                             if (gradeSortKey.startsWith('comp:')) {
                               const code = gradeSortKey.slice(5);
                               return draft[code] ?? null;
@@ -1497,6 +1498,15 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                 active={gradeSortKey === 'full_name'}
                                 dir={gradeSortDir}
                                 onClick={() => toggleGradeSort('full_name')}
+                              />
+                            </th>
+                            <th className="py-3 px-3 text-center w-16">
+                              <SortableHeader
+                                label="L/P"
+                                active={gradeSortKey === 'gender'}
+                                dir={gradeSortDir}
+                                onClick={() => toggleGradeSort('gender')}
+                                className="mx-auto"
                               />
                             </th>
                             {activeComponents.map((comp) => (
@@ -1547,7 +1557,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                           {sortedActiveStudents.length === 0 ? (
                             <tr>
                               <td
-                                colSpan={5 + effectiveExamSettings.components.filter((c) => c.active).length}
+                                colSpan={6 + effectiveExamSettings.components.filter((c) => c.active).length}
                                 className="py-8 text-center text-xs text-slate-500"
                               >
                                 Santri tidak ditemukan sesuai kata kunci pencarian.
@@ -1589,6 +1599,17 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                       </span>
                                     )}
                                   </div>
+                                </td>
+                                <td className="py-2.5 px-3 text-center">
+                                  <span
+                                    className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
+                                      st.gender === 'L'
+                                        ? 'bg-sky-50 text-sky-700'
+                                        : 'bg-pink-50 text-pink-700'
+                                    }`}
+                                  >
+                                    {st.gender}
+                                  </span>
                                 </td>
                                 {activeComponents.map((comp) => {
                                   const rawVal = draft[comp.code];

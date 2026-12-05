@@ -41,6 +41,7 @@ export const ClassLedgerModal: React.FC<ClassLedgerModalProps> = ({
       sortRowsBy(ledgerRows, sortDir, (r) => {
         if (sortKey === 'nis') return r.student.nis;
         if (sortKey === 'full_name') return r.student.full_name;
+        if (sortKey === 'gender') return r.student.gender;
         if (sortKey === 'total_score') return r.total_score;
         if (sortKey === 'average_score') return r.average_score;
         if (sortKey.startsWith('sub:')) return r.scoresBySubjectId[sortKey.slice(4)] ?? -1;
@@ -95,6 +96,9 @@ export const ClassLedgerModal: React.FC<ClassLedgerModalProps> = ({
                 <th className="py-2.5 px-3 border-b border-slate-200 min-w-[160px]">
                   <SortableHeader label="Nama Santri" active={sortKey === 'full_name'} dir={sortDir} onClick={() => toggleSort('full_name')} />
                 </th>
+                <th className="py-2.5 px-3 border-b border-slate-200 text-center w-14">
+                  <SortableHeader label="L/P" active={sortKey === 'gender'} dir={sortDir} onClick={() => toggleSort('gender')} className="mx-auto" />
+                </th>
                 {activeSubjects.map((sub) => (
                   <th
                     key={sub.id}
@@ -146,6 +150,17 @@ export const ClassLedgerModal: React.FC<ClassLedgerModalProps> = ({
                           SANTRI ANDA
                         </span>
                       )}
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
+                          row.student.gender === 'L'
+                            ? 'bg-sky-50 text-sky-700'
+                            : 'bg-pink-50 text-pink-700'
+                        }`}
+                      >
+                        {row.student.gender}
+                      </span>
                     </td>
                     {activeSubjects.map((sub) => {
                       const val = row.scoresBySubjectId[sub.id];

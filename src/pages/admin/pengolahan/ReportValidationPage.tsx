@@ -23,7 +23,7 @@ export const ReportValidationPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const { sortKey, sortDir, toggleSort } = useTableSort<
-    'nis' | 'full_name' | 'grades' | 'targets' | 'homeroom' | 'decision' | 'completeness' | 'validated'
+    'nis' | 'full_name' | 'gender' | 'grades' | 'targets' | 'homeroom' | 'decision' | 'completeness' | 'validated'
   >('full_name', 'asc');
 
   useEffect(() => {
@@ -240,6 +240,9 @@ export const ReportValidationPage: React.FC = () => {
                   <SortableHeader label="Nama Santri" active={sortKey === 'full_name'} dir={sortDir} onClick={() => toggleSort('full_name')} />
                 </th>
                 <th className="py-3 px-3 text-center">
+                  <SortableHeader label="L/P" active={sortKey === 'gender'} dir={sortDir} onClick={() => toggleSort('gender')} className="mx-auto" />
+                </th>
+                <th className="py-3 px-3 text-center">
                   <SortableHeader label="Nilai Mapel" active={sortKey === 'grades'} dir={sortDir} onClick={() => toggleSort('grades')} />
                 </th>
                 <th className="py-3 px-3 text-center">
@@ -264,13 +267,14 @@ export const ReportValidationPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {evaluations.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-500">
+                  <td colSpan={9} className="py-8 text-center text-slate-500">
                     Belum ada santri aktif di kelas ini.
                   </td>
                 </tr>
               ) : (
                 sortRowsBy(evaluations, sortDir, (ev) => {
                   if (sortKey === 'nis') return ev.student.nis;
+                  if (sortKey === 'gender') return ev.student.gender;
                   if (sortKey === 'grades') return ev.filledSubjectsCount;
                   if (sortKey === 'targets') return ev.hasTargetAspects ? 1 : 0;
                   if (sortKey === 'homeroom') return ev.hasHomeroomNote ? 1 : 0;
@@ -285,6 +289,17 @@ export const ReportValidationPage: React.FC = () => {
                     </td>
                     <td className="py-2.5 px-3 font-semibold text-slate-900">
                       {ev.student.full_name}
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
+                          ev.student.gender === 'L'
+                            ? 'bg-sky-50 text-sky-700'
+                            : 'bg-pink-50 text-pink-700'
+                        }`}
+                      >
+                        {ev.student.gender}
+                      </span>
                     </td>
                     <td className="py-2.5 px-3 text-center text-xs">
                       <span

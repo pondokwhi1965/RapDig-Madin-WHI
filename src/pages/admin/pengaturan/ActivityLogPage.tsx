@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Activity, Camera, Filter, MapPin, Search, Trash2, User as UserIcon } from 'lucide-react';
 import { useAppData } from '../../../context/AppDataContext';
 import { useAuth } from '../../../context/AuthContext';
 import { dataRepository } from '../../../repositories';
+import { BulkDeleteProgressModal } from '../../../components/shared/BulkDeleteProgressModal';
 import { EcoModal } from '../../../components/shared/EcoModal';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
@@ -18,7 +19,16 @@ export const ActivityLogPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [previewLog, setPreviewLog] = useState<ActivityLog | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [confirmMode, setConfirmMode] = useState<'selected' | 'all' | null>(null);
+  const [deleteProgress, setDeleteProgress] = useState<{
+    open: boolean;
+    current: number;
+    total: number;
+    label: string;
+    cancelling: boolean;
+  }>({ open: false, current: 0, total: 0, label: '', cancelling: false });
+  const cancelDeleteRef = useRef(false);
   const { sortKey, sortDir, toggleSort } = useTableSort<
     'created_at' | 'actor_name' | 'action_type' | 'description'
   >('created_at', 'desc');
@@ -65,29 +75,85 @@ export const ActivityLogPage: React.FC = () => {
     });
   }, [activityLogs, selectedUserFilter, selectedActionFilter, search]);
 
+  const selectedLogs = useMemo(
+    () => filteredLogs.filter((l) => selectedIds.has(l.id)),
+    [filteredLogs, selectedIds]
+  );
+  const allFilteredSelected =
+    filteredLogs.length > 0 && filteredLogs.every((l) => selectedIds.has(l.id));
+
+  const toggleSelectAll = () => {
+    if (allFilteredSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredLogs.map((l) => l.id)));
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   const handleDeleteSingleLog = async (log: ActivityLog) => {
     if (!isSuperAdmin) return;
     if (!window.confirm(`Hapus catatan log "${log.action_type}" oleh ${log.actor_name}?`)) return;
     setDeleting(true);
     try {
       await dataRepository.delete('activity_logs', log.id);
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(log.id);
+        return next;
+      });
       await refresh();
     } finally {
       setDeleting(false);
     }
   };
 
-  const handleConfirmClearFilteredLogs = async () => {
-    if (!isSuperAdmin || filteredLogs.length === 0) return;
+  const handleConfirmBulkDelete = async () => {
+    if (!isSuperAdmin || !confirmMode) return;
+    const targets = confirmMode === 'selected' ? selectedLogs : filteredLogs;
+    if (targets.length === 0) {
+      setConfirmMode(null);
+      return;
+    }
+
+    setConfirmMode(null);
     setDeleting(true);
+    cancelDeleteRef.current = false;
+    setDeleteProgress({
+      open: true,
+      current: 0,
+      total: targets.length,
+      label: '',
+      cancelling: false,
+    });
+
     try {
-      for (const log of filteredLogs) {
-        await dataRepository.delete('activity_logs', log.id);
+      const BATCH_SIZE = 20;
+      let done = 0;
+      for (let i = 0; i < targets.length; i += BATCH_SIZE) {
+        if (cancelDeleteRef.current) break;
+        const batch = targets.slice(i, i + BATCH_SIZE);
+        setDeleteProgress((p) => ({
+          ...p,
+          label: `${batch[0].action_type} (${batch[0].actor_name})`,
+        }));
+        await Promise.all(batch.map((log) => dataRepository.delete('activity_logs', log.id)));
+        done += batch.length;
+        setDeleteProgress((p) => ({ ...p, current: done }));
       }
-      setConfirmClearOpen(false);
+      setSelectedIds(new Set());
       await refresh();
     } finally {
       setDeleting(false);
+      setDeleteProgress({ open: false, current: 0, total: 0, label: '', cancelling: false });
     }
   };
 
@@ -104,15 +170,28 @@ export const ActivityLogPage: React.FC = () => {
           </p>
         </div>
         {isSuperAdmin && filteredLogs.length > 0 && (
-          <button
-            type="button"
-            disabled={deleting}
-            onClick={() => setConfirmClearOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold disabled:opacity-50"
-          >
-            <Trash2 className="w-4 h-4" />
-            <span>Hapus Log ({filteredLogs.length})</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedLogs.length > 0 && (
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirmMode('selected')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-50"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Hapus Terpilih ({selectedLogs.length})</span>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setConfirmMode('all')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold disabled:opacity-50"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Hapus Semua ({filteredLogs.length})</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -167,6 +246,17 @@ export const ActivityLogPage: React.FC = () => {
           <table className="w-full text-xs sm:text-sm text-left">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 sticky top-0">
               <tr>
+                {isSuperAdmin && (
+                  <th className="py-2.5 px-3 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      checked={allFilteredSelected}
+                      onChange={toggleSelectAll}
+                      className="accent-whi-primary w-4 h-4 cursor-pointer"
+                      aria-label="Pilih semua log"
+                    />
+                  </th>
+                )}
                 <th className="py-2.5 px-3">
                   <SortableHeader label="Waktu" active={sortKey === 'created_at'} dir={sortDir} onClick={() => toggleSort('created_at')} />
                 </th>
@@ -185,13 +275,24 @@ export const ActivityLogPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {filteredLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={isSuperAdmin ? 5 : 4} className="py-8 text-center text-slate-500">
+                  <td colSpan={isSuperAdmin ? 6 : 4} className="py-8 text-center text-slate-500">
                     Belum ada catatan aktivitas yang cocok dengan filter.
                   </td>
                 </tr>
               ) : (
                 sortRowsBy(filteredLogs, sortDir, (l) => l[sortKey]).map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50/70">
+                    {isSuperAdmin && (
+                      <td className="py-2.5 px-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(log.id)}
+                          onChange={() => toggleSelectOne(log.id)}
+                          className="accent-whi-primary w-4 h-4 cursor-pointer"
+                          aria-label={`Pilih log ${log.action_type}`}
+                        />
+                      </td>
+                    )}
                     <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap font-mono text-xs">
                       {new Date(log.created_at).toLocaleString('id-ID')}
                     </td>
@@ -292,21 +393,29 @@ export const ActivityLogPage: React.FC = () => {
         )}
       </EcoModal>
       <EcoModal
-        open={confirmClearOpen}
-        onClose={() => setConfirmClearOpen(false)}
-        title="Hapus Log Aktivitas"
-        subtitle={`Total ${filteredLogs.length} catatan log sesuai filter saat ini`}
+        open={Boolean(confirmMode)}
+        onClose={() => setConfirmMode(null)}
+        title={confirmMode === 'selected' ? 'Hapus Log Terpilih' : 'Hapus Semua Log'}
+        subtitle={
+          confirmMode === 'selected'
+            ? `${selectedLogs.length} catatan log terpilih akan dihapus`
+            : `${filteredLogs.length} catatan log sesuai filter saat ini akan dihapus`
+        }
         icon={<Trash2 className="w-5 h-5 text-[#a6f94b] shrink-0" />}
         maxWidthClass="max-w-md"
       >
         <div className="space-y-4">
           <p className="text-sm text-slate-700 leading-relaxed">
-            Apakah Anda yakin ingin menghapus <strong>{filteredLogs.length}</strong> catatan log aktivitas? Tindakan ini tidak dapat dibatalkan.
+            Apakah Anda yakin ingin menghapus{' '}
+            <strong>
+              {confirmMode === 'selected' ? selectedLogs.length : filteredLogs.length}
+            </strong>{' '}
+            catatan log aktivitas sekaligus? Tindakan ini tidak dapat dibatalkan.
           </p>
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
             <button
               type="button"
-              onClick={() => setConfirmClearOpen(false)}
+              onClick={() => setConfirmMode(null)}
               className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               Batal
@@ -314,14 +423,27 @@ export const ActivityLogPage: React.FC = () => {
             <button
               type="button"
               disabled={deleting}
-              onClick={handleConfirmClearFilteredLogs}
+              onClick={handleConfirmBulkDelete}
               className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-60"
             >
-              {deleting ? 'Menghapus...' : 'Ya, Hapus Log'}
+              {deleting ? 'Menghapus...' : 'Ya, Hapus Sekaligus'}
             </button>
           </div>
         </div>
       </EcoModal>
+
+      <BulkDeleteProgressModal
+        open={deleteProgress.open}
+        title="Menghapus Log Aktivitas"
+        current={deleteProgress.current}
+        total={deleteProgress.total}
+        currentLabel={deleteProgress.label}
+        cancelling={deleteProgress.cancelling}
+        onCancel={() => {
+          cancelDeleteRef.current = true;
+          setDeleteProgress((p) => ({ ...p, cancelling: true }));
+        }}
+      />
     </div>
   );
 };

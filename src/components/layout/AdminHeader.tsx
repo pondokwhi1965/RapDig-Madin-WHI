@@ -32,12 +32,11 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleMobileMenu }) 
           <Menu className="w-5 h-5" />
         </button>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-[#e8f4e8] to-[#f0f5f0] text-whi-dark px-2.5 sm:px-3.5 py-1.5 rounded-full border border-[#d5e8d8] text-[11px] sm:text-sm font-semibold shadow-2xs min-w-0 max-w-[155px] sm:max-w-none">
-          <span className="w-2 h-2 rounded-full bg-whi-accent shrink-0" />
+        <div className="flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-[#e8f4e8] to-[#f0f5f0] text-whi-dark px-2.5 sm:px-3.5 py-1.5 rounded-full border border-[#d5e8d8] text-[11px] sm:text-sm font-semibold shadow-2xs min-w-0 max-w-[195px] sm:max-w-none">
           <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-whi-primary shrink-0" />
           <span className="truncate">
             {activePeriod
-              ? `TP ${activePeriod.academic_year} • Smt ${activePeriod.semester}`
+              ? `TP ${activePeriod.academic_year} - Semester ${activePeriod.semester}`
               : 'Belum ada periode'}
           </span>
         </div>

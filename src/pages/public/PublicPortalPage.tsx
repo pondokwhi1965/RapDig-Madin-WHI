@@ -879,20 +879,20 @@ export const PublicPortalPage: React.FC = () => {
                         <span>Leger Kelas</span>
                       </button>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCorrectionError(null);
+                        setCorrectionOpen(true);
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs sm:text-sm font-semibold"
+                    >
+                      <FileEdit className="w-3.5 h-3.5" />
+                      <span>Ajukan Perbaikan Data</span>
+                    </button>
                   </>
                 )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCorrectionError(null);
-                    setCorrectionOpen(true);
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs sm:text-sm font-semibold"
-                >
-                  <FileEdit className="w-3.5 h-3.5" />
-                  <span>Ajukan Perbaikan Data</span>
-                </button>
 
                 <button
                   type="button"

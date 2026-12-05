@@ -303,7 +303,7 @@ export const MyAccountPage: React.FC = () => {
           <div className="text-xs sm:text-sm space-y-0.5">
             <p className="font-bold">Peringatan Ganti Password Baru</p>
             <p>
-              Anda baru saja login menggunakan password reset dari Super Admin. Demi keamanan, segera isi kolom <strong>Password Baru</strong> di bawah lalu klik <strong>Simpan Perubahan Akun</strong>.
+              Anda baru saja login menggunakan password awal atau password reset dari Super Admin. Demi keamanan, segera isi kolom <strong>Password Baru</strong> di bawah lalu klik <strong>Simpan Perubahan Akun</strong>.
             </p>
           </div>
         </div>

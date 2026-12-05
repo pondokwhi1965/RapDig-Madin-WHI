@@ -215,6 +215,7 @@ export const UserManagementPage: React.FC = () => {
           role,
           assigned_class_ids: role === 'ADMIN_CLASS' ? assignedClassIds : null,
           is_active: isActive,
+          must_change_password: true,
         });
         await dataRepository.logActivity(
           'CREATE_USER',

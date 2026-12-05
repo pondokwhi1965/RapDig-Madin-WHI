@@ -180,13 +180,13 @@ export const AdminLayout: React.FC = () => {
           void handleKeepResetPassword();
         }}
         title="Ganti Password Baru?"
-        subtitle="Anda login menggunakan password reset dari Super Admin."
+        subtitle="Anda login menggunakan password awal atau password reset dari Super Admin."
         icon={<KeyRound className="w-5 h-5 text-[#a6f94b] shrink-0" />}
         maxWidthClass="max-w-md"
       >
         <div className="space-y-4">
           <p className="text-sm text-slate-700 leading-relaxed">
-            Demi keamanan akun, apakah Anda ingin mengganti password sementara tersebut dengan password baru pilihan Anda di menu <strong>Akun Saya</strong>?
+            Demi keamanan akun, apakah Anda ingin mengganti password bawaan tersebut dengan password baru pilihan Anda di menu <strong>Akun Saya</strong>?
           </p>
           <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
             <button

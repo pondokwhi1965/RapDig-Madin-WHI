@@ -230,7 +230,11 @@ export class MysqlRepository implements IDataRepository {
   async logActivity(
     actionType: string,
     description: string,
-    overrideActor?: { user_id: string | null; actor_name: string }
+    overrideActor?: { user_id: string | null; actor_name: string },
+    securityMeta?: {
+      security_location?: { lat: number; lng: number; accuracy?: number; label?: string } | null;
+      security_photo_data_url?: string | null;
+    }
   ): Promise<void> {
     await this.request<void>('/logs', {
       method: 'POST',
@@ -239,6 +243,10 @@ export class MysqlRepository implements IDataRepository {
         description,
         user_id: overrideActor?.user_id ?? this.actor?.id ?? null,
         actor_name: overrideActor?.actor_name ?? this.actor?.full_name ?? 'SYSTEM',
+        ...(securityMeta?.security_location ? { security_location: securityMeta.security_location } : {}),
+        ...(securityMeta?.security_photo_data_url
+          ? { security_photo_data_url: securityMeta.security_photo_data_url }
+          : {}),
       }),
     });
   }

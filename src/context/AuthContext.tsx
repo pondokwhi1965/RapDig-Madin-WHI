@@ -3,6 +3,7 @@ import { SESSION_STORAGE_KEY } from '../constants';
 import { dataRepository } from '../repositories';
 import type { ClassRoom, User, UserRole } from '../types';
 import { hashPassword } from '../utils/crypto';
+import type { LoginSecurityCaptureResult } from '../utils/loginSecurityCapture';
 import { canUserAccessClass } from '../utils/roleHelper';
 
 interface AuthContextValue {
@@ -10,7 +11,11 @@ interface AuthContextValue {
   role: UserRole | null;
   assigned_class_ids: string[];
   loading: boolean;
-  login: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  login: (
+    username: string,
+    password: string,
+    securityCapture?: LoginSecurityCaptureResult | null
+  ) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
   canAccessClass: (classId: string) => boolean;
 }
@@ -49,47 +54,84 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  const login = useCallback(async (username: string, password: string) => {
-    await dataRepository.ensureSeeded();
-    const cleanUser = username.trim().toLowerCase();
-    // Temporarily clear actor to query users table during login
-    dataRepository.setActor(null);
-    const users = await dataRepository.list('users');
-    const matched = users.find((u) => u.username.toLowerCase() === cleanUser);
+  const login = useCallback(
+    async (
+      username: string,
+      password: string,
+      securityCapture?: LoginSecurityCaptureResult | null
+    ) => {
+      await dataRepository.ensureSeeded();
+      const cleanUser = username.trim().toLowerCase();
+      // Temporarily clear actor to query users table during login
+      dataRepository.setActor(null);
+      const users = await dataRepository.list('users');
+      const matched = users.find((u) => u.username.toLowerCase() === cleanUser);
 
-    if (!matched) {
-      await dataRepository.logActivity('LOGIN_FAILED', `Percobaan login gagal untuk username "${username}".`, {
-        user_id: null,
-        actor_name: username.toUpperCase() || 'ANONIM',
-      });
-      return { ok: false, error: 'Username atau password tidak sesuai.' };
-    }
+      const securityMeta = securityCapture
+        ? {
+            security_location: securityCapture.location,
+            security_photo_data_url: securityCapture.photoDataUrl,
+          }
+        : undefined;
+      const securitySuffix = securityCapture
+        ? ` [Lokasi: ${securityCapture.locationNote} | Kamera: ${securityCapture.cameraNote}]`
+        : '';
 
-    if (!matched.is_active) {
-      await dataRepository.logActivity('LOGIN_BLOCKED', `Akun nonaktif "${matched.username}" mencoba login.`, {
-        user_id: matched.id,
-        actor_name: matched.full_name,
-      });
-      return { ok: false, error: 'Akun Anda sedang dinonaktifkan. Hubungi Super Admin.' };
-    }
+      if (!matched) {
+        await dataRepository.logActivity(
+          'LOGIN_FAILED',
+          `Percobaan login gagal untuk username "${username}".${securitySuffix}`,
+          {
+            user_id: null,
+            actor_name: username.toUpperCase() || 'ANONIM',
+          },
+          securityMeta
+        );
+        return { ok: false, error: 'Username atau password tidak sesuai.' };
+      }
 
-    const passHash = await hashPassword(password);
-    if (matched.password_hash !== passHash) {
-      await dataRepository.logActivity('LOGIN_FAILED', `Password salah untuk akun "${matched.username}".`, {
-        user_id: matched.id,
-        actor_name: matched.full_name,
-      });
-      return { ok: false, error: 'Username atau password tidak sesuai.' };
-    }
+      if (!matched.is_active) {
+        await dataRepository.logActivity(
+          'LOGIN_BLOCKED',
+          `Akun nonaktif "${matched.username}" mencoba login.${securitySuffix}`,
+          {
+            user_id: matched.id,
+            actor_name: matched.full_name,
+          },
+          securityMeta
+        );
+        return { ok: false, error: 'Akun Anda sedang dinonaktifkan. Hubungi Super Admin.' };
+      }
 
-    dataRepository.setActor(matched);
-    sessionStorage.setItem(SESSION_STORAGE_KEY, matched.id);
-    setUser(matched);
-    const clsList = await dataRepository.list('classes');
-    setClassesCache(clsList);
-    await dataRepository.logActivity('LOGIN', `Berhasil login sebagai ${matched.role}.`);
-    return { ok: true };
-  }, []);
+      const passHash = await hashPassword(password);
+      if (matched.password_hash !== passHash) {
+        await dataRepository.logActivity(
+          'LOGIN_FAILED',
+          `Password salah untuk akun "${matched.username}".${securitySuffix}`,
+          {
+            user_id: matched.id,
+            actor_name: matched.full_name,
+          },
+          securityMeta
+        );
+        return { ok: false, error: 'Username atau password tidak sesuai.' };
+      }
+
+      dataRepository.setActor(matched);
+      sessionStorage.setItem(SESSION_STORAGE_KEY, matched.id);
+      setUser(matched);
+      const clsList = await dataRepository.list('classes');
+      setClassesCache(clsList);
+      await dataRepository.logActivity(
+        'LOGIN',
+        `Berhasil login sebagai ${matched.role}.${securitySuffix}`,
+        undefined,
+        securityMeta
+      );
+      return { ok: true };
+    },
+    []
+  );
 
   const logout = useCallback(async () => {
     if (user) {

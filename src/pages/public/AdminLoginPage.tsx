@@ -1,18 +1,44 @@
 import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Clock, Eye, EyeOff, Lock, LogIn, User as UserIcon } from 'lucide-react';
+import {
+  ArrowLeft,
+  Clock,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  LogIn,
+  ShieldCheck,
+  User as UserIcon,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
+import { dataRepository } from '../../repositories';
 import {
   clearFailedAttempts,
   getLockRemainingSeconds,
+  getLockStartedAt,
   recordFailedAttempt,
 } from '../../utils/loginRateLimit';
+import { captureLoginSecurityData } from '../../utils/loginSecurityCapture';
 
 export const AdminLoginPage: React.FC = () => {
   const { user, login } = useAuth();
-  const { institution, logoDataUrl, appSettings, bgDataUrl, secretariatLogoDataUrl } = useAppData();
+  const {
+    institution,
+    logoDataUrl,
+    appSettings,
+    bgDataUrl,
+    secretariatLogoDataUrl,
+    users,
+    approvalRequests,
+    refresh,
+  } = useAppData();
   const navigate = useNavigate();
+
+  const maxLoginAttempts = appSettings?.login_max_attempts ?? 3;
+  const lockLoginSeconds = appSettings?.login_lock_seconds ?? 60;
+  const requireSecurityCapture = Boolean(appSettings?.login_require_security_capture);
 
   const showCustomBg =
     Boolean(bgDataUrl) &&
@@ -32,10 +58,35 @@ export const AdminLoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const [requestingReset, setRequestingReset] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [lockRemaining, setLockRemaining] = useState<number>(() =>
     getLockRemainingSeconds('admin_login')
   );
+
+  // Jika Super Admin menyetujui reset password untuk username yang sedang terkunci, buka kunci otomatis
+  useEffect(() => {
+    if (lockRemaining <= 0 || !username.trim()) return;
+    const clean = username.trim().toLowerCase();
+    const lockedAt = getLockStartedAt('admin_login') ?? 0;
+    const approved = approvalRequests.find((r) => {
+      if (r.request_type !== 'PASSWORD_RESET_REQUEST' || r.status !== 'APPROVED') return false;
+      if (!r.reviewed_at || new Date(r.reviewed_at).getTime() < lockedAt) return false;
+      try {
+        const parsed = JSON.parse(r.payload_json || '{}') as { username?: string };
+        return (parsed.username ?? '').toLowerCase() === clean;
+      } catch {
+        return false;
+      }
+    });
+    if (approved) {
+      clearFailedAttempts('admin_login');
+      setLockRemaining(0);
+      setError(null);
+      setResetNotice('Password Anda telah direset oleh Super Admin. Silakan login dengan password baru.');
+    }
+  }, [approvalRequests, lockRemaining, username]);
 
   useEffect(() => {
     if (lockRemaining <= 0) return;
@@ -53,6 +104,70 @@ export const AdminLoginPage: React.FC = () => {
     return <Navigate to="/admin" replace />;
   }
 
+  const handleRequestPasswordReset = async () => {
+    setError(null);
+    setResetNotice(null);
+    const clean = username.trim().toLowerCase();
+    if (!clean) {
+      setError('Masukkan username akun Anda pada kolom Username terlebih dahulu, lalu klik Minta Reset.');
+      return;
+    }
+    setRequestingReset(true);
+    try {
+      const allUsers = users.length > 0 ? users : await dataRepository.list('users');
+      const matched = allUsers.find((u) => u.username.toLowerCase() === clean);
+      if (!matched) {
+        setError(`Akun dengan username "${username.trim()}" tidak ditemukan.`);
+        return;
+      }
+      const existingPending = approvalRequests.find(
+        (r) =>
+          r.request_type === 'PASSWORD_RESET_REQUEST' &&
+          r.status === 'PENDING' &&
+          r.requested_by_user_id === matched.id
+      );
+      if (existingPending) {
+        setResetNotice(
+          `Permintaan reset password untuk "${matched.username}" sudah dikirim ke Super Admin. Silakan tunggu.`
+        );
+        return;
+      }
+      await dataRepository.create('approval_requests', {
+        request_type: 'PASSWORD_RESET_REQUEST',
+        status: 'PENDING',
+        requested_by_user_id: matched.id,
+        requested_by_name: `${matched.full_name} (${matched.username})`,
+        class_id: matched.assigned_class_ids?.[0] ?? '',
+        student_id: null,
+        subject_id: null,
+        period_id: null,
+        title: `Permintaan Reset Password: ${matched.username}`,
+        description: `Admin "${matched.username}" terkunci karena melebihi batas salah login dan meminta reset password ke Super Admin.`,
+        payload_json: JSON.stringify({
+          username: matched.username,
+          lockedAt: getLockStartedAt('admin_login') ?? Date.now(),
+        }),
+        reviewed_by_user_id: null,
+        reviewed_by_name: null,
+        reviewed_at: null,
+        review_note: null,
+      });
+      await dataRepository.logActivity(
+        'REQUEST_PASSWORD_RESET',
+        `Admin "${matched.username}" mengirim permintaan reset password ke Super Admin saat login terkunci.`,
+        { user_id: matched.id, actor_name: matched.full_name }
+      );
+      await refresh();
+      setResetNotice(
+        `Permintaan reset password untuk "${matched.username}" berhasil dikirim ke Super Admin.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengirim permintaan reset password.');
+    } finally {
+      setRequestingReset(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const currentLock = getLockRemainingSeconds('admin_login');
@@ -61,18 +176,23 @@ export const AdminLoginPage: React.FC = () => {
       return;
     }
     setError(null);
+    setResetNotice(null);
     if (!username.trim() || !password) {
       setError('Username dan password wajib diisi.');
       return;
     }
     setSubmitting(true);
     try {
-      const res = await login(username, password);
+      const securityCapture = requireSecurityCapture ? await captureLoginSecurityData() : null;
+      const res = await login(username, password, securityCapture);
       if (res.ok) {
         clearFailedAttempts('admin_login');
         navigate('/admin', { replace: true });
       } else {
-        const rate = recordFailedAttempt('admin_login');
+        const rate = recordFailedAttempt('admin_login', {
+          maxAttempts: maxLoginAttempts,
+          lockSeconds: lockLoginSeconds,
+        });
         if (rate.lockedSeconds > 0) {
           setLockRemaining(rate.lockedSeconds);
           setError(null);
@@ -156,17 +276,46 @@ export const AdminLoginPage: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="p-6 sm:p-7 space-y-4 bg-white">
           {lockRemaining > 0 && (
-            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs sm:text-sm font-semibold flex items-center gap-2 animate-scale-in">
-              <Clock className="w-4 h-4 shrink-0 text-amber-700" />
-              <span>
-                3 kali salah login. Silakan tunggu{' '}
-                <strong className="font-mono">{lockRemaining} detik</strong> sebelum mencoba lagi.
-              </span>
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs sm:text-sm space-y-2.5 animate-scale-in">
+              <div className="font-semibold flex items-center gap-2">
+                <Clock className="w-4 h-4 shrink-0 text-amber-700" />
+                <span>
+                  {maxLoginAttempts} kali salah login. Silakan tunggu{' '}
+                  <strong className="font-mono">{lockRemaining} detik</strong> sebelum mencoba lagi.
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-amber-200/80">
+                <span className="text-[11px] text-amber-800">
+                  Lupa password atau butuh akses segera?
+                </span>
+                <button
+                  type="button"
+                  disabled={requestingReset}
+                  onClick={handleRequestPasswordReset}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs disabled:opacity-60"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>{requestingReset ? 'Mengirim...' : 'Minta Reset'}</span>
+                </button>
+              </div>
             </div>
           )}
-          {error && lockRemaining <= 0 && (
+          {resetNotice && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs sm:text-sm font-semibold animate-scale-in">
+              {resetNotice}
+            </div>
+          )}
+          {error && (
             <div className="p-3 rounded-xl bg-[#ffdad6]/75 border border-[#ba1a1a]/30 text-[#93000a] text-xs sm:text-sm font-semibold animate-scale-in">
               {error}
+            </div>
+          )}
+          {requireSecurityCapture && (
+            <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 text-[11px] flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-whi-primary shrink-0" />
+              <span>
+                Keamanan login aktif: sistem akan meminta izin lokasi &amp; kamera saat proses masuk.
+              </span>
             </div>
           )}
 

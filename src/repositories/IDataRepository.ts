@@ -39,7 +39,15 @@ export interface IDataRepository {
     classId: string
   ): Promise<EntityMap[K][]>;
 
-  logActivity(actionType: string, description: string, overrideActor?: { user_id: string | null; actor_name: string }): Promise<void>;
+  logActivity(
+    actionType: string,
+    description: string,
+    overrideActor?: { user_id: string | null; actor_name: string },
+    securityMeta?: {
+      security_location?: EntityMap['activity_logs']['security_location'];
+      security_photo_data_url?: string | null;
+    }
+  ): Promise<void>;
 
   // Asset storage (IndexedDB di Fase 1, Cloud Storage di Fase 2/3)
   saveImageAsset(key: string, dataUrl: string): Promise<string>;

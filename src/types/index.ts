@@ -313,12 +313,21 @@ export interface LayoutSettings extends BaseTimestamps {
   target_aspects_config: TargetAspectConfig[];
 }
 
+export interface ActivitySecurityLocation {
+  lat: number;
+  lng: number;
+  accuracy?: number;
+  label?: string;
+}
+
 export interface ActivityLog {
   id: string;
   user_id: string | null;
   actor_name: string;
   action_type: string;
   description: string;
+  security_location?: ActivitySecurityLocation | null;
+  security_photo_data_url?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -327,7 +336,8 @@ export type ApprovalRequestType =
   | 'MUTASI_STUDENT'
   | 'EDIT_STUDENT'
   | 'UNLOCK_GRADE_EDIT'
-  | 'PARENT_DATA_CORRECTION';
+  | 'PARENT_DATA_CORRECTION'
+  | 'PASSWORD_RESET_REQUEST';
 export type ApprovalRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export interface ApprovalRequest extends BaseTimestamps {
@@ -390,6 +400,9 @@ export interface AppSettings extends BaseTimestamps {
   portal_skip_nis?: boolean;
   cutoff_locked?: boolean;
   cutoff_deadline_at?: string | null;
+  login_max_attempts?: number;
+  login_lock_seconds?: number;
+  login_require_security_capture?: boolean;
 }
 
 export type EntityName =

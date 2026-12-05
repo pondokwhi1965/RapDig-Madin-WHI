@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Activity, Filter, Search, User as UserIcon } from 'lucide-react';
+import { Activity, Camera, Filter, MapPin, Search, User as UserIcon } from 'lucide-react';
 import { useAppData } from '../../../context/AppDataContext';
+import { EcoModal } from '../../../components/shared/EcoModal';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
+import type { ActivityLog } from '../../../types';
 
 export const ActivityLogPage: React.FC = () => {
   const { activityLogs, users } = useAppData();
@@ -10,6 +12,7 @@ export const ActivityLogPage: React.FC = () => {
   const [selectedUserFilter, setSelectedUserFilter] = useState<string>('ALL');
   const [selectedActionFilter, setSelectedActionFilter] = useState<string>('ALL');
   const [search, setSearch] = useState('');
+  const [previewLog, setPreviewLog] = useState<ActivityLog | null>(null);
   const { sortKey, sortDir, toggleSort } = useTableSort<
     'created_at' | 'actor_name' | 'action_type' | 'description'
   >('created_at', 'desc');
@@ -154,7 +157,36 @@ export const ActivityLogPage: React.FC = () => {
                         {log.action_type}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-slate-700">{log.description}</td>
+                    <td className="py-2.5 px-3 text-slate-700">
+                      <div>{log.description}</div>
+                      {(log.security_location || log.security_photo_data_url) && (
+                        <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                          {log.security_location && (
+                            <a
+                              href={`https://maps.google.com/?q=${log.security_location.lat},${log.security_location.lng}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-mono hover:bg-sky-100"
+                            >
+                              <MapPin className="w-3 h-3" />
+                              <span>
+                                Lokasi: {log.security_location.lat}, {log.security_location.lng}
+                              </span>
+                            </a>
+                          )}
+                          {log.security_photo_data_url && (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewLog(log)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold hover:bg-emerald-100"
+                            >
+                              <Camera className="w-3 h-3" />
+                              <span>Foto Kamera</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </td>
                   </tr>
                 ))
               )}
@@ -162,6 +194,44 @@ export const ActivityLogPage: React.FC = () => {
           </table>
         </div>
       </div>
+
+      <EcoModal
+        open={Boolean(previewLog)}
+        onClose={() => setPreviewLog(null)}
+        title="Foto Keamanan Login"
+        subtitle={
+          previewLog
+            ? `${previewLog.actor_name} • ${new Date(previewLog.created_at).toLocaleString('id-ID')}`
+            : ''
+        }
+        icon={<Camera className="w-5 h-5 text-[#a6f94b] shrink-0" />}
+        maxWidthClass="max-w-md"
+      >
+        {previewLog?.security_photo_data_url && (
+          <div className="space-y-3">
+            <img
+              src={previewLog.security_photo_data_url}
+              alt="Foto Login"
+              className="w-full rounded-xl border border-slate-200 object-contain max-h-80 bg-slate-900"
+            />
+            {previewLog.security_location && (
+              <div className="flex items-center justify-between text-xs bg-sky-50 border border-sky-200 rounded-xl p-2.5 text-sky-900">
+                <span className="font-mono">
+                  GPS: {previewLog.security_location.lat}, {previewLog.security_location.lng}
+                </span>
+                <a
+                  href={`https://maps.google.com/?q=${previewLog.security_location.lat},${previewLog.security_location.lng}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold underline"
+                >
+                  Buka Peta
+                </a>
+              </div>
+            )}
+          </div>
+        )}
+      </EcoModal>
     </div>
   );
 };

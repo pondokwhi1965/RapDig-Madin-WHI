@@ -1,23 +1,32 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Camera,
   Check,
   Copy,
   Edit3,
   Eye,
   EyeOff,
+  KeyRound,
+  Lock,
+  MapPin,
   Plus,
+  RefreshCw,
+  Save,
+  ShieldAlert,
   ShieldCheck,
   Trash2,
   Users,
   X,
 } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
+import { useAuth } from '../../context/AuthContext';
 import { dataRepository } from '../../repositories';
 import { EcoModal } from '../../components/shared/EcoModal';
 import { SortableHeader } from '../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../hooks/useTableSort';
-import type { User, UserRole } from '../../types';
+import type { ActivityLog, ApprovalRequest, User, UserRole } from '../../types';
 import { hashPassword } from '../../utils/crypto';
+import { clearFailedAttempts } from '../../utils/loginRateLimit';
 import { ROLE_LABELS } from '../../utils/roleHelper';
 
 const ALL_ROLES: UserRole[] = [
@@ -29,7 +38,10 @@ const ALL_ROLES: UserRole[] = [
 ];
 
 export const UserManagementPage: React.FC = () => {
-  const { users, classes, refresh } = useAppData();
+  const { user: currentUser } = useAuth();
+  const { users, classes, appSettings, approvalRequests, activityLogs, refresh } = useAppData();
+
+  const [activeTab, setActiveTab] = useState<'users' | 'security'>('users');
 
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -44,6 +56,48 @@ export const UserManagementPage: React.FC = () => {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [revealedPassIds, setRevealedPassIds] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // State Pengaturan Keamanan Login
+  const [loginMaxAttempts, setLoginMaxAttempts] = useState<number>(3);
+  const [loginLockSeconds, setLoginLockSeconds] = useState<number>(60);
+  const [loginRequireCapture, setLoginRequireCapture] = useState<boolean>(false);
+  const [savingSecurity, setSavingSecurity] = useState(false);
+
+  // State Modal Reset Password dari Permintaan Admin
+  const [resetTargetReq, setResetTargetReq] = useState<ApprovalRequest | null>(null);
+  const [newResetPass, setNewResetPass] = useState('');
+  const [showNewResetPass, setShowNewResetPass] = useState(false);
+  const [savingReset, setSavingReset] = useState(false);
+
+  // State Preview Foto Keamanan Login & Hapus Riwayat
+  const [previewSecurityLog, setPreviewSecurityLog] = useState<ActivityLog | null>(null);
+  const [deletingHistory, setDeletingHistory] = useState(false);
+
+  useEffect(() => {
+    setLoginMaxAttempts(appSettings?.login_max_attempts ?? 3);
+    setLoginLockSeconds(appSettings?.login_lock_seconds ?? 60);
+    setLoginRequireCapture(Boolean(appSettings?.login_require_security_capture));
+  }, [appSettings]);
+
+  const resetRequests = React.useMemo(
+    () =>
+      approvalRequests
+        .filter((r) => r.request_type === 'PASSWORD_RESET_REQUEST')
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
+    [approvalRequests]
+  );
+  const pendingResetRequests = React.useMemo(
+    () => resetRequests.filter((r) => r.status === 'PENDING'),
+    [resetRequests]
+  );
+
+  const securityLogs = React.useMemo(
+    () =>
+      activityLogs
+        .filter((l) => Boolean(l.security_photo_data_url || l.security_location))
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
+    [activityLogs]
+  );
   const { sortKey, sortDir, toggleSort } = useTableSort<
     'username' | 'full_name' | 'role' | 'classes_count' | 'is_active'
   >('full_name', 'asc');
@@ -201,6 +255,173 @@ export const UserManagementPage: React.FC = () => {
 
   const classMap = new Map(classes.map((c) => [c.id, c.name]));
 
+  const handleSaveSecuritySettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+    const safeMaxAttempts = Math.min(20, Math.max(1, Math.floor(Number(loginMaxAttempts) || 3)));
+    const safeLockSeconds = Math.min(86400, Math.max(5, Math.floor(Number(loginLockSeconds) || 60)));
+    setSavingSecurity(true);
+    try {
+      const payload = {
+        login_max_attempts: safeMaxAttempts,
+        login_lock_seconds: safeLockSeconds,
+        login_require_security_capture: loginRequireCapture,
+      };
+      if (appSettings?.id) {
+        await dataRepository.update('app_settings', appSettings.id, payload);
+      } else {
+        await dataRepository.create('app_settings', {
+          app_name: 'Rapdig WHI',
+          app_subtitle: 'Rapor Digital Madrasah Diniyah',
+          secretariat_wa: '',
+          bg_image_ref: null,
+          bg_target: 'NONE',
+          ...payload,
+        });
+      }
+      await dataRepository.logActivity(
+        'UPDATE_LOGIN_SECURITY',
+        `Mengubah keamanan login: maks ${safeMaxAttempts}x salah, tunggu ${safeLockSeconds} detik, deteksi lokasi & kamera ${loginRequireCapture ? 'AKTIF' : 'NONAKTIF'}.`
+      );
+      await refresh();
+      setSuccessMsg('Pengaturan keamanan login berhasil disimpan.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan keamanan.');
+    } finally {
+      setSavingSecurity(false);
+    }
+  };
+
+  const openResetPasswordModal = (req: ApprovalRequest) => {
+    setResetTargetReq(req);
+    setNewResetPass('');
+    setShowNewResetPass(true);
+    setError(null);
+  };
+
+  const handleGenerateRandomPassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+    let generated = '';
+    for (let i = 0; i < 8; i++) {
+      generated += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    setNewResetPass(generated);
+    setShowNewResetPass(true);
+  };
+
+  const handleConfirmResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTargetReq) return;
+    if (newResetPass.trim().length < 6) {
+      setError('Password baru minimal 6 karakter.');
+      return;
+    }
+    setSavingReset(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      let parsedUsername = '';
+      try {
+        const parsed = JSON.parse(resetTargetReq.payload_json || '{}') as { username?: string };
+        parsedUsername = parsed.username ?? '';
+      } catch {
+        // Ignore
+      }
+      const targetUser =
+        users.find((u) => u.id === resetTargetReq.requested_by_user_id) ??
+        users.find((u) => u.username.toLowerCase() === parsedUsername.toLowerCase());
+      if (!targetUser) {
+        setError('Akun pengguna pemohon tidak ditemukan.');
+        return;
+      }
+
+      const passwordHash = await hashPassword(newResetPass.trim());
+      await dataRepository.update('users', targetUser.id, {
+        password_hash: passwordHash,
+        plain_password: newResetPass.trim(),
+      });
+      await dataRepository.update('approval_requests', resetTargetReq.id, {
+        status: 'APPROVED',
+        reviewed_by_user_id: currentUser?.id ?? null,
+        reviewed_by_name: currentUser?.full_name ?? 'Super Admin',
+        reviewed_at: new Date().toISOString(),
+        review_note: 'Password baru telah dibuat oleh Super Admin.',
+      });
+      clearFailedAttempts('admin_login');
+      await dataRepository.logActivity(
+        'RESET_PASSWORD_APPROVED',
+        `Membuat password baru untuk akun "${targetUser.username}" (${targetUser.full_name}) atas permintaan reset login.`
+      );
+      setResetTargetReq(null);
+      setNewResetPass('');
+      await refresh();
+      setSuccessMsg(
+        `Password baru untuk "${targetUser.username}" berhasil dibuat dan permintaan reset disetujui.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mereset password.');
+    } finally {
+      setSavingReset(false);
+    }
+  };
+
+  const handleRejectResetRequest = async (req: ApprovalRequest) => {
+    if (!window.confirm(`Tolak permintaan reset password untuk "${req.requested_by_name}"?`)) return;
+    await dataRepository.update('approval_requests', req.id, {
+      status: 'REJECTED',
+      reviewed_by_user_id: currentUser?.id ?? null,
+      reviewed_by_name: currentUser?.full_name ?? 'Super Admin',
+      reviewed_at: new Date().toISOString(),
+      review_note: 'Permintaan reset ditolak oleh Super Admin.',
+    });
+    await dataRepository.logActivity(
+      'RESET_PASSWORD_REJECTED',
+      `Menolak permintaan reset password untuk "${req.requested_by_name}".`
+    );
+    await refresh();
+  };
+
+  const handleDeleteSingleSecurityLog = async (log: ActivityLog) => {
+    if (!window.confirm(`Hapus riwayat foto & lokasi login milik "${log.actor_name}"?`)) return;
+    setDeletingHistory(true);
+    try {
+      await dataRepository.delete('activity_logs', log.id);
+      await refresh();
+      setSuccessMsg('1 riwayat keamanan login berhasil dihapus.');
+    } finally {
+      setDeletingHistory(false);
+    }
+  };
+
+  const handleClearAllSecurityLogs = async () => {
+    if (securityLogs.length === 0) return;
+    if (
+      !window.confirm(
+        `Hapus seluruh ${securityLogs.length} riwayat foto kamera & lokasi login? Tindakan ini tidak dapat dibatalkan.`
+      )
+    ) {
+      return;
+    }
+    setDeletingHistory(true);
+    setError(null);
+    try {
+      for (const log of securityLogs) {
+        await dataRepository.delete('activity_logs', log.id);
+      }
+      await dataRepository.logActivity(
+        'CLEAR_LOGIN_SECURITY_HISTORY',
+        `Menghapus ${securityLogs.length} riwayat foto kamera & lokasi login.`
+      );
+      await refresh();
+      setSuccessMsg(`Berhasil menghapus ${securityLogs.length} riwayat keamanan login.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus riwayat keamanan.');
+    } finally {
+      setDeletingHistory(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -210,19 +431,73 @@ export const UserManagementPage: React.FC = () => {
             <span>Manajemen Pengguna</span>
           </h1>
           <p className="text-sm text-slate-500">
-            Kelola akun Super Admin, Admin Unit (Semua/Putra/Putri), dan multi-Admin Kelas.
+            Kelola akun Super Admin, Admin Unit, Admin Kelas, serta pengaturan keamanan login.
           </p>
         </div>
 
+        {activeTab === 'users' && (
+          <button
+            type="button"
+            onClick={openNewForm}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold shadow-xs"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Tambah Akun Pengguna</span>
+          </button>
+        )}
+      </div>
+
+      {/* Tab Navigasi Menu Pengguna */}
+      <div className="flex flex-wrap gap-2 border-b border-emerald-100 pb-2">
         <button
           type="button"
-          onClick={openNewForm}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold shadow-xs"
+          onClick={() => setActiveTab('users')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+            activeTab === 'users'
+              ? 'bg-whi-primary text-white shadow-xs'
+              : 'bg-white text-slate-600 hover:bg-emerald-50 border border-slate-200'
+          }`}
         >
-          <Plus className="w-4 h-4" />
-          <span>Tambah Akun Pengguna</span>
+          <Users className="w-4 h-4" />
+          <span>Daftar Pengguna ({users.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('security')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+            activeTab === 'security'
+              ? 'bg-whi-primary text-white shadow-xs'
+              : 'bg-white text-slate-600 hover:bg-emerald-50 border border-slate-200'
+          }`}
+        >
+          <ShieldAlert className="w-4 h-4" />
+          <span>Keamanan Login</span>
+          {pendingResetRequests.length > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white">
+              {pendingResetRequests.length}
+            </span>
+          )}
         </button>
       </div>
+
+      {activeTab === 'users' && pendingResetRequests.length > 0 && (
+        <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs sm:text-sm text-amber-900 font-semibold">
+            <KeyRound className="w-4 h-4 text-amber-700 shrink-0" />
+            <span>
+              Ada {pendingResetRequests.length} permintaan reset password dari Admin yang terkunci login.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('security')}
+            className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
+          >
+            Lihat &amp; Buat Password Baru
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
@@ -378,6 +653,7 @@ export const UserManagementPage: React.FC = () => {
       </EcoModal>
 
       {/* Tabel Daftar Pengguna */}
+      {activeTab === 'users' && (
       <div className="bg-white rounded-2xl border border-emerald-100 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
@@ -516,6 +792,395 @@ export const UserManagementPage: React.FC = () => {
           </table>
         </div>
       </div>
+      )}
+
+      {/* Tab Keamanan Login */}
+      {activeTab === 'security' && (
+        <div className="space-y-5">
+          {/* 1. Pengaturan Batas Salah Password, Waktu Tunggu & Deteksi Lokasi/Kamera */}
+          <form
+            onSubmit={handleSaveSecuritySettings}
+            className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs space-y-4"
+          >
+            <div>
+              <h2 className="font-bold text-slate-900 flex items-center gap-2">
+                <Lock className="w-5 h-5 text-whi-primary" />
+                <span>Pengaturan Keamanan Login Admin</span>
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Atur batas kesalahan password, lama waktu tunggu blokir, serta deteksi lokasi &amp; foto kamera saat login.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Maksimal Kesalahan Input Password (Kali)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={loginMaxAttempts}
+                  onChange={(e) => setLoginMaxAttempts(Number(e.target.value))}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Jika user salah memasukkan password sebanyak {loginMaxAttempts || 3} kali berturut-turut, login akan dikunci sementara.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Durasi Waktu Tunggu Blokir (Detik)
+                </label>
+                <input
+                  type="number"
+                  min={5}
+                  max={86400}
+                  value={loginLockSeconds}
+                  onChange={(e) => setLoginLockSeconds(Number(e.target.value))}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Setara {Math.floor((loginLockSeconds || 60) / 60)} menit {(loginLockSeconds || 60) % 60} detik. Saat terkunci, admin dapat mengklik tombol &quot;Minta Reset&quot; ke Super Admin.
+                </p>
+              </div>
+            </div>
+
+            <label className="flex items-start gap-3 p-3.5 rounded-xl border border-emerald-100 bg-emerald-50/50 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={loginRequireCapture}
+                onChange={(e) => setLoginRequireCapture(e.target.checked)}
+                className="mt-0.5 accent-whi-primary w-4 h-4"
+              />
+              <div className="space-y-0.5">
+                <div className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                  <Camera className="w-4 h-4 text-whi-primary" />
+                  <span>Aktifkan Deteksi Lokasi GPS &amp; Foto Kamera Otomatis Saat Login</span>
+                </div>
+                <p className="text-xs text-slate-600">
+                  Saat aktif, setiap kali Admin melakukan login, sistem akan meminta izin lokasi &amp; kamera lalu mengambil foto dan titik GPS secara senyap (tanpa menampilkan tampilan kamera/GPS di layar login) dan menyimpannya ke log aktivitas login.
+                </p>
+              </div>
+            </label>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={savingSecurity}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold shadow-xs disabled:opacity-60"
+              >
+                <Save className="w-4 h-4" />
+                <span>{savingSecurity ? 'Menyimpan...' : 'Simpan Pengaturan Keamanan'}</span>
+              </button>
+            </div>
+          </form>
+
+          {/* 2. Permintaan Reset Password dari Admin yang Terkunci */}
+          <div className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-bold text-slate-900 flex items-center gap-2">
+                  <KeyRound className="w-5 h-5 text-amber-600" />
+                  <span>Permintaan Reset Password Admin</span>
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Daftar admin yang terkena batas waktu tunggu login dan mengklik &quot;Minta Reset&quot;.
+                </p>
+              </div>
+            </div>
+
+            {resetRequests.length === 0 ? (
+              <p className="text-xs text-slate-500 py-4 text-center border border-dashed border-slate-200 rounded-xl">
+                Belum ada permintaan reset password dari Admin.
+              </p>
+            ) : (
+              <div className="overflow-x-auto border border-slate-100 rounded-xl">
+                <table className="w-full text-xs sm:text-sm text-left">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="py-2.5 px-3">Waktu</th>
+                      <th className="py-2.5 px-3">Admin / Akun</th>
+                      <th className="py-2.5 px-3">Keterangan</th>
+                      <th className="py-2.5 px-3">Status</th>
+                      <th className="py-2.5 px-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {resetRequests.map((req) => (
+                      <tr key={req.id} className="hover:bg-slate-50/70">
+                        <td className="py-2.5 px-3 font-mono text-xs text-slate-500 whitespace-nowrap">
+                          {new Date(req.created_at).toLocaleString('id-ID')}
+                        </td>
+                        <td className="py-2.5 px-3 font-semibold text-slate-800">
+                          {req.requested_by_name}
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-600">{req.description}</td>
+                        <td className="py-2.5 px-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                              req.status === 'PENDING'
+                                ? 'bg-amber-100 text-amber-800'
+                                : req.status === 'APPROVED'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-rose-100 text-rose-800'
+                            }`}
+                          >
+                            {req.status === 'PENDING'
+                              ? 'Menunggu'
+                              : req.status === 'APPROVED'
+                                ? 'Selesai Direset'
+                                : 'Ditolak'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          {req.status === 'PENDING' ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openResetPasswordModal(req)}
+                                className="px-2.5 py-1 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold"
+                              >
+                                Buat Password Baru
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRejectResetRequest(req)}
+                                className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold"
+                              >
+                                Tolak
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">
+                              {req.reviewed_by_name ? `Oleh ${req.reviewed_by_name}` : '—'}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* 3. Riwayat Foto Kamera & Lokasi Login */}
+          <div className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-bold text-slate-900 flex items-center gap-2">
+                  <MapPin className="w-5 h-5 text-sky-600" />
+                  <span>Riwayat Foto Kamera &amp; Lokasi Login ({securityLogs.length})</span>
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Rekam jejak foto kamera dan koordinat GPS yang diambil otomatis saat login admin.
+                </p>
+              </div>
+              {securityLogs.length > 0 && (
+                <button
+                  type="button"
+                  disabled={deletingHistory}
+                  onClick={handleClearAllSecurityLogs}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold disabled:opacity-60"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Hapus Semua Riwayat</span>
+                </button>
+              )}
+            </div>
+
+            {securityLogs.length === 0 ? (
+              <p className="text-xs text-slate-500 py-4 text-center border border-dashed border-slate-200 rounded-xl">
+                Belum ada riwayat foto kamera atau lokasi login yang tercatat.
+              </p>
+            ) : (
+              <div className="overflow-x-auto border border-slate-100 rounded-xl max-h-[420px] overflow-y-auto">
+                <table className="w-full text-xs sm:text-sm text-left">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 sticky top-0">
+                    <tr>
+                      <th className="py-2.5 px-3">Waktu</th>
+                      <th className="py-2.5 px-3">Admin</th>
+                      <th className="py-2.5 px-3">Lokasi GPS</th>
+                      <th className="py-2.5 px-3">Foto Kamera</th>
+                      <th className="py-2.5 px-3 text-right">Hapus</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {securityLogs.map((log) => (
+                      <tr key={log.id} className="hover:bg-slate-50/70">
+                        <td className="py-2.5 px-3 font-mono text-xs text-slate-500 whitespace-nowrap">
+                          {new Date(log.created_at).toLocaleString('id-ID')}
+                        </td>
+                        <td className="py-2.5 px-3 font-semibold text-slate-800">
+                          <div>{log.actor_name}</div>
+                          <div className="text-[11px] font-normal text-slate-500">{log.action_type}</div>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          {log.security_location ? (
+                            <a
+                              href={`https://maps.google.com/?q=${log.security_location.lat},${log.security_location.lng}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 text-xs font-mono hover:bg-sky-100"
+                            >
+                              <MapPin className="w-3 h-3" />
+                              <span>
+                                {log.security_location.lat}, {log.security_location.lng}
+                              </span>
+                            </a>
+                          ) : (
+                            <span className="text-xs text-slate-400 italic">Tidak tersedia</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          {log.security_photo_data_url ? (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewSecurityLog(log)}
+                              className="inline-flex items-center gap-2 px-2 py-1 rounded-lg border border-slate-200 hover:border-whi-primary bg-slate-50"
+                            >
+                              <img
+                                src={log.security_photo_data_url}
+                                alt="Foto Login"
+                                className="w-9 h-7 object-cover rounded"
+                              />
+                              <span className="text-xs font-semibold text-slate-700">Lihat Foto</span>
+                            </button>
+                          ) : (
+                            <span className="text-xs text-slate-400 italic">Tidak tersedia</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            disabled={deletingHistory}
+                            onClick={() => handleDeleteSingleSecurityLog(log)}
+                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                            title="Hapus Riwayat Ini"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Buat Password Baru untuk Permintaan Reset */}
+      <EcoModal
+        open={Boolean(resetTargetReq)}
+        onClose={() => setResetTargetReq(null)}
+        title="Buat Password Baru"
+        subtitle={
+          resetTargetReq
+            ? `Permintaan reset login dari ${resetTargetReq.requested_by_name}`
+            : ''
+        }
+        icon={<KeyRound className="w-5 h-5 text-[#a6f94b] shrink-0" />}
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleConfirmResetPassword} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Password Baru (minimal 6 karakter)
+            </label>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <input
+                  type={showNewResetPass ? 'text' : 'password'}
+                  value={newResetPass}
+                  onChange={(e) => setNewResetPass(e.target.value)}
+                  required
+                  minLength={6}
+                  placeholder="Masukkan password baru..."
+                  className="w-full rounded-lg border border-slate-300 pl-3 pr-9 py-2 text-sm font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewResetPass((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                >
+                  {showNewResetPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={handleGenerateRandomPassword}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700"
+                title="Buat Password Acak"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Acak</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setResetTargetReq(null)}
+              className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={savingReset}
+              className="px-4 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold disabled:opacity-60"
+            >
+              {savingReset ? 'Menyimpan...' : 'Simpan Password Baru'}
+            </button>
+          </div>
+        </form>
+      </EcoModal>
+
+      {/* Modal Preview Foto Keamanan Login */}
+      <EcoModal
+        open={Boolean(previewSecurityLog)}
+        onClose={() => setPreviewSecurityLog(null)}
+        title="Foto Keamanan Login"
+        subtitle={
+          previewSecurityLog
+            ? `${previewSecurityLog.actor_name} • ${new Date(previewSecurityLog.created_at).toLocaleString('id-ID')}`
+            : ''
+        }
+        icon={<Camera className="w-5 h-5 text-[#a6f94b] shrink-0" />}
+        maxWidthClass="max-w-md"
+      >
+        {previewSecurityLog?.security_photo_data_url && (
+          <div className="space-y-3">
+            <img
+              src={previewSecurityLog.security_photo_data_url}
+              alt="Foto Login Admin"
+              className="w-full rounded-xl border border-slate-200 object-contain max-h-80 bg-slate-900"
+            />
+            {previewSecurityLog.security_location && (
+              <div className="flex items-center justify-between text-xs bg-sky-50 border border-sky-200 rounded-xl p-2.5 text-sky-900">
+                <span className="font-mono">
+                  GPS: {previewSecurityLog.security_location.lat},{' '}
+                  {previewSecurityLog.security_location.lng}
+                </span>
+                <a
+                  href={`https://maps.google.com/?q=${previewSecurityLog.security_location.lat},${previewSecurityLog.security_location.lng}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold underline"
+                >
+                  Buka Peta
+                </a>
+              </div>
+            )}
+          </div>
+        )}
+      </EcoModal>
     </div>
   );
 };

@@ -845,7 +845,11 @@ export class LocalRepository implements IDataRepository {
   async logActivity(
     actionType: string,
     description: string,
-    overrideActor?: { user_id: string | null; actor_name: string }
+    overrideActor?: { user_id: string | null; actor_name: string },
+    securityMeta?: {
+      security_location?: ActivityLog['security_location'];
+      security_photo_data_url?: string | null;
+    }
   ): Promise<void> {
     const db = this.readDb();
     const now = new Date().toISOString();
@@ -855,6 +859,10 @@ export class LocalRepository implements IDataRepository {
       actor_name: overrideActor ? overrideActor.actor_name : (this.actor?.full_name ?? 'SISTEM'),
       action_type: actionType,
       description,
+      ...(securityMeta?.security_location ? { security_location: securityMeta.security_location } : {}),
+      ...(securityMeta?.security_photo_data_url
+        ? { security_photo_data_url: securityMeta.security_photo_data_url }
+        : {}),
       created_at: now,
       updated_at: now,
     };

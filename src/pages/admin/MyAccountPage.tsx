@@ -553,7 +553,9 @@ export const MyAccountPage: React.FC = () => {
                             {log.action_type}
                           </span>
                         </td>
-                        <td className="py-2.5 px-4 text-slate-700">{log.description}</td>
+                        <td className="py-2.5 px-4 text-slate-700">
+                          {log.description.replace(/\s*\[Lokasi:.*?\]\s*$/i, '').trim()}
+                        </td>
                         <td className="py-2.5 px-4 text-right whitespace-nowrap">
                           {alreadyReported ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 text-xs font-semibold">

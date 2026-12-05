@@ -154,26 +154,9 @@ export const ActivityLogPage: React.FC = () => {
     });
   };
 
-  const handleDeleteSingleLog = async (log: ActivityLog) => {
-    if (!isSuperAdmin) return;
-    if (!window.confirm(`Hapus catatan log "${log.action_type}" oleh ${log.actor_name}?`)) return;
-    setDeleting(true);
-    try {
-      await dataRepository.delete('activity_logs', log.id);
-      setSelectedIds((prev) => {
-        const next = new Set(prev);
-        next.delete(log.id);
-        return next;
-      });
-      await refresh();
-    } finally {
-      setDeleting(false);
-    }
-  };
-
   const handleConfirmBulkDelete = async () => {
     if (!isSuperAdmin || !confirmMode) return;
-    const targets = confirmMode === 'selected' ? selectedLogs : filteredLogs;
+    const targets = selectedLogs;
     if (targets.length === 0) {
       setConfirmMode(null);
       return;
@@ -224,27 +207,16 @@ export const ActivityLogPage: React.FC = () => {
             Rekam jejak aktivitas admin dan pengecekan rapor publik oleh wali santri.
           </p>
         </div>
-        {isSuperAdmin && filteredLogs.length > 0 && (
+        {isSuperAdmin && selectedLogs.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            {selectedLogs.length > 0 && (
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => setConfirmMode('selected')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-50"
-              >
-                <Trash2 className="w-4 h-4" />
-                <span>Hapus Terpilih ({selectedLogs.length})</span>
-              </button>
-            )}
             <button
               type="button"
               disabled={deleting}
-              onClick={() => setConfirmMode('all')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold disabled:opacity-50"
+              onClick={() => setConfirmMode('selected')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-50"
             >
               <Trash2 className="w-4 h-4" />
-              <span>Hapus Semua ({filteredLogs.length})</span>
+              <span>Hapus Terpilih ({selectedLogs.length})</span>
             </button>
           </div>
         )}
@@ -382,13 +354,12 @@ export const ActivityLogPage: React.FC = () => {
                       onClick={() => toggleSort('description')}
                     />
                   </th>
-                  {isSuperAdmin && <th className="py-2.5 px-3 text-right">Hapus</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {sortedLogs.length === 0 ? (
                   <tr>
-                    <td colSpan={isSuperAdmin ? 6 : 4} className="py-8 text-center text-slate-500">
+                    <td colSpan={isSuperAdmin ? 5 : 4} className="py-8 text-center text-slate-500">
                       Belum ada catatan aktivitas admin yang cocok dengan filter.
                     </td>
                   </tr>
@@ -447,19 +418,6 @@ export const ActivityLogPage: React.FC = () => {
                           </div>
                         )}
                       </td>
-                      {isSuperAdmin && (
-                        <td className="py-2.5 px-3 text-right">
-                          <button
-                            type="button"
-                            disabled={deleting}
-                            onClick={() => handleDeleteSingleLog(log)}
-                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-50"
-                            title="Hapus Log Ini"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </td>
-                      )}
                     </tr>
                   ))
                 )}
@@ -520,13 +478,12 @@ export const ActivityLogPage: React.FC = () => {
                       onClick={() => toggleSort('description')}
                     />
                   </th>
-                  {isSuperAdmin && <th className="py-2.5 px-3 text-right">Hapus</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {sortedLogs.length === 0 ? (
                   <tr>
-                    <td colSpan={isSuperAdmin ? 7 : 5} className="py-8 text-center text-slate-500">
+                    <td colSpan={isSuperAdmin ? 6 : 5} className="py-8 text-center text-slate-500">
                       Belum ada riwayat pengecekan rapor publik.
                     </td>
                   </tr>
@@ -559,19 +516,6 @@ export const ActivityLogPage: React.FC = () => {
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-slate-700">{log.description}</td>
-                      {isSuperAdmin && (
-                        <td className="py-2.5 px-3 text-right">
-                          <button
-                            type="button"
-                            disabled={deleting}
-                            onClick={() => handleDeleteSingleLog(log)}
-                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-50"
-                            title="Hapus Log Ini"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </td>
-                      )}
                     </tr>
                   ))
                 )}
@@ -622,22 +566,14 @@ export const ActivityLogPage: React.FC = () => {
       <EcoModal
         open={Boolean(confirmMode)}
         onClose={() => setConfirmMode(null)}
-        title={confirmMode === 'selected' ? 'Hapus Log Terpilih' : 'Hapus Semua Log'}
-        subtitle={
-          confirmMode === 'selected'
-            ? `${selectedLogs.length} catatan log terpilih akan dihapus`
-            : `${filteredLogs.length} catatan log sesuai filter saat ini akan dihapus`
-        }
+        title="Hapus Log Terpilih"
+        subtitle={`${selectedLogs.length} catatan log terpilih akan dihapus`}
         icon={<Trash2 className="w-5 h-5 text-[#a6f94b] shrink-0" />}
         maxWidthClass="max-w-md"
       >
         <div className="space-y-4">
           <p className="text-sm text-slate-700 leading-relaxed">
-            Apakah Anda yakin ingin menghapus{' '}
-            <strong>
-              {confirmMode === 'selected' ? selectedLogs.length : filteredLogs.length}
-            </strong>{' '}
-            catatan log aktivitas sekaligus? Tindakan ini tidak dapat dibatalkan.
+            Apakah Anda yakin ingin menghapus <strong>{selectedLogs.length}</strong> catatan log aktivitas terpilih? Tindakan ini tidak dapat dibatalkan.
           </p>
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
             <button

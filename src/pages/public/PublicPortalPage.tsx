@@ -146,21 +146,24 @@ export const PublicPortalPage: React.FC = () => {
     lastLoggedStudentIdRef.current = verifiedStudent.id;
     const cls = classes.find((c) => c.id === verifiedStudent.class_id);
     const className = cls?.name ?? '-';
-    void dataRepository
-      .logActivity(
-        'PUBLIC_CHECK_RAPOR',
-        `Cek rapor santri ${verifiedStudent.full_name} (NIS ${verifiedStudent.nis}, Kelas ${className})`,
-        { user_id: null, actor_name: 'PUBLIK' },
-        {
-          public_nis: verifiedStudent.nis,
-          public_student_name: verifiedStudent.full_name,
-          public_class_name: className,
-        }
-      )
-      .catch(() => {
+    void (async () => {
+      try {
+        await dataRepository.logActivity(
+          'PUBLIC_CHECK_RAPOR',
+          `Cek rapor santri ${verifiedStudent.full_name} (NIS ${verifiedStudent.nis}, Kelas ${className})`,
+          { user_id: null, actor_name: 'PUBLIK' },
+          {
+            public_nis: verifiedStudent.nis,
+            public_student_name: verifiedStudent.full_name,
+            public_class_name: className,
+          }
+        );
+        await refresh();
+      } catch {
         // Abaikan jika gagal mencatat log publik
-      });
-  }, [verifiedStudent, classes]);
+      }
+    })();
+  }, [verifiedStudent, classes, refresh]);
 
   useEffect(() => {
     if (!enableManual && enableQrScan) {

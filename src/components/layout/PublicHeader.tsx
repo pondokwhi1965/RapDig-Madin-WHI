@@ -1,12 +1,23 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpenCheck, LogIn } from 'lucide-react';
+import { BookOpenCheck, LogIn, RefreshCw } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 
 export const PublicHeader: React.FC = () => {
-  const { appSettings, logoDataUrl } = useAppData();
+  const { appSettings, logoDataUrl, refresh } = useAppData();
+  const [refreshing, setRefreshing] = useState(false);
   const location = useLocation();
   const isHomePage = location.pathname === '/';
+
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   return (
     <header className="bg-gradient-to-r from-[#0f4624] via-[#1b7e3c] to-[#00632a] text-white shadow-md border-b border-[#84d325]/25 pt-[env(safe-area-inset-top)]">
@@ -34,13 +45,25 @@ export const PublicHeader: React.FC = () => {
         </Link>
 
         {isHomePage && (
-          <Link
-            to="/login"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#84d325] hover:bg-[#a6f94b] text-[#0f2000] text-xs sm:text-sm font-bold transition-all duration-200 hover:-translate-y-0.5 shrink-0 shadow-xs"
-          >
-            <LogIn className="w-4 h-4" />
-            <span>Login</span>
-          </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={refreshing}
+              title="Muat Ulang Data Rapor"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/25 text-xs sm:text-sm font-semibold transition-all duration-200 disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#84d325] hover:bg-[#a6f94b] text-[#0f2000] text-xs sm:text-sm font-bold transition-all duration-200 hover:-translate-y-0.5 shrink-0 shadow-xs"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>Login</span>
+            </Link>
+          </div>
         )}
       </div>
     </header>

@@ -5,6 +5,8 @@ import { AlertTriangle, CalendarRange, Check, CheckCircle2, Edit3, Plus, Trash2,
 import { useAppData } from '../../../context/AppDataContext';
 import { useAuth } from '../../../context/AuthContext';
 import { dataRepository } from '../../../repositories';
+import { SortableHeader } from '../../../components/shared/SortableHeader';
+import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
 import type { AcademicPeriod, Semester } from '../../../types';
 
 export const AcademicPeriodPage: React.FC = () => {
@@ -21,6 +23,20 @@ export const AcademicPeriodPage: React.FC = () => {
   const [pendingSwitchPeriod, setPendingSwitchPeriod] = useState<AcademicPeriod | null>(null);
   const [switchCountdown, setSwitchCountdown] = useState(10);
   const [switching, setSwitching] = useState(false);
+  const { sortKey, sortDir, toggleSort } = useTableSort<
+    'academic_year' | 'semester' | 'exam_title_label' | 'is_active'
+  >('academic_year', 'desc');
+
+  const sortedPeriods = React.useMemo(
+    () =>
+      sortRowsBy(periods, sortDir, (p) => {
+        if (sortKey === 'semester') return p.semester;
+        if (sortKey === 'exam_title_label') return p.exam_title_label;
+        if (sortKey === 'is_active') return p.is_active ? 1 : 0;
+        return `${p.academic_year}-${p.semester}`;
+      }),
+    [periods, sortKey, sortDir]
+  );
 
   const openNew = () => {
     setEditing(null);
@@ -223,15 +239,23 @@ export const AcademicPeriodPage: React.FC = () => {
           <table className="w-full text-sm text-left">
           <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
             <tr>
-              <th className="py-3 px-4">Tahun Pelajaran</th>
-              <th className="py-3 px-4">Semester</th>
-              <th className="py-3 px-4">Label Judul Rapor</th>
-              <th className="py-3 px-4">Status</th>
+              <th className="py-3 px-4">
+                <SortableHeader label="Tahun Pelajaran" active={sortKey === 'academic_year'} dir={sortDir} onClick={() => toggleSort('academic_year')} />
+              </th>
+              <th className="py-3 px-4">
+                <SortableHeader label="Semester" active={sortKey === 'semester'} dir={sortDir} onClick={() => toggleSort('semester')} />
+              </th>
+              <th className="py-3 px-4">
+                <SortableHeader label="Label Judul Rapor" active={sortKey === 'exam_title_label'} dir={sortDir} onClick={() => toggleSort('exam_title_label')} />
+              </th>
+              <th className="py-3 px-4">
+                <SortableHeader label="Status" active={sortKey === 'is_active'} dir={sortDir} onClick={() => toggleSort('is_active')} />
+              </th>
               <th className="py-3 px-4 text-right">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {periods.map((p) => (
+            {sortedPeriods.map((p) => (
               <tr key={p.id} className={p.is_active ? 'bg-whi-soft/50' : 'hover:bg-slate-50'}>
                 <td className="py-3 px-4 font-semibold text-slate-800">{p.academic_year}</td>
                 <td className="py-3 px-4">Semester {p.semester}</td>

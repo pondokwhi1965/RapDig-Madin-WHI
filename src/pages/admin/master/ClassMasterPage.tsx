@@ -21,6 +21,8 @@ import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
 import { EcoModal } from '../../../components/shared/EcoModal';
+import { SortableHeader } from '../../../components/shared/SortableHeader';
+import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
 import type { ClassGenderCategory, ClassRoom } from '../../../types';
 import {
   downloadStudentTemplate,
@@ -79,9 +81,24 @@ export const ClassMasterPage: React.FC = () => {
   const { activePeriod, classes, students, subjects, homeroomTeachers, refresh } = useAppData();
   const isSuperAdmin = role === 'SUPER_ADMIN';
 
+  const { sortKey, sortDir, toggleSort } = useTableSort<
+    'sort_order' | 'name' | 'gender_category' | 'students_count' | 'subjects_count'
+  >('sort_order', 'asc');
+
   const sortedClasses = useMemo(
-    () => [...classes].sort((a, b) => a.sort_order - b.sort_order),
-    [classes]
+    () =>
+      sortRowsBy(classes, sortDir, (c) => {
+        if (sortKey === 'name') return c.name;
+        if (sortKey === 'gender_category') return c.gender_category ?? 'CAMPUR';
+        if (sortKey === 'students_count') {
+          return students.filter((s) => s.class_id === c.id && s.active_status === 'AKTIF').length;
+        }
+        if (sortKey === 'subjects_count') {
+          return subjects.filter((s) => s.class_id === c.id).length;
+        }
+        return c.sort_order;
+      }),
+    [classes, students, subjects, sortKey, sortDir]
   );
 
   const [selectedClass, setSelectedClass] = useState<ClassRoom | null>(null);
@@ -333,11 +350,21 @@ export const ClassMasterPage: React.FC = () => {
         <table className="w-full text-sm text-left">
           <thead className="bg-slate-50/90 border-b border-slate-200 text-xs uppercase text-slate-500">
             <tr>
-              <th className="py-3 px-4">Urutan</th>
-              <th className="py-3 px-4">Nama Kelas</th>
-              <th className="py-3 px-4">Gender / Kategori</th>
-              <th className="py-3 px-3 text-center">Santri</th>
-              <th className="py-3 px-3 text-center">Mapel</th>
+              <th className="py-3 px-4">
+                <SortableHeader label="Urutan" active={sortKey === 'sort_order'} dir={sortDir} onClick={() => toggleSort('sort_order')} />
+              </th>
+              <th className="py-3 px-4">
+                <SortableHeader label="Nama Kelas" active={sortKey === 'name'} dir={sortDir} onClick={() => toggleSort('name')} />
+              </th>
+              <th className="py-3 px-4">
+                <SortableHeader label="Gender / Kategori" active={sortKey === 'gender_category'} dir={sortDir} onClick={() => toggleSort('gender_category')} />
+              </th>
+              <th className="py-3 px-3 text-center">
+                <SortableHeader label="Santri" active={sortKey === 'students_count'} dir={sortDir} onClick={() => toggleSort('students_count')} />
+              </th>
+              <th className="py-3 px-3 text-center">
+                <SortableHeader label="Mapel" active={sortKey === 'subjects_count'} dir={sortDir} onClick={() => toggleSort('subjects_count')} />
+              </th>
               <th className="py-3 px-4 text-right">Aksi</th>
             </tr>
           </thead>

@@ -20,6 +20,8 @@ import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
 import { EcoModal } from '../../../components/shared/EcoModal';
 import { BulkDeleteProgressModal } from '../../../components/shared/BulkDeleteProgressModal';
+import { SortableHeader } from '../../../components/shared/SortableHeader';
+import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
 import type { Subject } from '../../../types';
 import {
   downloadSubjectTemplate,
@@ -131,10 +133,23 @@ export const SubjectMasterPage: React.FC = () => {
 
   const classMap = new Map(classes.map((c) => [c.id, c.name]));
 
-  const filtered = useMemo(
-    () => subjects.filter((s) => (filterClassId === 'ALL' ? true : s.class_id === filterClassId)),
-    [subjects, filterClassId]
-  );
+  const { sortKey, sortDir, toggleSort } = useTableSort<
+    'sort_order' | 'class_id' | 'subject_name' | 'kitab_name' | 'teacher_name' | 'is_active'
+  >('sort_order', 'asc');
+
+  const filtered = useMemo(() => {
+    const base = subjects.filter((s) =>
+      filterClassId === 'ALL' ? true : s.class_id === filterClassId
+    );
+    return sortRowsBy(base, sortDir, (s) => {
+      if (sortKey === 'class_id') return classes.find((c) => c.id === s.class_id)?.name ?? s.class_id;
+      if (sortKey === 'subject_name') return s.subject_name;
+      if (sortKey === 'kitab_name') return s.kitab_name ?? '';
+      if (sortKey === 'teacher_name') return s.teacher_name ?? '';
+      if (sortKey === 'is_active') return s.is_active ? 1 : 0;
+      return s.sort_order;
+    });
+  }, [subjects, filterClassId, classes, sortKey, sortDir]);
 
   const selectedInFilter = useMemo(
     () => filtered.filter((s) => selectedIds.includes(s.id)),
@@ -755,12 +770,24 @@ export const SubjectMasterPage: React.FC = () => {
                     />
                   </th>
                 )}
-                <th className="py-3 px-3">Urut</th>
-                <th className="py-3 px-3">Kelas</th>
-                <th className="py-3 px-3">Mata Pelajaran</th>
-                <th className="py-3 px-3">Kitab</th>
-                <th className="py-3 px-3">Pengampu</th>
-                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-3">
+                  <SortableHeader label="Urut" active={sortKey === 'sort_order'} dir={sortDir} onClick={() => toggleSort('sort_order')} />
+                </th>
+                <th className="py-3 px-3">
+                  <SortableHeader label="Kelas" active={sortKey === 'class_id'} dir={sortDir} onClick={() => toggleSort('class_id')} />
+                </th>
+                <th className="py-3 px-3">
+                  <SortableHeader label="Mata Pelajaran" active={sortKey === 'subject_name'} dir={sortDir} onClick={() => toggleSort('subject_name')} />
+                </th>
+                <th className="py-3 px-3">
+                  <SortableHeader label="Kitab" active={sortKey === 'kitab_name'} dir={sortDir} onClick={() => toggleSort('kitab_name')} />
+                </th>
+                <th className="py-3 px-3">
+                  <SortableHeader label="Pengampu" active={sortKey === 'teacher_name'} dir={sortDir} onClick={() => toggleSort('teacher_name')} />
+                </th>
+                <th className="py-3 px-3">
+                  <SortableHeader label="Status" active={sortKey === 'is_active'} dir={sortDir} onClick={() => toggleSort('is_active')} />
+                </th>
                 {isSuperAdmin && <th className="py-3 px-3 text-right">Aksi</th>}
               </tr>
             </thead>

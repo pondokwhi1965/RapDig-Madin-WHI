@@ -14,6 +14,8 @@ import {
 import { useAppData } from '../../context/AppDataContext';
 import { dataRepository } from '../../repositories';
 import { EcoModal } from '../../components/shared/EcoModal';
+import { SortableHeader } from '../../components/shared/SortableHeader';
+import { sortRowsBy, useTableSort } from '../../hooks/useTableSort';
 import type { User, UserRole } from '../../types';
 import { hashPassword } from '../../utils/crypto';
 import { ROLE_LABELS } from '../../utils/roleHelper';
@@ -42,6 +44,21 @@ export const UserManagementPage: React.FC = () => {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [revealedPassIds, setRevealedPassIds] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const { sortKey, sortDir, toggleSort } = useTableSort<
+    'username' | 'full_name' | 'role' | 'classes_count' | 'is_active'
+  >('full_name', 'asc');
+
+  const sortedUsers = React.useMemo(
+    () =>
+      sortRowsBy(users, sortDir, (u) => {
+        if (sortKey === 'username') return u.username;
+        if (sortKey === 'role') return u.role;
+        if (sortKey === 'classes_count') return (u.assigned_class_ids ?? []).length;
+        if (sortKey === 'is_active') return u.is_active ? 1 : 0;
+        return u.full_name;
+      }),
+    [users, sortKey, sortDir]
+  );
 
   const openNewForm = () => {
     setEditingUser(null);
@@ -366,17 +383,27 @@ export const UserManagementPage: React.FC = () => {
           <table className="w-full text-sm text-left">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
               <tr>
-                <th className="py-3 px-4">Username</th>
-                <th className="py-3 px-4">Nama Lengkap</th>
-                <th className="py-3 px-4">Role</th>
-                <th className="py-3 px-4">Cakupan Kelas</th>
+                <th className="py-3 px-4">
+                  <SortableHeader label="Username" active={sortKey === 'username'} dir={sortDir} onClick={() => toggleSort('username')} />
+                </th>
+                <th className="py-3 px-4">
+                  <SortableHeader label="Nama Lengkap" active={sortKey === 'full_name'} dir={sortDir} onClick={() => toggleSort('full_name')} />
+                </th>
+                <th className="py-3 px-4">
+                  <SortableHeader label="Role" active={sortKey === 'role'} dir={sortDir} onClick={() => toggleSort('role')} />
+                </th>
+                <th className="py-3 px-4">
+                  <SortableHeader label="Cakupan Kelas" active={sortKey === 'classes_count'} dir={sortDir} onClick={() => toggleSort('classes_count')} />
+                </th>
                 <th className="py-3 px-4">Password</th>
-                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4">
+                  <SortableHeader label="Status" active={sortKey === 'is_active'} dir={sortDir} onClick={() => toggleSort('is_active')} />
+                </th>
                 <th className="py-3 px-4 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {users.map((u) => {
+              {sortedUsers.map((u) => {
                 const isRevealed = Boolean(revealedPassIds[u.id]);
                 const hasPlain = Boolean(u.plain_password);
                 return (

@@ -133,6 +133,7 @@ export const StudentMasterPage: React.FC = () => {
 
   const visibleClasses = classes.filter((c) => canAccessClass(c.id));
   const [filterClassId, setFilterClassId] = useState<string>('ALL');
+  const [filterGender, setFilterGender] = useState<'ALL' | Gender>('ALL');
   const [filterStatus, setFilterStatus] = useState<string>('AKTIF');
   const [studentTab, setStudentTab] = useState<'ACTIVE' | 'RESIDU'>('ACTIVE');
   const [filterResidu, setFilterResidu] = useState<
@@ -453,6 +454,7 @@ export const StudentMasterPage: React.FC = () => {
     const list = students.filter((s) => {
       if (filterClassId !== 'ALL' && s.class_id !== filterClassId) return false;
       if (filterStatus !== 'ALL' && s.active_status !== filterStatus) return false;
+      if (filterGender !== 'ALL' && s.gender !== filterGender) return false;
       if (studentTab === 'ACTIVE') {
         if (residuStats.allResiduIds.has(s.id)) return false;
       } else {
@@ -496,7 +498,7 @@ export const StudentMasterPage: React.FC = () => {
       }
       return va.localeCompare(vb) * dir;
     });
-  }, [students, filterClassId, filterStatus, search, sortKey, sortDir, classMap]);
+  }, [students, filterClassId, filterGender, filterStatus, search, sortKey, sortDir, classMap]);
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -1773,6 +1775,15 @@ export const StudentMasterPage: React.FC = () => {
                 {c.name}
               </option>
             ))}
+          </select>
+          <select
+            value={filterGender}
+            onChange={(e) => setFilterGender(e.target.value as 'ALL' | Gender)}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-whi-accent/40"
+          >
+            <option value="ALL">Gender: Semua (L/P)</option>
+            <option value="L">Laki-laki (L)</option>
+            <option value="P">Perempuan (P)</option>
           </select>
           <select
             value={filterStatus}

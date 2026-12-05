@@ -19,6 +19,8 @@ import {
   isCutOffLocked,
 } from '../../utils/cutoffHelper';
 import { classifyStudentsResidu } from '../../utils/validators';
+import { SortableHeader } from '../../components/shared/SortableHeader';
+import { sortRowsBy, useTableSort } from '../../hooks/useTableSort';
 
 export const AdminDashboardPage: React.FC = () => {
   const { user, role, canAccessClass } = useAuth();
@@ -43,6 +45,9 @@ export const AdminDashboardPage: React.FC = () => {
   const cutOffRemainingMs = getCutOffRemainingMs(appSettings, nowMs);
 
   const visibleClasses = classes.filter((c) => c.is_active && canAccessClass(c.id));
+  const { sortKey, sortDir, toggleSort } = useTableSort<
+    'class_name' | 'students' | 'subjects' | 'completion' | 'validated'
+  >('class_name', 'asc');
   const activeStudents = students.filter(
     (s) => s.active_status === 'AKTIF' && canAccessClass(s.class_id)
   );
@@ -222,52 +227,116 @@ export const AdminDashboardPage: React.FC = () => {
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
-                  <tr>
-                    <th className="py-2.5 px-3">Kelas / Rombel</th>
-                    <th className="py-2.5 px-3 text-center">Santri Aktif</th>
-                    <th className="py-2.5 px-3 text-center">Mapel</th>
-                    <th className="py-2.5 px-3 text-center">Kelengkapan Nilai</th>
-                    <th className="py-2.5 px-3 text-center">Validasi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {visibleClasses.map((cls) => {
-                    const clsStudents = activeStudents.filter((s) => s.class_id === cls.id);
-                    const clsSubjects = subjects.filter((s) => s.class_id === cls.id && s.is_active);
-                    const expectedGrades = clsStudents.length * clsSubjects.length;
-                    const filledGrades = periodGrades.filter((g) => g.class_id === cls.id).length;
-                    const pct =
-                      expectedGrades > 0 ? Math.round((filledGrades / expectedGrades) * 100) : 0;
-                    const validatedCount = periodRecords.filter(
-                      (r) => r.class_id === cls.id && r.is_validated
-                    ).length;
-
-                    return (
-                      <tr key={cls.id} className="hover:bg-whi-soft/50">
-                        <td className="py-2.5 px-3 font-medium text-slate-800">{cls.name}</td>
-                        <td className="py-2.5 px-3 text-center">{clsStudents.length}</td>
-                        <td className="py-2.5 px-3 text-center">{clsSubjects.length}</td>
-                        <td className="py-2.5 px-3">
-                          <div className="flex items-center gap-2 justify-center">
-                            <div className="w-24 h-2 bg-slate-100 rounded-full overflow-hidden">
-                              <div
-                                className="h-full bg-gradient-to-r from-[#1b7e3c] to-[#84d325] rounded-full transition-all duration-300"
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                            <span className="text-xs text-slate-600 font-medium">{pct}%</span>
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3 text-center text-xs text-slate-600">
-                          {validatedCount}/{clsStudents.length}
-                        </td>
+              {(() => {
+                const classRows = visibleClasses.map((cls) => {
+                  const clsStudents = activeStudents.filter((s) => s.class_id === cls.id);
+                  const clsSubjects = subjects.filter((s) => s.class_id === cls.id && s.is_active);
+                  const expectedGrades = clsStudents.length * clsSubjects.length;
+                  const filledGrades = periodGrades.filter((g) => g.class_id === cls.id).length;
+                  const pct =
+                    expectedGrades > 0 ? Math.round((filledGrades / expectedGrades) * 100) : 0;
+                  const validatedCount = periodRecords.filter(
+                    (r) => r.class_id === cls.id && r.is_validated
+                  ).length;
+                  return {
+                    cls,
+                    studentCount: clsStudents.length,
+                    subjectCount: clsSubjects.length,
+                    pct,
+                    validatedCount,
+                  };
+                });
+                const sortedClassRows = sortRowsBy(classRows, sortDir, (row) => {
+                  switch (sortKey) {
+                    case 'students':
+                      return row.studentCount;
+                    case 'subjects':
+                      return row.subjectCount;
+                    case 'completion':
+                      return row.pct;
+                    case 'validated':
+                      return row.validatedCount;
+                    case 'class_name':
+                    default:
+                      return row.cls.name;
+                  }
+                });
+                return (
+                  <table className="w-full text-sm text-left">
+                    <thead className="text-xs uppercase text-slate-500 bg-slate-50 border-b border-slate-200">
+                      <tr>
+                        <th className="py-2.5 px-3">
+                          <SortableHeader
+                            label="Kelas / Rombel"
+                            active={sortKey === 'class_name'}
+                            dir={sortDir}
+                            onClick={() => toggleSort('class_name')}
+                          />
+                        </th>
+                        <th className="py-2.5 px-3 text-center">
+                          <SortableHeader
+                            label="Santri Aktif"
+                            active={sortKey === 'students'}
+                            dir={sortDir}
+                            onClick={() => toggleSort('students')}
+                            className="mx-auto"
+                          />
+                        </th>
+                        <th className="py-2.5 px-3 text-center">
+                          <SortableHeader
+                            label="Mapel"
+                            active={sortKey === 'subjects'}
+                            dir={sortDir}
+                            onClick={() => toggleSort('subjects')}
+                            className="mx-auto"
+                          />
+                        </th>
+                        <th className="py-2.5 px-3 text-center">
+                          <SortableHeader
+                            label="Kelengkapan Nilai"
+                            active={sortKey === 'completion'}
+                            dir={sortDir}
+                            onClick={() => toggleSort('completion')}
+                            className="mx-auto"
+                          />
+                        </th>
+                        <th className="py-2.5 px-3 text-center">
+                          <SortableHeader
+                            label="Validasi"
+                            active={sortKey === 'validated'}
+                            dir={sortDir}
+                            onClick={() => toggleSort('validated')}
+                            className="mx-auto"
+                          />
+                        </th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {sortedClassRows.map(({ cls, studentCount, subjectCount, pct, validatedCount }) => (
+                        <tr key={cls.id} className="hover:bg-whi-soft/50">
+                          <td className="py-2.5 px-3 font-medium text-slate-800">{cls.name}</td>
+                          <td className="py-2.5 px-3 text-center">{studentCount}</td>
+                          <td className="py-2.5 px-3 text-center">{subjectCount}</td>
+                          <td className="py-2.5 px-3">
+                            <div className="flex items-center gap-2 justify-center">
+                              <div className="w-24 h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div
+                                  className="h-full bg-gradient-to-r from-[#1b7e3c] to-[#84d325] rounded-full transition-all duration-300"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                              <span className="text-xs text-slate-600 font-medium">{pct}%</span>
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-center text-xs text-slate-600">
+                            {validatedCount}/{studentCount}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+              })()}
             </div>
           )}
         </div>

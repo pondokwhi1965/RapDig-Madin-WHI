@@ -43,6 +43,8 @@ import {
   isCutOffLocked,
 } from '../../utils/cutoffHelper';
 import { classifyStudentsResidu } from '../../utils/validators';
+import { SortableHeader } from '../../components/shared/SortableHeader';
+import { sortRowsBy, useTableSort } from '../../hooks/useTableSort';
 import { isUnitApproverRole } from '../../utils/roleHelper';
 
 type GradeTab = 'grades' | 'targets' | 'homeroom' | 'decision';
@@ -59,6 +61,7 @@ interface TargetDraft {
   target_attendance_izin: number;
   target_attendance_alpa: number;
   target_discipline_note: string;
+  custom_target_values: Record<string, string>;
 }
 
 const DEFAULT_TARGET_DRAFT: TargetDraft = {
@@ -73,6 +76,7 @@ const DEFAULT_TARGET_DRAFT: TargetDraft = {
   target_attendance_izin: 0,
   target_attendance_alpa: 0,
   target_discipline_note: '',
+  custom_target_values: {},
 };
 
 export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => {
@@ -175,6 +179,11 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
 
   // Draft Tab 1: studentId -> { componentCode: number | null }
   const [scoreDrafts, setScoreDrafts] = useState<Record<string, Record<string, number | null>>>({});
+  const {
+    sortKey: gradeSortKey,
+    sortDir: gradeSortDir,
+    toggleSort: toggleGradeSort,
+  } = useTableSort<string>('full_name', 'asc');
 
   // Multi-subject export selection & import preview
   const [exportSubjectIds, setExportSubjectIds] = useState<string[]>([]);
@@ -268,6 +277,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
         target_attendance_izin: rec?.target_attendance_izin ?? 0,
         target_attendance_alpa: rec?.target_attendance_alpa ?? 0,
         target_discipline_note: rec?.target_discipline_note ?? '',
+        custom_target_values: { ...(rec?.custom_target_values ?? {}) },
       };
       nextNotes[st.id] = rec?.homeroom_note ?? '';
       nextDecisions[st.id] = rec?.promotion_decision ?? '';
@@ -635,6 +645,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           target_attendance_izin: existing?.target_attendance_izin ?? 0,
           target_attendance_alpa: existing?.target_attendance_alpa ?? 0,
           target_discipline_note: existing?.target_discipline_note ?? null,
+          custom_target_values: existing?.custom_target_values ?? {},
           homeroom_note: existing?.homeroom_note ?? null,
           promotion_decision: existing?.promotion_decision ?? null,
           is_validated: existing?.is_validated ?? false,
@@ -678,6 +689,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           target_attendance_izin: Math.max(0, Number(d.target_attendance_izin) || 0),
           target_attendance_alpa: Math.max(0, Number(d.target_attendance_alpa) || 0),
           target_discipline_note: d.target_discipline_note.trim() || null,
+          custom_target_values: d.custom_target_values ?? {},
         };
       },
       'UPDATE_TARGET_ASPECTS',
@@ -751,7 +763,10 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
       const byId = new Map(valid.map((r) => [r.studentId, r.payload!]));
       const merged = { ...targetDrafts };
       for (const [sid, p] of byId.entries()) {
-        merged[sid] = p;
+        merged[sid] = {
+          ...p,
+          custom_target_values: merged[sid]?.custom_target_values ?? {},
+        };
       }
       setTargetDrafts(merged);
       await upsertReportRecords(
@@ -1436,31 +1451,100 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                   {/* Tabel Input Manual Nilai */}
                   <div className="bg-white rounded-xl border border-emerald-100 shadow-xs overflow-hidden">
                     <div className="overflow-x-auto">
+                      {(() => {
+                        const sortedActiveStudents = sortRowsBy(
+                          filteredActiveStudents,
+                          gradeSortDir,
+                          (st) => {
+                            const draft = scoreDrafts[st.id] ?? {};
+                            if (gradeSortKey === 'nis') return st.nis;
+                            if (gradeSortKey === 'full_name') return st.full_name;
+                            if (gradeSortKey.startsWith('comp:')) {
+                              const code = gradeSortKey.slice(5);
+                              return draft[code] ?? null;
+                            }
+                            const finalScore = calculateFinalScore(
+                              draft,
+                              effectiveExamSettings.components,
+                              effectiveExamSettings.calculation_mode
+                            );
+                            if (gradeSortKey === 'final_score') return finalScore;
+                            const { predicate, description } = resolvePredicate(
+                              finalScore,
+                              effectiveExamSettings.predicate_rules
+                            );
+                            if (gradeSortKey === 'predicate') return predicate ?? '';
+                            if (gradeSortKey === 'note') return description ?? '';
+                            return st.full_name;
+                          }
+                        );
+                        return (
                       <table className="w-full text-sm text-left">
                         <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
                           <tr>
                             <th className="py-3 px-3 w-12">No</th>
-                            <th className="py-3 px-3 w-24">NIS</th>
-                            <th className="py-3 px-3 min-w-[180px]">Nama Santri</th>
+                            <th className="py-3 px-3 w-24">
+                              <SortableHeader
+                                label="NIS"
+                                active={gradeSortKey === 'nis'}
+                                dir={gradeSortDir}
+                                onClick={() => toggleGradeSort('nis')}
+                              />
+                            </th>
+                            <th className="py-3 px-3 min-w-[180px]">
+                              <SortableHeader
+                                label="Nama Santri"
+                                active={gradeSortKey === 'full_name'}
+                                dir={gradeSortDir}
+                                onClick={() => toggleGradeSort('full_name')}
+                              />
+                            </th>
                             {activeComponents.map((comp) => (
                               <th key={comp.code} className="py-3 px-3 text-center w-28">
-                                <div>{comp.label}</div>
-                                {effectiveExamSettings.calculation_mode === 'WEIGHTED' && (
-                                  <div className="text-[10px] font-normal text-whi-primary">
-                                    Bobot {comp.weight}%
-                                  </div>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => toggleGradeSort(`comp:${comp.code}`)}
+                                  className="w-full text-center hover:text-whi-dark cursor-pointer"
+                                >
+                                  <div>{comp.label}</div>
+                                  {effectiveExamSettings.calculation_mode === 'WEIGHTED' && (
+                                    <div className="text-[10px] font-normal text-whi-primary">
+                                      Bobot {comp.weight}%
+                                    </div>
+                                  )}
+                                </button>
                               </th>
                             ))}
                             <th className="py-3 px-3 text-center w-24 bg-whi-soft/60">
-                              Nilai Akhir
+                              <SortableHeader
+                                label="Nilai Akhir"
+                                active={gradeSortKey === 'final_score'}
+                                dir={gradeSortDir}
+                                onClick={() => toggleGradeSort('final_score')}
+                                className="mx-auto"
+                              />
                             </th>
-                            <th className="py-3 px-3 text-center w-20 bg-whi-soft/60">Predikat</th>
-                            <th className="py-3 px-3 min-w-[150px] bg-whi-soft/60">Keterangan</th>
+                            <th className="py-3 px-3 text-center w-20 bg-whi-soft/60">
+                              <SortableHeader
+                                label="Predikat"
+                                active={gradeSortKey === 'predicate'}
+                                dir={gradeSortDir}
+                                onClick={() => toggleGradeSort('predicate')}
+                                className="mx-auto"
+                              />
+                            </th>
+                            <th className="py-3 px-3 min-w-[150px] bg-whi-soft/60">
+                              <SortableHeader
+                                label="Keterangan"
+                                active={gradeSortKey === 'note'}
+                                dir={gradeSortDir}
+                                onClick={() => toggleGradeSort('note')}
+                              />
+                            </th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                          {filteredActiveStudents.length === 0 ? (
+                          {sortedActiveStudents.length === 0 ? (
                             <tr>
                               <td
                                 colSpan={5 + effectiveExamSettings.components.filter((c) => c.active).length}
@@ -1470,7 +1554,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                               </td>
                             </tr>
                           ) : (
-                            filteredActiveStudents.map((st, idx) => {
+                            sortedActiveStudents.map((st, idx) => {
                             const isResidu = residuIds.has(st.id);
                             const draft = scoreDrafts[st.id] ?? {};
                             const finalScore = calculateFinalScore(
@@ -1563,6 +1647,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                           )}
                         </tbody>
                       </table>
+                        );
+                      })()}
                     </div>
 
                     <div className="p-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60">
@@ -1834,7 +1920,27 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                               );
                             }
 
-                            return null;
+                            const customVal = d.custom_target_values?.[aspect.key] ?? '';
+                            return (
+                              <div
+                                key={aspect.key}
+                                className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2"
+                              >
+                                <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
+                                <input
+                                  type="text"
+                                  value={customVal}
+                                  onChange={(e) =>
+                                    updateField('custom_target_values', {
+                                      ...(d.custom_target_values ?? {}),
+                                      [aspect.key]: e.target.value,
+                                    })
+                                  }
+                                  placeholder={`Isi capaian / keterangan ${aspect.label}...`}
+                                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                />
+                              </div>
+                            );
                           })}
                       </div>
                     </div>

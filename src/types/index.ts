@@ -193,6 +193,7 @@ export interface StudentReportRecord extends BaseTimestamps {
   target_attendance_izin: number;
   target_attendance_alpa: number;
   target_discipline_note: string | null;
+  custom_target_values?: Record<string, string>;
   homeroom_note: string | null;
   promotion_decision: string | null;
   is_validated: boolean;

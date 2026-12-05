@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Award, X } from 'lucide-react';
 import type { Student, Subject, SubjectGrade } from '../../types';
 import { computeClassLedger, formatSubjectDisplayName } from '../../utils/gradeCalculator';
+import { SortableHeader } from './SortableHeader';
+import { sortRowsBy, useTableSort } from '../../hooks/useTableSort';
 
 interface ClassLedgerModalProps {
   open: boolean;
@@ -24,13 +26,29 @@ export const ClassLedgerModal: React.FC<ClassLedgerModalProps> = ({
   classSubjects,
   periodGrades,
 }) => {
+  const { sortKey, sortDir, toggleSort } = useTableSort<string>('rank', 'asc');
+  const activeSubjects = useMemo(
+    () => [...classSubjects].filter((s) => s.is_active).sort((a, b) => a.sort_order - b.sort_order),
+    [classSubjects]
+  );
+
+  const ledgerRows = useMemo(
+    () => computeClassLedger(activeStudents, activeSubjects, periodGrades),
+    [activeStudents, activeSubjects, periodGrades]
+  );
+  const sortedRows = useMemo(
+    () =>
+      sortRowsBy(ledgerRows, sortDir, (r) => {
+        if (sortKey === 'nis') return r.student.nis;
+        if (sortKey === 'full_name') return r.student.full_name;
+        if (sortKey === 'total_score') return r.total_score;
+        if (sortKey === 'average_score') return r.average_score;
+        if (sortKey.startsWith('sub:')) return r.scoresBySubjectId[sortKey.slice(4)] ?? -1;
+        return r.rank;
+      }),
+    [ledgerRows, sortKey, sortDir]
+  );
   if (!open) return null;
-
-  const activeSubjects = [...classSubjects]
-    .filter((s) => s.is_active)
-    .sort((a, b) => a.sort_order - b.sort_order);
-
-  const ledgerRows = computeClassLedger(activeStudents, activeSubjects, periodGrades);
   const classAvg =
     ledgerRows.length > 0
       ? (
@@ -68,10 +86,14 @@ export const ClassLedgerModal: React.FC<ClassLedgerModalProps> = ({
           <table className="w-full text-xs text-left border-collapse">
             <thead className="bg-slate-100 text-slate-600 uppercase sticky top-0">
               <tr>
-                <th className="py-2.5 px-3 border-b border-slate-200 text-center w-14">Rank</th>
-                <th className="py-2.5 px-3 border-b border-slate-200 w-24">NIS</th>
+                <th className="py-2.5 px-3 border-b border-slate-200 text-center w-14">
+                  <SortableHeader label="Rank" active={sortKey === 'rank'} dir={sortDir} onClick={() => toggleSort('rank')} />
+                </th>
+                <th className="py-2.5 px-3 border-b border-slate-200 w-24">
+                  <SortableHeader label="NIS" active={sortKey === 'nis'} dir={sortDir} onClick={() => toggleSort('nis')} />
+                </th>
                 <th className="py-2.5 px-3 border-b border-slate-200 min-w-[160px]">
-                  Nama Santri
+                  <SortableHeader label="Nama Santri" active={sortKey === 'full_name'} dir={sortDir} onClick={() => toggleSort('full_name')} />
                 </th>
                 {activeSubjects.map((sub) => (
                   <th
@@ -79,24 +101,30 @@ export const ClassLedgerModal: React.FC<ClassLedgerModalProps> = ({
                     className="py-2.5 px-2.5 border-b border-slate-200 text-center min-w-[80px]"
                     title={formatSubjectDisplayName(sub)}
                   >
-                    <div className="truncate max-w-[100px]">{sub.subject_name}</div>
-                    {sub.kitab_name && (
-                      <div className="text-[10px] font-normal text-slate-400 truncate max-w-[100px]">
-                        {sub.kitab_name}
-                      </div>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => toggleSort(`sub:${sub.id}`)}
+                      className="w-full text-center hover:text-whi-dark cursor-pointer"
+                    >
+                      <div className="truncate max-w-[100px] mx-auto">{sub.subject_name}</div>
+                      {sub.kitab_name && (
+                        <div className="text-[10px] font-normal text-slate-400 truncate max-w-[100px] mx-auto">
+                          {sub.kitab_name}
+                        </div>
+                      )}
+                    </button>
                   </th>
                 ))}
                 <th className="py-2.5 px-3 border-b border-slate-200 text-center bg-whi-soft font-bold">
-                  Total
+                  <SortableHeader label="Total" active={sortKey === 'total_score'} dir={sortDir} onClick={() => toggleSort('total_score')} />
                 </th>
                 <th className="py-2.5 px-3 border-b border-slate-200 text-center bg-whi-soft font-bold">
-                  Rata-Rata
+                  <SortableHeader label="Rata-Rata" active={sortKey === 'average_score'} dir={sortDir} onClick={() => toggleSort('average_score')} />
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {ledgerRows.map((row) => {
+              {sortedRows.map((row) => {
                 const isMine = row.student.id === highlightStudentId;
                 return (
                   <tr

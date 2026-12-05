@@ -402,7 +402,17 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                   );
                 }
 
-                return null;
+                const customVal = record?.custom_target_values?.[aspect.key]?.trim();
+                return (
+                  <tr key={aspect.key}>
+                    <td className="py-2 px-3 w-56 font-semibold bg-slate-50 text-slate-700">
+                      {aspect.label}
+                    </td>
+                    <td className="py-2 px-3 text-slate-800">
+                      <span className="font-semibold">{customVal || '—'}</span>
+                    </td>
+                  </tr>
+                );
               })}
             </tbody>
           </table>

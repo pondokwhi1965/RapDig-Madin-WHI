@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Activity, Filter, Search, User as UserIcon } from 'lucide-react';
 import { useAppData } from '../../../context/AppDataContext';
+import { SortableHeader } from '../../../components/shared/SortableHeader';
+import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
 
 export const ActivityLogPage: React.FC = () => {
   const { activityLogs, users } = useAppData();
@@ -8,6 +10,9 @@ export const ActivityLogPage: React.FC = () => {
   const [selectedUserFilter, setSelectedUserFilter] = useState<string>('ALL');
   const [selectedActionFilter, setSelectedActionFilter] = useState<string>('ALL');
   const [search, setSearch] = useState('');
+  const { sortKey, sortDir, toggleSort } = useTableSort<
+    'created_at' | 'actor_name' | 'action_type' | 'description'
+  >('created_at', 'desc');
 
   const distinctActions = useMemo(
     () => Array.from(new Set(activityLogs.map((l) => l.action_type))).sort(),
@@ -114,10 +119,18 @@ export const ActivityLogPage: React.FC = () => {
           <table className="w-full text-xs sm:text-sm text-left">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 sticky top-0">
               <tr>
-                <th className="py-2.5 px-3">Waktu</th>
-                <th className="py-2.5 px-3">Pengguna</th>
-                <th className="py-2.5 px-3">Aksi</th>
-                <th className="py-2.5 px-3">Keterangan</th>
+                <th className="py-2.5 px-3">
+                  <SortableHeader label="Waktu" active={sortKey === 'created_at'} dir={sortDir} onClick={() => toggleSort('created_at')} />
+                </th>
+                <th className="py-2.5 px-3">
+                  <SortableHeader label="Pengguna" active={sortKey === 'actor_name'} dir={sortDir} onClick={() => toggleSort('actor_name')} />
+                </th>
+                <th className="py-2.5 px-3">
+                  <SortableHeader label="Aksi" active={sortKey === 'action_type'} dir={sortDir} onClick={() => toggleSort('action_type')} />
+                </th>
+                <th className="py-2.5 px-3">
+                  <SortableHeader label="Keterangan" active={sortKey === 'description'} dir={sortDir} onClick={() => toggleSort('description')} />
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -128,7 +141,7 @@ export const ActivityLogPage: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredLogs.map((log) => (
+                sortRowsBy(filteredLogs, sortDir, (l) => l[sortKey]).map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50/70">
                     <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap font-mono text-xs">
                       {new Date(log.created_at).toLocaleString('id-ID')}

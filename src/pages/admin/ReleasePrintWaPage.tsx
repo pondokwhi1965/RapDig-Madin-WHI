@@ -28,6 +28,8 @@ import {
   buildWhatsappUrl,
 } from '../../utils/whatsappHelper';
 import { classifyStudentsResidu } from '../../utils/validators';
+import { SortableHeader } from '../../components/shared/SortableHeader';
+import { sortRowsBy, useTableSort } from '../../hooks/useTableSort';
 
 type ReleaseTab = 'status' | 'whatsapp' | 'print';
 
@@ -109,6 +111,16 @@ export const ReleasePrintWaPage: React.FC = () => {
   }, [selectedClassId, activeStudents, residuIds]);
 
   const currentClass = classes.find((c) => c.id === selectedClassId) ?? null;
+  const {
+    sortKey: statusSortKey,
+    sortDir: statusSortDir,
+    toggleSort: toggleStatusSort,
+  } = useTableSort<'nis' | 'full_name' | 'status'>('full_name', 'asc');
+  const {
+    sortKey: waSortKey,
+    sortDir: waSortDir,
+    toggleSort: toggleWaSort,
+  } = useTableSort<'nis' | 'full_name' | 'guardian_wa' | 'status' | 'wa_sent_at'>('full_name', 'asc');
   const activeStatuses = reportStatusMasters.filter((s) => s.is_active);
   const statusMap = new Map(reportStatusMasters.map((s) => [s.code, s]));
 
@@ -632,9 +644,30 @@ export const ReleasePrintWaPage: React.FC = () => {
               <table className="w-full text-sm text-left">
                 <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
                   <tr>
-                    <th className="py-2.5 px-3">NIS</th>
-                    <th className="py-2.5 px-3">Nama Santri</th>
-                    <th className="py-2.5 px-3">Status Tayang saat Ini</th>
+                    <th className="py-2.5 px-3">
+                      <SortableHeader
+                        label="NIS"
+                        active={statusSortKey === 'nis'}
+                        dir={statusSortDir}
+                        onClick={() => toggleStatusSort('nis')}
+                      />
+                    </th>
+                    <th className="py-2.5 px-3">
+                      <SortableHeader
+                        label="Nama Santri"
+                        active={statusSortKey === 'full_name'}
+                        dir={statusSortDir}
+                        onClick={() => toggleStatusSort('full_name')}
+                      />
+                    </th>
+                    <th className="py-2.5 px-3">
+                      <SortableHeader
+                        label="Status Tayang saat Ini"
+                        active={statusSortKey === 'status'}
+                        dir={statusSortDir}
+                        onClick={() => toggleStatusSort('status')}
+                      />
+                    </th>
                     <th className="py-2.5 px-3">Ubah Pengecualian Individu</th>
                   </tr>
                 </thead>
@@ -648,7 +681,20 @@ export const ReleasePrintWaPage: React.FC = () => {
                             s.nis.toLowerCase().includes(q)
                         )
                       : activeStudents;
-                    if (filteredStatusStudents.length === 0) {
+                    const sortedStatusStudents = sortRowsBy(
+                      filteredStatusStudents,
+                      statusSortDir,
+                      (st) => {
+                        if (statusSortKey === 'nis') return st.nis;
+                        if (statusSortKey === 'status') {
+                          const rec = getRecordForStudent(st.id);
+                          const code = rec?.release_status_code ?? 'TERBIT';
+                          return statusMap.get(code)?.title ?? code;
+                        }
+                        return st.full_name;
+                      }
+                    );
+                    if (sortedStatusStudents.length === 0) {
                       return (
                         <tr>
                           <td colSpan={4} className="py-6 text-center text-slate-500">
@@ -659,7 +705,7 @@ export const ReleasePrintWaPage: React.FC = () => {
                         </tr>
                       );
                     }
-                    return filteredStatusStudents.map((st) => {
+                    return sortedStatusStudents.map((st) => {
                       const rec = getRecordForStudent(st.id);
                       const isResidu = residuIds.has(st.id);
                       const currentCode = rec?.release_status_code ?? 'TERBIT';
@@ -968,16 +1014,61 @@ export const ReleasePrintWaPage: React.FC = () => {
               <table className="w-full text-sm text-left">
                 <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
                   <tr>
-                    <th className="py-2.5 px-3">NIS</th>
-                    <th className="py-2.5 px-3">Nama Santri</th>
-                    <th className="py-2.5 px-3">Nomor WA Wali</th>
-                    <th className="py-2.5 px-3">Status Rapor</th>
-                    <th className="py-2.5 px-3">Terakhir Dikirim</th>
+                    <th className="py-2.5 px-3">
+                      <SortableHeader
+                        label="NIS"
+                        active={waSortKey === 'nis'}
+                        dir={waSortDir}
+                        onClick={() => toggleWaSort('nis')}
+                      />
+                    </th>
+                    <th className="py-2.5 px-3">
+                      <SortableHeader
+                        label="Nama Santri"
+                        active={waSortKey === 'full_name'}
+                        dir={waSortDir}
+                        onClick={() => toggleWaSort('full_name')}
+                      />
+                    </th>
+                    <th className="py-2.5 px-3">
+                      <SortableHeader
+                        label="Nomor WA Wali"
+                        active={waSortKey === 'guardian_wa'}
+                        dir={waSortDir}
+                        onClick={() => toggleWaSort('guardian_wa')}
+                      />
+                    </th>
+                    <th className="py-2.5 px-3">
+                      <SortableHeader
+                        label="Status Rapor"
+                        active={waSortKey === 'status'}
+                        dir={waSortDir}
+                        onClick={() => toggleWaSort('status')}
+                      />
+                    </th>
+                    <th className="py-2.5 px-3">
+                      <SortableHeader
+                        label="Terakhir Dikirim"
+                        active={waSortKey === 'wa_sent_at'}
+                        dir={waSortDir}
+                        onClick={() => toggleWaSort('wa_sent_at')}
+                      />
+                    </th>
                     <th className="py-2.5 px-3 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {activeStudents.map((st) => {
+                  {sortRowsBy(activeStudents, waSortDir, (st) => {
+                    const rec = getRecordForStudent(st.id);
+                    if (waSortKey === 'nis') return st.nis;
+                    if (waSortKey === 'guardian_wa') return st.guardian_wa ?? '';
+                    if (waSortKey === 'status') {
+                      const code = rec?.release_status_code ?? 'TERBIT';
+                      return statusMap.get(code)?.title ?? code;
+                    }
+                    if (waSortKey === 'wa_sent_at') return rec?.wa_sent_at ?? '';
+                    return st.full_name;
+                  }).map((st) => {
                     const rec = getRecordForStudent(st.id);
                     const code = rec?.release_status_code ?? 'TERBIT';
                     const master = statusMap.get(code);

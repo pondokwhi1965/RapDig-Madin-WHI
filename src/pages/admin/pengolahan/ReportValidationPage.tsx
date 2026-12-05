@@ -6,6 +6,8 @@ import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
 import type { StudentReportRecord } from '../../../types';
 import { evaluateStudentReportCompleteness } from '../../../utils/reportValidationHelper';
+import { SortableHeader } from '../../../components/shared/SortableHeader';
+import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
 
 export const ReportValidationPage: React.FC = () => {
   const { canAccessClass } = useAuth();
@@ -20,6 +22,9 @@ export const ReportValidationPage: React.FC = () => {
   const [selectedClassId, setSelectedClassId] = useState('');
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const { sortKey, sortDir, toggleSort } = useTableSort<
+    'nis' | 'full_name' | 'grades' | 'targets' | 'homeroom' | 'decision' | 'completeness' | 'validated'
+  >('full_name', 'asc');
 
   useEffect(() => {
     if (visibleClasses.length > 0 && !visibleClasses.some((c) => c.id === selectedClassId)) {
@@ -228,16 +233,32 @@ export const ReportValidationPage: React.FC = () => {
           <table className="w-full text-sm text-left">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
               <tr>
-                <th className="py-3 px-3">NIS</th>
-                <th className="py-3 px-3">Nama Santri</th>
-                <th className="py-3 px-3 text-center">Nilai Mapel</th>
-                <th className="py-3 px-3 text-center">Target</th>
-                <th className="py-3 px-3 text-center">Catatan Wali</th>
+                <th className="py-3 px-3">
+                  <SortableHeader label="NIS" active={sortKey === 'nis'} dir={sortDir} onClick={() => toggleSort('nis')} />
+                </th>
+                <th className="py-3 px-3">
+                  <SortableHeader label="Nama Santri" active={sortKey === 'full_name'} dir={sortDir} onClick={() => toggleSort('full_name')} />
+                </th>
+                <th className="py-3 px-3 text-center">
+                  <SortableHeader label="Nilai Mapel" active={sortKey === 'grades'} dir={sortDir} onClick={() => toggleSort('grades')} />
+                </th>
+                <th className="py-3 px-3 text-center">
+                  <SortableHeader label="Target" active={sortKey === 'targets'} dir={sortDir} onClick={() => toggleSort('targets')} />
+                </th>
+                <th className="py-3 px-3 text-center">
+                  <SortableHeader label="Catatan Wali" active={sortKey === 'homeroom'} dir={sortDir} onClick={() => toggleSort('homeroom')} />
+                </th>
                 {activePeriod?.semester === '2' && (
-                  <th className="py-3 px-3 text-center">Kenaikan/Lulus</th>
+                  <th className="py-3 px-3 text-center">
+                    <SortableHeader label="Kenaikan/Lulus" active={sortKey === 'decision'} dir={sortDir} onClick={() => toggleSort('decision')} />
+                  </th>
                 )}
-                <th className="py-3 px-3">Kelengkapan</th>
-                <th className="py-3 px-3 text-right">Status Validasi</th>
+                <th className="py-3 px-3">
+                  <SortableHeader label="Kelengkapan" active={sortKey === 'completeness'} dir={sortDir} onClick={() => toggleSort('completeness')} />
+                </th>
+                <th className="py-3 px-3 text-right">
+                  <SortableHeader label="Status Validasi" active={sortKey === 'validated'} dir={sortDir} onClick={() => toggleSort('validated')} />
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -248,7 +269,16 @@ export const ReportValidationPage: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                evaluations.map((ev) => (
+                sortRowsBy(evaluations, sortDir, (ev) => {
+                  if (sortKey === 'nis') return ev.student.nis;
+                  if (sortKey === 'grades') return ev.filledSubjectsCount;
+                  if (sortKey === 'targets') return ev.hasTargetAspects ? 1 : 0;
+                  if (sortKey === 'homeroom') return ev.hasHomeroomNote ? 1 : 0;
+                  if (sortKey === 'decision') return ev.hasPromotionDecision ? 1 : 0;
+                  if (sortKey === 'completeness') return ev.isComplete ? 1 : 0;
+                  if (sortKey === 'validated') return ev.record?.is_validated ? 1 : 0;
+                  return ev.student.full_name;
+                }).map((ev) => (
                   <tr key={ev.student.id} className="hover:bg-whi-soft/30">
                     <td className="py-2.5 px-3 font-mono text-xs text-slate-600">
                       {ev.student.nis}

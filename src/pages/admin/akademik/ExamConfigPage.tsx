@@ -5,11 +5,17 @@ import {
   ArrowUp,
   Check,
   Info,
+  ListChecks,
   Plus,
+  RotateCcw,
   Settings2,
   Trash2,
 } from 'lucide-react';
-import { DEFAULT_EXAM_COMPONENTS, DEFAULT_PREDICATE_RULES } from '../../../constants';
+import {
+  DEFAULT_EXAM_COMPONENTS,
+  DEFAULT_PREDICATE_RULES,
+  DEFAULT_TARGET_ASPECTS_CONFIG,
+} from '../../../constants';
 import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
@@ -18,12 +24,13 @@ import type {
   ExamComponentConfig,
   PredicateRule,
   SubjectDisplayMode,
+  TargetAspectConfig,
 } from '../../../types';
 import { calculateFinalScore, resolvePredicate } from '../../../utils/gradeCalculator';
 
 export const ExamConfigPage: React.FC = () => {
   const { role } = useAuth();
-  const { activePeriod, allExamSettings, subjectGrades, refresh } = useAppData();
+  const { activePeriod, allExamSettings, subjectGrades, layoutSettings, refresh } = useAppData();
   const isSuperAdmin = role === 'SUPER_ADMIN';
 
   const currentPeriodSetting =
@@ -36,6 +43,10 @@ export const ExamConfigPage: React.FC = () => {
   const [subjectDisplayMode, setSubjectDisplayMode] = useState<SubjectDisplayMode>('BOTH');
   const [enableRedThreshold, setEnableRedThreshold] = useState(true);
   const [redThreshold, setRedThreshold] = useState<number>(50);
+  const [targetAspects, setTargetAspects] = useState<TargetAspectConfig[]>(
+    DEFAULT_TARGET_ASPECTS_CONFIG
+  );
+  const [newTargetLabel, setNewTargetLabel] = useState('');
 
   // Tambah komponen baru
   const [newCode, setNewCode] = useState('');
@@ -71,6 +82,51 @@ export const ExamConfigPage: React.FC = () => {
       setRedThreshold(fallback?.red_score_threshold ?? 50);
     }
   }, [currentPeriodSetting, allExamSettings, activePeriod?.id]);
+
+  useEffect(() => {
+    if (layoutSettings?.target_aspects_config) {
+      setTargetAspects(
+        [...layoutSettings.target_aspects_config].sort((a, b) => a.sort_order - b.sort_order)
+      );
+    }
+  }, [layoutSettings]);
+
+  const builtinTargetKeys = new Set(['kitab', 'hafalan', 'keamanan', 'kehadiran']);
+
+  const moveTargetAspect = (index: number, delta: -1 | 1) => {
+    if (!isSuperAdmin) return;
+    const nextIdx = index + delta;
+    if (nextIdx < 0 || nextIdx >= targetAspects.length) return;
+    const copy = [...targetAspects];
+    const [moved] = copy.splice(index, 1);
+    copy.splice(nextIdx, 0, moved);
+    setTargetAspects(copy.map((item, i) => ({ ...item, sort_order: i + 1 })));
+  };
+
+  const handleAddTargetAspect = () => {
+    if (!isSuperAdmin) return;
+    const label = newTargetLabel.trim();
+    if (!label) {
+      setError('Label Aspek Target baru wajib diisi.');
+      return;
+    }
+    const baseKey = label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'aspek';
+    let key = baseKey;
+    let suffix = 2;
+    while (targetAspects.some((a) => a.key === key)) {
+      key = `${baseKey}_${suffix}`;
+      suffix += 1;
+    }
+    setTargetAspects((prev) => [
+      ...prev,
+      { key, label, visible: true, sort_order: prev.length + 1 },
+    ]);
+    setNewTargetLabel('');
+    setError(null);
+  };
 
   const activeComponents = components.filter((c) => c.active);
   const totalActiveWeight = activeComponents.reduce((sum, c) => sum + (Number(c.weight) || 0), 0);
@@ -232,6 +288,20 @@ export const ExamConfigPage: React.FC = () => {
           show_components_in_transcript: showInTranscript,
           subject_display_mode: subjectDisplayMode,
           red_score_threshold: normalizedRedThreshold,
+        });
+      }
+
+      // Simpan susunan & label Aspek Target ke layoutSettings
+      if (layoutSettings) {
+        const normalizedTargets = targetAspects
+          .filter((t) => t.label.trim().length > 0)
+          .map((t, idx) => ({
+            ...t,
+            label: t.label.trim(),
+            sort_order: idx + 1,
+          }));
+        await dataRepository.update('layout_settings', layoutSettings.id, {
+          target_aspects_config: normalizedTargets,
         });
       }
 
@@ -678,6 +748,149 @@ export const ExamConfigPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+        </section>
+
+        {/* 4. Pengaturan Aspek Nilai Target (Bisa Ditambah) */}
+        <section className="bg-white rounded-xl border border-emerald-100 p-5 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 className="font-bold text-slate-900 flex items-center gap-2">
+                <ListChecks className="w-4 h-4 text-whi-primary" />
+                <span>4. Aspek Nilai Target Rapor</span>
+              </h2>
+              <p className="text-xs text-slate-500">
+                Tambah aspek target baru, atur urutan, tampilkan/sembunyikan, atau ubah label. Otomatis tampil di Input Aspek Target &amp; Transkrip Rapor.
+              </p>
+            </div>
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => setTargetAspects(DEFAULT_TARGET_ASPECTS_CONFIG)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Default</span>
+              </button>
+            )}
+          </div>
+
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                <tr>
+                  <th className="py-2.5 px-3 w-20">Urut</th>
+                  <th className="py-2.5 px-3 w-24">Tampilkan</th>
+                  <th className="py-2.5 px-3 w-36">Kode Aspek</th>
+                  <th className="py-2.5 px-3">Label Aspek Target</th>
+                  {isSuperAdmin && <th className="py-2.5 px-3 text-right w-16">Hapus</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {targetAspects.map((aspect, idx) => (
+                  <tr key={aspect.key} className={aspect.visible ? '' : 'opacity-60'}>
+                    <td className="py-2 px-3">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => moveTargetAspect(idx, -1)}
+                          disabled={!isSuperAdmin || idx === 0}
+                          className="p-1 rounded hover:bg-slate-100 disabled:opacity-30"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveTargetAspect(idx, 1)}
+                          disabled={!isSuperAdmin || idx === targetAspects.length - 1}
+                          className="p-1 rounded hover:bg-slate-100 disabled:opacity-30"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                    <td className="py-2 px-3">
+                      <input
+                        type="checkbox"
+                        checked={aspect.visible}
+                        disabled={!isSuperAdmin}
+                        onChange={(e) =>
+                          setTargetAspects((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, visible: e.target.checked } : item
+                            )
+                          )
+                        }
+                        className="w-4 h-4 accent-whi-primary"
+                      />
+                    </td>
+                    <td className="py-2 px-3 font-mono text-xs text-slate-500">{aspect.key}</td>
+                    <td className="py-2 px-3">
+                      <input
+                        type="text"
+                        value={aspect.label}
+                        disabled={!isSuperAdmin}
+                        onChange={(e) =>
+                          setTargetAspects((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, label: e.target.value } : item
+                            )
+                          )
+                        }
+                        className="w-full max-w-md rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-50"
+                      />
+                    </td>
+                    {isSuperAdmin && (
+                      <td className="py-2 px-3 text-right">
+                        {!builtinTargetKeys.has(aspect.key) ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTargetAspects((prev) =>
+                                prev
+                                  .filter((item) => item.key !== aspect.key)
+                                  .map((item, i) => ({ ...item, sort_order: i + 1 }))
+                              )
+                            }
+                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                            title="Hapus aspek custom"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-slate-400">Bawaan</span>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {isSuperAdmin && (
+            <div className="pt-2 flex flex-col sm:flex-row gap-2 sm:items-end">
+              <div className="flex-1">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Tambah Aspek Nilai Target Baru
+                </label>
+                <input
+                  type="text"
+                  value={newTargetLabel}
+                  onChange={(e) => setNewTargetLabel(e.target.value)}
+                  placeholder="Misal: Tahfidz Juz 30 / Sholat Berjamaah / Akhlak"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleAddTargetAspect}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-whi-soft hover:bg-emerald-100 text-whi-dark border border-emerald-200 text-xs font-semibold"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Tambah Aspek Target</span>
+              </button>
+            </div>
+          )}
         </section>
 
         {/* Batas Nilai Merah (Custom KKM) */}

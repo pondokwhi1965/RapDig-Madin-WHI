@@ -11,7 +11,6 @@ import {
   ExternalLink,
   Image as ImageIcon,
   Italic,
-  ListChecks,
   Palette,
   Plus,
   QrCode,
@@ -23,7 +22,6 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_IDENTITY_FIELDS_CONFIG,
-  DEFAULT_TARGET_ASPECTS_CONFIG,
 } from '../../../constants';
 import {
   DEFAULT_REPORT_TYPOGRAPHY,
@@ -45,10 +43,9 @@ import type {
   ReportDesignTheme,
   ReportFontFamily,
   ReportTypographyConfig,
-  TargetAspectConfig,
 } from '../../../types';
 
-type LayoutTab = 'visual' | 'qr' | 'identity' | 'targets' | 'typography';
+type LayoutTab = 'visual' | 'qr' | 'identity' | 'typography';
 
 function sanitizeSlug(raw: string): string {
   return raw
@@ -109,12 +106,7 @@ export const LayoutSettingPage: React.FC = () => {
     DEFAULT_IDENTITY_FIELDS_CONFIG
   );
 
-  // Tab 4: Target aspects config
-  const [targetAspects, setTargetAspects] = useState<TargetAspectConfig[]>(
-    DEFAULT_TARGET_ASPECTS_CONFIG
-  );
-
-  // Tab 5: Report Typography config
+  // Tab 4: Report Typography config
   const [reportTypography, setReportTypography] = useState<ReportTypographyConfig>(
     DEFAULT_REPORT_TYPOGRAPHY
   );
@@ -142,11 +134,6 @@ export const LayoutSettingPage: React.FC = () => {
       setShowClassLedger(layoutSettings.show_class_ledger_in_portal);
       setIdentityFields(
         [...layoutSettings.identity_fields_config].sort(
-          (a, b) => a.sort_order - b.sort_order
-        )
-      );
-      setTargetAspects(
-        [...layoutSettings.target_aspects_config].sort(
           (a, b) => a.sort_order - b.sort_order
         )
       );
@@ -388,16 +375,6 @@ export const LayoutSettingPage: React.FC = () => {
     setIdentityFields(copy.map((item, i) => ({ ...item, sort_order: i + 1 })));
   };
 
-  const moveTargetAspect = (idx: number, dir: -1 | 1) => {
-    const target = idx + dir;
-    if (target < 0 || target >= targetAspects.length) return;
-    const copy = [...targetAspects];
-    const tmp = copy[idx];
-    copy[idx] = copy[target];
-    copy[target] = tmp;
-    setTargetAspects(copy.map((item, i) => ({ ...item, sort_order: i + 1 })));
-  };
-
   const handleSaveIdentityConfig = async () => {
     if (!layoutSettings) return;
     setSaving(true);
@@ -411,25 +388,6 @@ export const LayoutSettingPage: React.FC = () => {
         'Memperbarui susunan & visibilitas kolom Identitas Peserta Didik.'
       );
       setSuccessMsg('Konfigurasi kolom Identitas Peserta Didik berhasil disimpan.');
-      await refresh();
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveTargetConfig = async () => {
-    if (!layoutSettings) return;
-    setSaving(true);
-    setSuccessMsg(null);
-    try {
-      await dataRepository.update('layout_settings', layoutSettings.id, {
-        target_aspects_config: targetAspects,
-      });
-      await dataRepository.logActivity(
-        'UPDATE_LAYOUT',
-        'Memperbarui susunan & label Aspek Nilai Target.'
-      );
-      setSuccessMsg('Susunan Aspek Nilai Target berhasil disimpan.');
       await refresh();
     } finally {
       setSaving(false);
@@ -502,19 +460,6 @@ export const LayoutSettingPage: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => setActiveTab('targets')}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
-            activeTab === 'targets'
-              ? 'bg-whi-primary text-white shadow-xs'
-              : 'bg-white text-slate-600 border border-slate-200 hover:bg-whi-soft'
-          }`}
-        >
-          <ListChecks className="w-4 h-4" />
-          <span>4. Susunan Aspek Target</span>
-        </button>
-
-        <button
-          type="button"
           onClick={() => setActiveTab('typography')}
           className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
             activeTab === 'typography'
@@ -523,7 +468,7 @@ export const LayoutSettingPage: React.FC = () => {
           }`}
         >
           <Type className="w-4 h-4" />
-          <span>5. Tipografi & Teks Rapor</span>
+          <span>4. Tipografi & Teks Rapor</span>
         </button>
       </div>
 
@@ -1274,109 +1219,7 @@ export const LayoutSettingPage: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 4: SUSUNAN ASPEK NILAI TARGET */}
-      {activeTab === 'targets' && (
-        <div className="bg-white rounded-xl border border-emerald-100 p-5 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div>
-              <h2 className="font-bold text-slate-900">Pengaturan Susunan Aspek Nilai Target</h2>
-              <p className="text-xs text-slate-500">
-                Urutan dan label di sini otomatis menyeragamkan tampilan Form Input Kelas dan Lembar Cetak Rapor.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setTargetAspects(DEFAULT_TARGET_ASPECTS_CONFIG)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Default</span>
-            </button>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                <tr>
-                  <th className="py-2.5 px-3 w-24">Urut</th>
-                  <th className="py-2.5 px-3 w-24">Tampilkan</th>
-                  <th className="py-2.5 px-3 w-36">Kode Aspek</th>
-                  <th className="py-2.5 px-3">Label Aspek Target</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {targetAspects.map((aspect, idx) => (
-                  <tr key={aspect.key} className={aspect.visible ? '' : 'opacity-60'}>
-                    <td className="py-2 px-3">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => moveTargetAspect(idx, -1)}
-                          disabled={idx === 0}
-                          className="p-1 rounded hover:bg-slate-100 disabled:opacity-30"
-                        >
-                          <ArrowUp className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => moveTargetAspect(idx, 1)}
-                          disabled={idx === targetAspects.length - 1}
-                          className="p-1 rounded hover:bg-slate-100 disabled:opacity-30"
-                        >
-                          <ArrowDown className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                    <td className="py-2 px-3">
-                      <input
-                        type="checkbox"
-                        checked={aspect.visible}
-                        onChange={(e) =>
-                          setTargetAspects((prev) =>
-                            prev.map((item, i) =>
-                              i === idx ? { ...item, visible: e.target.checked } : item
-                            )
-                          )
-                        }
-                        className="w-4 h-4 accent-whi-primary"
-                      />
-                    </td>
-                    <td className="py-2 px-3 font-mono text-xs text-slate-500">{aspect.key}</td>
-                    <td className="py-2 px-3">
-                      <input
-                        type="text"
-                        value={aspect.label}
-                        onChange={(e) =>
-                          setTargetAspects((prev) =>
-                            prev.map((item, i) =>
-                              i === idx ? { ...item, label: e.target.value } : item
-                            )
-                          )
-                        }
-                        className="w-full max-w-md rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex justify-end pt-2">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleSaveTargetConfig}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-sm font-semibold disabled:opacity-60"
-            >
-              <Check className="w-4 h-4" />
-              <span>{saving ? 'Menyimpan...' : 'Simpan Susunan Aspek Target'}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 5: TIPOGRAFI & UKURAN TEKS RAPOR */}
+      {/* TAB 4: TIPOGRAFI & UKURAN TEKS RAPOR */}
       {activeTab === 'typography' && (
         <div className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-white rounded-xl border border-emerald-100 p-4">

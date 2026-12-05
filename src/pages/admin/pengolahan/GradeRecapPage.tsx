@@ -5,6 +5,8 @@ import { BarChart3, CheckCircle2, Filter, AlertTriangle, Download, Printer } fro
 import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { computeClassLedger, formatSubjectDisplayName } from '../../../utils/gradeCalculator';
+import { SortableHeader } from '../../../components/shared/SortableHeader';
+import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
 
 export const GradeRecapPage: React.FC = () => {
   const { canAccessClass } = useAuth();
@@ -18,6 +20,7 @@ export const GradeRecapPage: React.FC = () => {
 
   const [selectedClassId, setSelectedClassId] = useState<string>('');
   const [onlyIncomplete, setOnlyIncomplete] = useState(false);
+  const { sortKey, sortDir, toggleSort } = useTableSort<string>('rank', 'asc');
 
   useEffect(() => {
     if (visibleClasses.length > 0 && !visibleClasses.some((c) => c.id === selectedClassId)) {
@@ -54,9 +57,23 @@ export const GradeRecapPage: React.FC = () => {
     [activeStudents, classSubjects, periodClassGrades]
   );
 
-  const displayedRows = onlyIncomplete
-    ? ledgerRows.filter((row) => row.filled_count < classSubjects.length)
-    : ledgerRows;
+  const displayedRows = useMemo(() => {
+    const base = onlyIncomplete
+      ? ledgerRows.filter((row) => row.filled_count < classSubjects.length)
+      : ledgerRows;
+    return sortRowsBy(base, sortDir, (row) => {
+      if (sortKey === 'nis') return row.student.nis;
+      if (sortKey === 'full_name') return row.student.full_name;
+      if (sortKey === 'total_score') return row.total_score;
+      if (sortKey === 'average_score') return row.average_score;
+      if (sortKey === 'status') return row.filled_count;
+      if (sortKey.startsWith('sub:')) {
+        const sid = sortKey.slice(4);
+        return row.scoresBySubjectId[sid] ?? -1;
+      }
+      return row.rank;
+    });
+  }, [ledgerRows, onlyIncomplete, classSubjects.length, sortKey, sortDir]);
 
   const selectedClass = visibleClasses.find((c) => c.id === selectedClassId) ?? null;
 
@@ -275,24 +292,43 @@ export const GradeRecapPage: React.FC = () => {
           <table className="w-full text-xs sm:text-sm text-left">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
               <tr>
-                <th className="py-3 px-3 w-14 text-center">Rank</th>
-                <th className="py-3 px-3 w-24">NIS</th>
-                <th className="py-3 px-3 min-w-[170px]">Nama Santri</th>
+                <th className="py-3 px-3 w-14 text-center">
+                  <SortableHeader label="Rank" active={sortKey === 'rank'} dir={sortDir} onClick={() => toggleSort('rank')} />
+                </th>
+                <th className="py-3 px-3 w-24">
+                  <SortableHeader label="NIS" active={sortKey === 'nis'} dir={sortDir} onClick={() => toggleSort('nis')} />
+                </th>
+                <th className="py-3 px-3 min-w-[170px]">
+                  <SortableHeader label="Nama Santri" active={sortKey === 'full_name'} dir={sortDir} onClick={() => toggleSort('full_name')} />
+                </th>
                 {classSubjects.map((sub) => (
                   <th key={sub.id} className="py-3 px-2.5 text-center min-w-[90px]">
-                    <div className="truncate max-w-[110px]" title={formatSubjectDisplayName(sub)}>
-                      {sub.subject_name}
-                    </div>
-                    {sub.kitab_name && (
-                      <div className="text-[10px] font-normal text-slate-400 truncate max-w-[110px]">
-                        {sub.kitab_name}
+                    <button
+                      type="button"
+                      onClick={() => toggleSort(`sub:${sub.id}`)}
+                      className="w-full text-center hover:text-whi-dark cursor-pointer"
+                      title={`Urutkan ${formatSubjectDisplayName(sub)}`}
+                    >
+                      <div className="truncate max-w-[110px] mx-auto">
+                        {sub.subject_name}
                       </div>
-                    )}
+                      {sub.kitab_name && (
+                        <div className="text-[10px] font-normal text-slate-400 truncate max-w-[110px] mx-auto">
+                          {sub.kitab_name}
+                        </div>
+                      )}
+                    </button>
                   </th>
                 ))}
-                <th className="py-3 px-3 text-center bg-whi-soft/70 font-bold">Total</th>
-                <th className="py-3 px-3 text-center bg-whi-soft/70 font-bold">Rata-Rata</th>
-                <th className="py-3 px-3 text-center">Status</th>
+                <th className="py-3 px-3 text-center bg-whi-soft/70 font-bold">
+                  <SortableHeader label="Total" active={sortKey === 'total_score'} dir={sortDir} onClick={() => toggleSort('total_score')} />
+                </th>
+                <th className="py-3 px-3 text-center bg-whi-soft/70 font-bold">
+                  <SortableHeader label="Rata-Rata" active={sortKey === 'average_score'} dir={sortDir} onClick={() => toggleSort('average_score')} />
+                </th>
+                <th className="py-3 px-3 text-center">
+                  <SortableHeader label="Status" active={sortKey === 'status'} dir={sortDir} onClick={() => toggleSort('status')} />
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

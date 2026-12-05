@@ -116,7 +116,12 @@ export const ApprovalRequestsPage: React.FC = () => {
   };
 
   const handleReject = async (req: ApprovalRequest) => {
-    if (!canApprove) return;
+    const isSuperAdminOnlyReq =
+      req.request_type === 'PARENT_DATA_CORRECTION' ||
+      req.request_type === 'ROLE_CHANGE_REQUEST' ||
+      req.request_type === 'SUSPICIOUS_ACTIVITY_REPORT' ||
+      req.request_type === 'PASSWORD_RESET_REQUEST';
+    if (isSuperAdminOnlyReq ? role !== 'SUPER_ADMIN' : !canApprove) return;
     setBusyId(req.id);
     setError(null);
     setFeedback(null);
@@ -281,9 +286,23 @@ export const ApprovalRequestsPage: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {(req.request_type === 'PARENT_DATA_CORRECTION'
+                {req.request_type === 'PASSWORD_RESET_REQUEST' &&
+                  role === 'SUPER_ADMIN' &&
+                  req.status === 'PENDING' && (
+                    <a
+                      href="#/admin/pengaturan/pengguna"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold"
+                    >
+                      <span>Proses di Manajemen Pengguna</span>
+                    </a>
+                  )}
+                {(req.request_type === 'PARENT_DATA_CORRECTION' ||
+                req.request_type === 'ROLE_CHANGE_REQUEST' ||
+                req.request_type === 'SUSPICIOUS_ACTIVITY_REPORT'
                   ? role === 'SUPER_ADMIN'
-                  : canApprove) &&
+                  : req.request_type === 'PASSWORD_RESET_REQUEST'
+                    ? false
+                    : canApprove) &&
                   req.status === 'PENDING' && (
                     <>
                       <button

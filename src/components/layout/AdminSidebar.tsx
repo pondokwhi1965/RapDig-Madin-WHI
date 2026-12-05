@@ -35,11 +35,21 @@ interface AdminSidebarProps {
 }
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseMobile }) => {
-  const { role, canAccessClass } = useAuth();
+  const { user, role, canAccessClass } = useAuth();
   const { classes, appSettings, approvalRequests } = useAppData();
-  const pendingApprovalCount = approvalRequests.filter(
-    (r) => r.status === 'PENDING' && canAccessClass(r.class_id)
-  ).length;
+  const pendingApprovalCount = approvalRequests.filter((r) => {
+    if (r.status !== 'PENDING') return false;
+    if (
+      r.request_type === 'ROLE_CHANGE_REQUEST' ||
+      r.request_type === 'SUSPICIOUS_ACTIVITY_REPORT' ||
+      r.request_type === 'PASSWORD_RESET_REQUEST'
+    ) {
+      return role === 'SUPER_ADMIN';
+    }
+    if (!canAccessClass(r.class_id)) return false;
+    if (role === 'ADMIN_CLASS' && r.requested_by_user_id !== user?.id) return false;
+    return true;
+  }).length;
   const location = useLocation();
   const [masterMenuOpen, setMasterMenuOpen] = useState(true);
   const [openMenus, setOpenMenus] = useState<{

@@ -3,7 +3,7 @@ import { CheckCircle2, ClipboardCheck, Clock, Trash2, XCircle } from 'lucide-rea
 import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
-import type { ApprovalRequest, Student, SubjectGrade } from '../../../types';
+import type { ApprovalRequest, Student, SubjectGrade, UserRole } from '../../../types';
 import { isUnitApproverRole } from '../../../utils/roleHelper';
 
 export const ApprovalRequestsPage: React.FC = () => {
@@ -21,6 +21,14 @@ export const ApprovalRequestsPage: React.FC = () => {
   const scopedRequests = useMemo(
     () =>
       approvalRequests.filter((req) => {
+        if (
+          req.request_type === 'ROLE_CHANGE_REQUEST' ||
+          req.request_type === 'SUSPICIOUS_ACTIVITY_REPORT' ||
+          req.request_type === 'PASSWORD_RESET_REQUEST'
+        ) {
+          if (role === 'SUPER_ADMIN') return true;
+          return req.requested_by_user_id === user?.id;
+        }
         if (!canAccessClass(req.class_id)) return false;
         if (role === 'ADMIN_CLASS' && req.requested_by_user_id !== user?.id) {
           return false;
@@ -41,15 +49,22 @@ export const ApprovalRequestsPage: React.FC = () => {
   const pendingCount = scopedRequests.filter((r) => r.status === 'PENDING').length;
 
   const handleApprove = async (req: ApprovalRequest) => {
-    if (!canApprove) return;
+    const isSystemRequest =
+      req.request_type === 'ROLE_CHANGE_REQUEST' ||
+      req.request_type === 'SUSPICIOUS_ACTIVITY_REPORT' ||
+      req.request_type === 'PASSWORD_RESET_REQUEST';
+    if (isSystemRequest ? role !== 'SUPER_ADMIN' : !canApprove) return;
     setBusyId(req.id);
     setError(null);
     setFeedback(null);
     try {
-      const parsed = JSON.parse(req.payload_json) as {
+      const parsed = JSON.parse(req.payload_json || '{}') as {
         studentId?: string;
         patch?: Partial<Student>;
         items?: Array<Partial<SubjectGrade>>;
+        userId?: string;
+        requestedRole?: UserRole;
+        requestedClassIds?: string[];
       };
 
       if (
@@ -67,6 +82,16 @@ export const ApprovalRequestsPage: React.FC = () => {
             ex.student_id === inc.student_id &&
             ex.subject_id === inc.subject_id
         );
+      } else if (
+        req.request_type === 'ROLE_CHANGE_REQUEST' &&
+        parsed.userId &&
+        parsed.requestedRole
+      ) {
+        await dataRepository.update('users', parsed.userId, {
+          role: parsed.requestedRole,
+          assigned_class_ids:
+            parsed.requestedRole === 'ADMIN_CLASS' ? (parsed.requestedClassIds ?? []) : [],
+        });
       }
 
       await dataRepository.update('approval_requests', req.id, {
@@ -210,11 +235,19 @@ export const ApprovalRequestsPage: React.FC = () => {
                         ? 'Ubah Data Santri'
                         : req.request_type === 'PARENT_DATA_CORRECTION'
                           ? 'Pengajuan Perbaikan Data'
-                          : 'Ubah Nilai Terkunci'}
+                          : req.request_type === 'ROLE_CHANGE_REQUEST'
+                            ? 'Ajukan Ganti Role'
+                            : req.request_type === 'SUSPICIOUS_ACTIVITY_REPORT'
+                              ? 'Laporan Aktivitas (Ini Bukan Saya)'
+                              : req.request_type === 'PASSWORD_RESET_REQUEST'
+                                ? 'Permintaan Reset Password'
+                                : 'Ubah Nilai Terkunci'}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">
-                    {classNameMap.get(req.class_id) ?? req.class_id}
-                  </span>
+                  {req.class_id && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">
+                      {classNameMap.get(req.class_id) ?? req.class_id}
+                    </span>
+                  )}
                   {req.status === 'PENDING' && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
                       <Clock className="w-3 h-3" /> Menunggu Persetujuan

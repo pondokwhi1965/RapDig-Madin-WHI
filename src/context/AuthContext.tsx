@@ -17,6 +17,7 @@ interface AuthContextValue {
     securityCapture?: LoginSecurityCaptureResult | null
   ) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
+  refreshUser: () => Promise<void>;
   canAccessClass: (classId: string) => boolean;
 }
 
@@ -142,6 +143,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
   }, [user]);
 
+  const refreshUser = useCallback(async () => {
+    const savedUserId = user?.id ?? sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!savedUserId) return;
+    const found = await dataRepository.get('users', savedUserId);
+    if (found && found.is_active) {
+      dataRepository.setActor(found);
+      setUser(found);
+      const clsList = await dataRepository.list('classes');
+      setClassesCache(clsList);
+    }
+  }, [user?.id]);
+
   const canAccessClass = useCallback(
     (classId: string) => {
       if (!user) return false;
@@ -160,6 +173,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         login,
         logout,
+        refreshUser,
         canAccessClass,
       }}
     >

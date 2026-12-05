@@ -21,6 +21,7 @@ import {
   Settings,
   Settings2,
   ShieldCheck,
+  User as UserIcon,
   UsersRound,
   X,
 } from 'lucide-react';
@@ -291,6 +292,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
             </NavLink>
           </div>
         )}
+
+        {/* Akun Saya (paling bawah untuk semua pengguna) */}
+        <div className="pt-2 border-t border-white/10 mt-2">
+          <NavLink to="/admin/akun-saya" className={linkClass} onClick={onCloseMobile}>
+            <UserIcon className="w-4 h-4 shrink-0" />
+            <span>Akun Saya</span>
+          </NavLink>
+        </div>
       </nav>
     </div>
   );

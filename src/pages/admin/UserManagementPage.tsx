@@ -61,6 +61,7 @@ export const UserManagementPage: React.FC = () => {
   const [loginMaxAttempts, setLoginMaxAttempts] = useState<number>(3);
   const [loginLockSeconds, setLoginLockSeconds] = useState<number>(60);
   const [idleLogoutMinutes, setIdleLogoutMinutes] = useState<number>(30);
+  const [loginHistoryRetentionDays, setLoginHistoryRetentionDays] = useState<number>(0);
   const [loginRequireCapture, setLoginRequireCapture] = useState<boolean>(false);
   const [savingSecurity, setSavingSecurity] = useState(false);
 
@@ -78,6 +79,7 @@ export const UserManagementPage: React.FC = () => {
     setLoginMaxAttempts(appSettings?.login_max_attempts ?? 3);
     setLoginLockSeconds(appSettings?.login_lock_seconds ?? 60);
     setIdleLogoutMinutes(appSettings?.idle_logout_minutes ?? 30);
+    setLoginHistoryRetentionDays(appSettings?.login_history_retention_days ?? 0);
     setLoginRequireCapture(Boolean(appSettings?.login_require_security_capture));
   }, [appSettings]);
 
@@ -92,6 +94,16 @@ export const UserManagementPage: React.FC = () => {
     () => resetRequests.filter((r) => r.status === 'PENDING'),
     [resetRequests]
   );
+
+  const pendingResetByUserId = React.useMemo(() => {
+    const map = new Map<string, ApprovalRequest>();
+    for (const r of pendingResetRequests) {
+      if (r.requested_by_user_id && !map.has(r.requested_by_user_id)) {
+        map.set(r.requested_by_user_id, r);
+      }
+    }
+    return map;
+  }, [pendingResetRequests]);
 
   const securityLogs = React.useMemo(
     () =>
@@ -267,12 +279,17 @@ export const UserManagementPage: React.FC = () => {
     const safeIdleMinutes = Number.isFinite(parsedIdle)
       ? Math.min(1440, Math.max(0, Math.floor(parsedIdle)))
       : 30;
+    const parsedRetention = Number(loginHistoryRetentionDays);
+    const safeRetentionDays = Number.isFinite(parsedRetention)
+      ? Math.min(365, Math.max(0, Math.floor(parsedRetention)))
+      : 0;
     setSavingSecurity(true);
     try {
       const payload = {
         login_max_attempts: safeMaxAttempts,
         login_lock_seconds: safeLockSeconds,
         idle_logout_minutes: safeIdleMinutes,
+        login_history_retention_days: safeRetentionDays,
         login_require_security_capture: loginRequireCapture,
       };
       if (appSettings?.id) {
@@ -289,7 +306,7 @@ export const UserManagementPage: React.FC = () => {
       }
       await dataRepository.logActivity(
         'UPDATE_LOGIN_SECURITY',
-        `Mengubah keamanan login: maks ${safeMaxAttempts}x salah, tunggu ${safeLockSeconds} detik, auto-logout idle ${safeIdleMinutes > 0 ? `${safeIdleMinutes} menit` : 'NONAKTIF'}, deteksi lokasi & kamera ${loginRequireCapture ? 'AKTIF' : 'NONAKTIF'}.`
+        `Mengubah keamanan login: maks ${safeMaxAttempts}x salah, tunggu ${safeLockSeconds} detik, auto-logout idle ${safeIdleMinutes > 0 ? `${safeIdleMinutes} menit` : 'NONAKTIF'}, auto-hapus riwayat login ${safeRetentionDays > 0 ? `${safeRetentionDays} hari` : 'NONAKTIF'}, deteksi lokasi & kamera ${loginRequireCapture ? 'AKTIF' : 'NONAKTIF'}.`
       );
       await refresh();
       setSuccessMsg('Pengaturan keamanan login berhasil disimpan.');
@@ -347,6 +364,7 @@ export const UserManagementPage: React.FC = () => {
       await dataRepository.update('users', targetUser.id, {
         password_hash: passwordHash,
         plain_password: newResetPass.trim(),
+        must_change_password: true,
       });
       await dataRepository.update('approval_requests', resetTargetReq.id, {
         status: 'APPROVED',
@@ -689,10 +707,24 @@ export const UserManagementPage: React.FC = () => {
               {sortedUsers.map((u) => {
                 const isRevealed = Boolean(revealedPassIds[u.id]);
                 const hasPlain = Boolean(u.plain_password);
+                const pendingReset = pendingResetByUserId.get(u.id);
                 return (
                   <tr key={u.id} className="hover:bg-whi-soft/40">
                     <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-800">
-                      {u.username}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span>{u.username}</span>
+                        {pendingReset && (
+                          <button
+                            type="button"
+                            onClick={() => openResetPasswordModal(pendingReset)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200"
+                            title="Klik untuk membuat password baru"
+                          >
+                            <KeyRound className="w-3 h-3" />
+                            <span>Minta Reset</span>
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 px-4 font-semibold text-slate-900">{u.full_name}</td>
                     <td className="py-3 px-4">
@@ -772,7 +804,18 @@ export const UserManagementPage: React.FC = () => {
                         {u.is_active ? 'Aktif' : 'Nonaktif'}
                       </button>
                     </td>
-                    <td className="py-3 px-4 text-right space-x-1">
+                    <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+                      {pendingReset && (
+                        <button
+                          type="button"
+                          onClick={() => openResetPasswordModal(pendingReset)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-semibold mr-1"
+                          title="Buat Password Baru (Minta Reset)"
+                        >
+                          <KeyRound className="w-3 h-3" />
+                          <span>Reset</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => openEditForm(u)}
@@ -871,6 +914,50 @@ export const UserManagementPage: React.FC = () => {
                     ? `Jika tidak ada aktivitas selama ${idleLogoutMinutes} menit, akun otomatis logout. Isi 0 untuk menonaktifkan.`
                     : 'Auto-logout saat idle sedang dinonaktifkan (0 menit).'}
                 </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-800">
+                    Auto-Hapus Riwayat Login Admin Setiap (Hari)
+                  </label>
+                  <p className="text-[11px] text-slate-500">
+                    Riwayat login yang lebih lama dari jumlah hari ini akan dihapus otomatis agar database tetap ringan. Isi 0 untuk menonaktifkan.
+                  </p>
+                </div>
+                <input
+                  type="number"
+                  min={0}
+                  max={365}
+                  value={loginHistoryRetentionDays}
+                  onChange={(e) => setLoginHistoryRetentionDays(Number(e.target.value))}
+                  className="w-28 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-center"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: 'Nonaktif', days: 0 },
+                  { label: '1 Hari', days: 1 },
+                  { label: '3 Hari', days: 3 },
+                  { label: '7 Hari', days: 7 },
+                  { label: '14 Hari', days: 14 },
+                  { label: '30 Hari', days: 30 },
+                ].map((opt) => (
+                  <button
+                    key={opt.days}
+                    type="button"
+                    onClick={() => setLoginHistoryRetentionDays(opt.days)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                      loginHistoryRetentionDays === opt.days
+                        ? 'bg-whi-primary text-white border-whi-primary'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
             </div>
 

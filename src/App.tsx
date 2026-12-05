@@ -42,6 +42,9 @@ const SubjectMasterPage = lazy(() =>
 const UserManagementPage = lazy(() =>
   import('./pages/admin/UserManagementPage').then((m) => ({ default: m.UserManagementPage }))
 );
+const MyAccountPage = lazy(() =>
+  import('./pages/admin/MyAccountPage').then((m) => ({ default: m.MyAccountPage }))
+);
 const ExamConfigPage = lazy(() =>
   import('./pages/admin/akademik/ExamConfigPage').then((m) => ({ default: m.ExamConfigPage }))
 );
@@ -271,6 +274,7 @@ export const App: React.FC = () => {
                     </RequireSuperAdmin>
                   }
                 />
+                <Route path="akun-saya" element={<MyAccountPage />} />
               </Route>
 
               <Route path="*" element={<Navigate to="/" replace />} />

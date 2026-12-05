@@ -43,6 +43,7 @@ export interface User extends BaseTimestamps {
   role: UserRole;
   assigned_class_ids: string[] | null;
   is_active: boolean;
+  must_change_password?: boolean;
 }
 
 export interface ClassRoom extends BaseTimestamps {
@@ -337,7 +338,9 @@ export type ApprovalRequestType =
   | 'EDIT_STUDENT'
   | 'UNLOCK_GRADE_EDIT'
   | 'PARENT_DATA_CORRECTION'
-  | 'PASSWORD_RESET_REQUEST';
+  | 'PASSWORD_RESET_REQUEST'
+  | 'ROLE_CHANGE_REQUEST'
+  | 'SUSPICIOUS_ACTIVITY_REPORT';
 export type ApprovalRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export interface ApprovalRequest extends BaseTimestamps {
@@ -404,6 +407,7 @@ export interface AppSettings extends BaseTimestamps {
   login_lock_seconds?: number;
   login_require_security_capture?: boolean;
   idle_logout_minutes?: number;
+  login_history_retention_days?: number;
 }
 
 export type EntityName =

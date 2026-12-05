@@ -1,20 +1,78 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { KeyRound } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 import { useAuth } from '../../context/AuthContext';
 import { dataRepository } from '../../repositories';
+import { EcoModal } from '../shared/EcoModal';
 import { AdminHeader } from './AdminHeader';
 import { AdminSidebar } from './AdminSidebar';
 
 const IDLE_ACTIVITY_STORAGE_KEY = 'rapdig_last_activity_at';
 export const IDLE_LOGOUT_REASON_KEY = 'rapdig_idle_logout_reason';
+const LOGIN_LOG_TYPES = new Set([
+  'LOGIN',
+  'LOGIN_FAILED',
+  'LOGIN_BLOCKED',
+  'LOGOUT',
+  'AUTO_LOGOUT_IDLE',
+]);
 
 export const AdminLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [savingKeepPass, setSavingKeepPass] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
-  const { appSettings } = useAppData();
+  const { user, logout, refreshUser } = useAuth();
+  const { appSettings, activityLogs, refresh } = useAppData();
+
+  const retentionCleanedRef = useRef(false);
+  const retentionDays = appSettings?.login_history_retention_days ?? 0;
+
+  // Auto-hapus riwayat login yang melewati batas retensi hari
+  useEffect(() => {
+    if (!user || retentionDays <= 0 || retentionCleanedRef.current || activityLogs.length === 0) {
+      return;
+    }
+    retentionCleanedRef.current = true;
+    const cutoffMs = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+    const expiredLogs = activityLogs.filter(
+      (l) => LOGIN_LOG_TYPES.has(l.action_type) && new Date(l.created_at).getTime() < cutoffMs
+    );
+    if (expiredLogs.length === 0) return;
+    (async () => {
+      try {
+        for (const log of expiredLogs) {
+          await dataRepository.delete('activity_logs', log.id);
+        }
+        await refresh();
+      } catch {
+        // Ignore cleanup failure
+      }
+    })();
+  }, [user, retentionDays, activityLogs, refresh]);
+
+  const showForcePasswordModal =
+    Boolean(user?.must_change_password) && location.pathname !== '/admin/akun-saya';
+
+  const handleKeepResetPassword = async () => {
+    if (!user) return;
+    setSavingKeepPass(true);
+    try {
+      await dataRepository.update('users', user.id, { must_change_password: false });
+      await refreshUser();
+      await refresh();
+      if (location.pathname !== '/admin') {
+        navigate('/admin', { replace: true });
+      }
+    } finally {
+      setSavingKeepPass(false);
+    }
+  };
+
+  const handleGoChangePassword = () => {
+    navigate('/admin/akun-saya?promptPassword=1');
+  };
 
   const idleMinutes = appSettings?.idle_logout_minutes ?? 30;
   const lastActivityRef = useRef<number>(Date.now());
@@ -114,6 +172,41 @@ export const AdminLayout: React.FC = () => {
           </div>
         </main>
       </div>
+
+      {/* Pop-up setelah login dengan password reset dari Super Admin */}
+      <EcoModal
+        open={showForcePasswordModal}
+        onClose={() => {
+          void handleKeepResetPassword();
+        }}
+        title="Ganti Password Baru?"
+        subtitle="Anda login menggunakan password reset dari Super Admin."
+        icon={<KeyRound className="w-5 h-5 text-[#a6f94b] shrink-0" />}
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-700 leading-relaxed">
+            Demi keamanan akun, apakah Anda ingin mengganti password sementara tersebut dengan password baru pilihan Anda di menu <strong>Akun Saya</strong>?
+          </p>
+          <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              disabled={savingKeepPass}
+              onClick={handleKeepResetPassword}
+              className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-semibold disabled:opacity-60"
+            >
+              {savingKeepPass ? 'Memproses...' : 'Tetap Gunakan'}
+            </button>
+            <button
+              type="button"
+              onClick={handleGoChangePassword}
+              className="px-4 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold shadow-xs"
+            >
+              Ganti Password
+            </button>
+          </div>
+        </div>
+      </EcoModal>
     </div>
   );
 };

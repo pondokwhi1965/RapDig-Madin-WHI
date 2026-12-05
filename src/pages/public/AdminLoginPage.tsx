@@ -99,8 +99,9 @@ export const AdminLoginPage: React.FC = () => {
     }
   }, [approvalRequests, lockRemaining, username]);
 
+  const isLocked = lockRemaining > 0;
   useEffect(() => {
-    if (lockRemaining <= 0) return;
+    if (!isLocked) return;
     const timer = window.setInterval(() => {
       const rem = getLockRemainingSeconds('admin_login');
       setLockRemaining(rem);
@@ -109,7 +110,7 @@ export const AdminLoginPage: React.FC = () => {
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [lockRemaining]);
+  }, [isLocked]);
 
   if (user) {
     return <Navigate to="/admin" replace />;
@@ -288,22 +289,32 @@ export const AdminLoginPage: React.FC = () => {
         <form onSubmit={handleSubmit} className="p-6 sm:p-7 space-y-4 bg-white">
           {lockRemaining > 0 && (
             <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs sm:text-sm space-y-2.5 animate-scale-in">
-              <div className="font-semibold flex items-center gap-2">
-                <Clock className="w-4 h-4 shrink-0 text-amber-700" />
-                <span>
-                  {maxLoginAttempts} kali salah login. Silakan tunggu{' '}
-                  <strong className="font-mono">{lockRemaining} detik</strong> sebelum mencoba lagi.
+              <div className="flex items-start justify-between gap-2">
+                <div className="font-semibold flex items-start gap-2">
+                  <Clock className="w-4 h-4 shrink-0 text-amber-700 mt-0.5" />
+                  <span>
+                    Gagal login {maxLoginAttempts} kali. Silakan tunggu{' '}
+                    <strong className="font-mono text-amber-950">
+                      {lockRemaining >= 60
+                        ? `${Math.floor(lockRemaining / 60)}m ${String(lockRemaining % 60).padStart(2, '0')}d`
+                        : `${lockRemaining} detik`}
+                    </strong>{' '}
+                    sebelum mencoba lagi.
+                  </span>
+                </div>
+                <span className="shrink-0 px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-950 font-mono text-[11px] font-bold">
+                  {lockRemaining}s
                 </span>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-amber-200/80">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-200/80">
                 <span className="text-[11px] text-amber-800">
-                  Lupa password atau butuh akses segera?
+                  Butuh akses segera? Ajukan reset ke Super Admin.
                 </span>
                 <button
                   type="button"
                   disabled={requestingReset}
                   onClick={handleRequestPasswordReset}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs disabled:opacity-60 cursor-pointer"
                 >
                   <KeyRound className="w-3.5 h-3.5" />
                   <span>{requestingReset ? 'Mengirim...' : 'Minta Reset'}</span>

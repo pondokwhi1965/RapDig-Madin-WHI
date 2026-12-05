@@ -311,11 +311,9 @@ export const AdminLoginPage: React.FC = () => {
             </div>
           )}
           {requireSecurityCapture && (
-            <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 text-[11px] flex items-center gap-2">
+            <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-whi-primary shrink-0" />
-              <span>
-                Keamanan login aktif: sistem akan meminta izin lokasi &amp; kamera saat proses masuk.
-              </span>
+              <span>Keamanan Login Aktif</span>
             </div>
           )}
 

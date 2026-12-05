@@ -138,7 +138,7 @@ const mockSubjects: Subject[] = [
 describe('gradeCalculator & Multi-Mapel Excel Helper', () => {
   it('menghitung nilai akhir mode AVERAGE dan WEIGHTED serta predikat', () => {
     const avg = calculateFinalScore(
-      { MUSYAFAHAH: 90, KITABAH: 80 },
+      { MUSYAFAHAH: 90, KATABAH: 80 },
       DEFAULT_EXAM_COMPONENTS,
       'AVERAGE'
     );
@@ -147,10 +147,10 @@ describe('gradeCalculator & Multi-Mapel Excel Helper', () => {
 
     const weightedComponents = [
       { code: 'MUSYAFAHAH', label: 'Musyafahah', weight: 60, active: true, sort_order: 1 },
-      { code: 'KITABAH', label: 'Kitabah', weight: 40, active: true, sort_order: 2 },
+      { code: 'KATABAH', label: 'Katabah', weight: 40, active: true, sort_order: 2 },
     ];
     const weighted = calculateFinalScore(
-      { MUSYAFAHAH: 95, KITABAH: 85 },
+      { MUSYAFAHAH: 95, KATABAH: 85 },
       weightedComponents,
       'WEIGHTED'
     );

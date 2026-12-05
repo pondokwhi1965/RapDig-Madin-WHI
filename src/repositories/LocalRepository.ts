@@ -502,18 +502,30 @@ export class LocalRepository implements IDataRepository {
       }
     }
 
-    // Standardize label Kitabah -> Katabah on existing exam_settings & report_status_masters
+    // Standardize label & code Kitabah/Kitaba -> Katabah on existing records
     let labelUpdated = false;
     for (const es of db.data.exam_settings) {
       for (const comp of es.components) {
-        if (comp.code === 'KITABAH' && /kitabah/i.test(comp.label)) {
+        if (comp.code === 'KITABAH' || /kitaba/i.test(comp.label)) {
+          comp.code = 'KATABAH';
           comp.label = 'Katabah';
           labelUpdated = true;
         }
       }
     }
+    for (const g of db.data.subject_grades) {
+      if (g.component_scores && 'KITABAH' in g.component_scores) {
+        const legacyVal = g.component_scores['KITABAH'];
+        if (g.component_scores['KATABAH'] === undefined) {
+          g.component_scores['KATABAH'] = legacyVal;
+        }
+        delete g.component_scores['KITABAH'];
+        labelUpdated = true;
+      }
+    }
     for (const st of db.data.report_status_masters) {
-      if (st.code === 'TAHAP_KITABAH' && /kitabah/i.test(st.title)) {
+      if (st.code === 'TAHAP_KITABAH' || /kitaba/i.test(st.title) || /kitaba/i.test(st.message_body)) {
+        st.code = 'TAHAP_KATABAH';
         st.title = 'Masih Tahap Ujian Katabah';
         st.message_body = 'Santri yang bersangkutan masih dalam proses penyelesaian ujian tulis (Katabah).';
         st.action_instruction = 'Mohon menunggu hingga ujian Katabah selesai dan nilai direkap oleh pengurus Madin.';

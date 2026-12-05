@@ -409,13 +409,13 @@ export class CloudRepository implements IDataRepository {
 
     const ops: BatchOp[] = [];
 
-    // Standardize label Kitabah -> Katabah jika masih ada di Firestore
+    // Standardize code & label Kitabah/Kitaba -> Katabah jika masih ada di Firestore
     for (const es of examSettings) {
       let changed = false;
       const nextComponents = es.components.map((comp) => {
-        if (comp.code === 'KITABAH' && /kitabah/i.test(comp.label)) {
+        if (comp.code === 'KITABAH' || /kitaba/i.test(comp.label)) {
           changed = true;
-          return { ...comp, label: 'Katabah' };
+          return { ...comp, code: 'KATABAH', label: 'Katabah' };
         }
         return comp;
       });
@@ -430,13 +430,14 @@ export class CloudRepository implements IDataRepository {
     }
 
     for (const st of statusMasters) {
-      if (st.code === 'TAHAP_KITABAH' && /kitabah/i.test(st.title)) {
+      if (st.code === 'TAHAP_KITABAH' || /kitaba/i.test(st.title) || /kitaba/i.test(st.message_body)) {
         ops.push({
           type: 'set',
           entity: 'report_status_masters',
           id: st.id,
           data: {
             ...st,
+            code: 'TAHAP_KATABAH',
             title: 'Masih Tahap Ujian Katabah',
             message_body: 'Santri yang bersangkutan masih dalam proses penyelesaian ujian tulis (Katabah).',
             action_instruction: 'Mohon menunggu hingga ujian Katabah selesai dan nilai direkap oleh pengurus Madin.',

@@ -32,7 +32,12 @@ export function calculateFinalScore(
   if (activeComponents.length === 0) return null;
 
   const validPairs = activeComponents
-    .map((c) => ({ config: c, score: componentScores[c.code] }))
+    .map((c) => ({
+      config: c,
+      score:
+        componentScores[c.code] ??
+        (c.code === 'KATABAH' ? componentScores['KITABAH'] : undefined),
+    }))
     .filter(
       (item): item is { config: ExamComponentConfig; score: number } =>
         typeof item.score === 'number' &&

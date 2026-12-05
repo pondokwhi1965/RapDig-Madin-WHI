@@ -226,7 +226,7 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                 <th className="py-2 px-3">Mata Pelajaran / Kitab</th>
                 {activeExamComponents.map((comp) => (
                   <th key={comp.code} className="py-2 px-2 w-16 text-center">
-                    {comp.label}
+                    {comp.label.replace(/kitabah?/gi, 'Katabah')}
                   </th>
                 ))}
                 <th className="py-2 px-3 w-20 text-center">Nilai</th>

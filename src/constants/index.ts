@@ -149,7 +149,7 @@ export const DEFAULT_REPORT_STATUSES: Array<
     is_active: true,
   },
   {
-    code: 'TAHAP_KITABAH',
+    code: 'TAHAP_KATABAH',
     title: 'Masih Tahap Ujian Katabah',
     message_body: 'Santri yang bersangkutan masih dalam proses penyelesaian ujian tulis (Katabah).',
     action_instruction: 'Mohon menunggu hingga ujian Katabah selesai dan nilai direkap oleh pengurus Madin.',
@@ -195,7 +195,7 @@ export const DEFAULT_PREDICATE_RULES: PredicateRule[] = [
 
 export const DEFAULT_EXAM_COMPONENTS: ExamComponentConfig[] = [
   { code: 'MUSYAFAHAH', label: 'Musyafahah', weight: 50, active: true, sort_order: 1 },
-  { code: 'KITABAH', label: 'Katabah', weight: 50, active: true, sort_order: 2 },
+  { code: 'KATABAH', label: 'Katabah', weight: 50, active: true, sort_order: 2 },
   { code: 'UH1', label: 'Ulangan Harian 1', weight: 0, active: false, sort_order: 3 },
   { code: 'UH2', label: 'Ulangan Harian 2', weight: 0, active: false, sort_order: 4 },
   { code: 'UH3', label: 'Ulangan Harian 3', weight: 0, active: false, sort_order: 5 },

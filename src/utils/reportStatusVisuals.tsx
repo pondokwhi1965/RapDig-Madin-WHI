@@ -56,7 +56,7 @@ export function getReportStatusVisual(code: string, isPublished = false): Status
     };
   }
 
-  if (upper.includes('KITABAH') || upper.includes('KATABAH')) {
+  if (upper.includes('KATABAH') || upper.includes('KITABA')) {
     return {
       badgeClass: 'bg-sky-100 text-sky-800 border-sky-200',
       cardBorderClass: 'border-sky-300',

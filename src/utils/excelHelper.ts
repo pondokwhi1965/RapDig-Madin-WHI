@@ -143,9 +143,9 @@ export function downloadStudentTemplate(
   XLSX.utils.book_append_sheet(wb, ws, 'Template Santri');
 
   if (format === 'csv') {
-    XLSX.writeFile(wb, 'template_impor_santri_rapdig.csv', { bookType: 'csv' });
+    XLSX.writeFile(wb, 'Template_Impor_Data_Santri.csv', { bookType: 'csv' });
   } else {
-    XLSX.writeFile(wb, 'template_impor_santri_rapdig.xlsx');
+    XLSX.writeFile(wb, 'Template_Impor_Data_Santri.xlsx');
   }
 }
 
@@ -456,6 +456,49 @@ export interface GradeExportColumnMeta {
   header: string;
 }
 
+function normalizeHeaderText(val: string): string {
+  return val
+    .trim()
+    .replace(/[–—]/g, '-')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+function normalizeNisValue(val: unknown): string {
+  return String(val ?? '')
+    .trim()
+    .replace(/\.0$/, '')
+    .replace(/[\s,]+/g, '');
+}
+
+function trimSheetToUsedRows(sheet: XLSX.WorkSheet): unknown[][] {
+  const ref = sheet['!ref'];
+  if (ref) {
+    const range = XLSX.utils.decode_range(ref);
+    if (range.e.r - range.s.r > 2000 || range.e.c - range.s.c > 200) {
+      let maxR = range.s.r;
+      let maxC = range.s.c;
+      for (const key of Object.keys(sheet)) {
+        if (key.startsWith('!')) continue;
+        const cell = sheet[key] as XLSX.CellObject | undefined;
+        if (!cell || cell.v === undefined || cell.v === '') continue;
+        const pos = XLSX.utils.decode_cell(key);
+        if (pos.r > maxR) maxR = pos.r;
+        if (pos.c > maxC) maxC = pos.c;
+      }
+      sheet['!ref'] = XLSX.utils.encode_range({
+        s: range.s,
+        e: { r: maxR, c: maxC },
+      });
+    }
+  }
+  return XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    defval: '',
+    raw: false,
+  });
+}
+
 export function buildGradeExportMatrix(
   activeStudents: Student[],
   selectedSubjects: Subject[],
@@ -466,12 +509,13 @@ export function buildGradeExportMatrix(
   for (const sub of selectedSubjects) {
     const subLabel = formatSubjectDisplayName(sub);
     for (const comp of activeComponents) {
+      const cleanCompLabel = comp.label.replace(/kitabah?/gi, 'Katabah');
       columns.push({
         subjectId: sub.id,
         subjectLabel: subLabel,
         componentCode: comp.code,
-        componentLabel: comp.label,
-        header: `${subLabel} - ${comp.label} [${sub.id}::${comp.code}]`,
+        componentLabel: cleanCompLabel,
+        header: `${subLabel} - ${cleanCompLabel}`,
       });
     }
   }
@@ -485,7 +529,9 @@ export function buildGradeExportMatrix(
   const rows = activeStudents.map((st, idx) => {
     const scoreCells = columns.map((col) => {
       const g = gradeMap.get(`${st.id}::${col.subjectId}`);
-      const val = g?.component_scores[col.componentCode];
+      const val =
+        g?.component_scores[col.componentCode] ??
+        (col.componentCode === 'KATABAH' ? g?.component_scores['KITABAH'] : undefined);
       return typeof val === 'number' ? val : '';
     });
     return [idx + 1, st.nis, st.full_name, ...scoreCells];
@@ -510,12 +556,24 @@ export function exportClassGradesToSpreadsheet(
   );
 
   const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  ws['!cols'] = headers.map((h, i) => ({
+    wch: i === 0 ? 6 : i === 1 ? 14 : i === 2 ? 32 : Math.max(22, Math.min(46, h.length + 4)),
+  }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Input Nilai');
 
-  const safeClass = className.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-  const scopeLabel = selectedSubjects.length === 1 ? '1_mapel' : `${selectedSubjects.length}_mapel`;
-  const fileName = `template_nilai_${safeClass}_${scopeLabel}`;
+  const safeClass = className
+    .trim()
+    .replace(/[^a-zA-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  const scopeLabel =
+    selectedSubjects.length === 1
+      ? selectedSubjects[0].subject_name
+          .trim()
+          .replace(/[^a-zA-Z0-9]+/g, '_')
+          .replace(/^_+|_+$/g, '')
+      : `${selectedSubjects.length}_Mapel`;
+  const fileName = `Template_Nilai_${safeClass}_${scopeLabel}`;
 
   if (format === 'csv') {
     XLSX.writeFile(wb, `${fileName}.csv`, { bookType: 'csv' });
@@ -556,10 +614,13 @@ function resolveHeaderColumn(
   const bracketMatch = headerText.match(/\[([^:\]]+)::([^\]]+)\]\s*$/);
   if (bracketMatch) {
     const subId = bracketMatch[1].trim();
-    const compCode = bracketMatch[2].trim();
+    const rawCompCode = bracketMatch[2].trim();
+    const mappedCompCode = rawCompCode.toUpperCase() === 'KITABAH' ? 'KATABAH' : rawCompCode;
     const sub = subjects.find((s) => s.id === subId);
     const comp = activeComponents.find(
-      (c) => c.code.toLowerCase() === compCode.toLowerCase()
+      (c) =>
+        c.code.toLowerCase() === mappedCompCode.toLowerCase() ||
+        c.code.toLowerCase() === rawCompCode.toLowerCase()
     );
     if (sub && comp) {
       return {
@@ -570,19 +631,26 @@ function resolveHeaderColumn(
     }
   }
 
-  const normalizedHeader = headerText.trim().toLowerCase();
+  const normalizedHeader = normalizeHeaderText(headerText).replace(/kitabah?/g, 'katabah');
   for (const sub of subjects) {
-    const display = formatSubjectDisplayName(sub).toLowerCase();
-    const simple = sub.subject_name.toLowerCase();
+    const display = normalizeHeaderText(formatSubjectDisplayName(sub));
+    const simple = normalizeHeaderText(sub.subject_name);
+    const kitab = sub.kitab_name ? normalizeHeaderText(sub.kitab_name) : '';
     for (const comp of activeComponents) {
-      const compLabel = comp.label.toLowerCase();
-      const compCode = comp.code.toLowerCase();
-      if (
-        normalizedHeader === `${display} - ${compLabel}` ||
-        normalizedHeader === `${display} - ${compCode}` ||
-        normalizedHeader === `${simple} - ${compLabel}` ||
-        normalizedHeader === `${simple} - ${compCode}`
-      ) {
+      const compLabel = normalizeHeaderText(comp.label).replace(/kitabah?/g, 'katabah');
+      const compCode = normalizeHeaderText(comp.code).replace(/kitabah?/g, 'katabah');
+      const candidates = [
+        `${display} - ${compLabel}`,
+        `${display} - ${compCode}`,
+        `${display} (${compLabel})`,
+        `${simple} - ${compLabel}`,
+        `${simple} - ${compCode}`,
+        `${simple} (${compLabel})`,
+      ];
+      if (kitab) {
+        candidates.push(`${kitab} - ${compLabel}`, `${kitab} - ${compCode}`);
+      }
+      if (candidates.includes(normalizedHeader)) {
         return {
           subjectId: sub.id,
           subjectLabel: formatSubjectDisplayName(sub),
@@ -595,6 +663,21 @@ function resolveHeaderColumn(
   return null;
 }
 
+const IGNORED_GRADE_HEADERS = new Set([
+  'NO',
+  'NIS',
+  'NO. INDUK',
+  'NAMA',
+  'NAMA SANTRI',
+  'NAMA LENGKAP',
+  'L/P',
+  'GENDER',
+  'JENIS KELAMIN',
+  'NILAI AKHIR',
+  'PREDIKAT',
+  'KETERANGAN',
+]);
+
 export function parseClassGradesImportBuffer(
   buffer: ArrayBuffer,
   activeStudents: Student[],
@@ -603,59 +686,76 @@ export function parseClassGradesImportBuffer(
   examSettings: ExamSettings
 ): GradeImportParseResult {
   const wb = XLSX.read(buffer, { type: 'array' });
-  const firstSheet = wb.SheetNames[0];
-  if (!firstSheet) {
-    return { matchedColumnsCount: 0, unrecognizedHeaders: [], rows: [] };
-  }
-
-  const rawRows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[firstSheet], {
-    header: 1,
-    defval: '',
-    raw: false,
-  });
-
-  if (rawRows.length <= 1) {
-    return { matchedColumnsCount: 0, unrecognizedHeaders: [], rows: [] };
-  }
-
-  const headerRowIdx = Math.max(
-    0,
-    rawRows.findIndex((r) =>
-      Array.isArray(r) &&
-      r.some((cell) => String(cell ?? '').trim().toUpperCase() === 'NIS')
-    )
-  );
-  if (headerRowIdx >= rawRows.length - 1) {
-    return { matchedColumnsCount: 0, unrecognizedHeaders: [], rows: [] };
-  }
-
   const activeComponents = examSettings.components.filter((c) => c.active);
-  const headerRow = rawRows[headerRowIdx].map((cell) => String(cell ?? '').trim());
 
-  const nisColIdx = headerRow.findIndex((h) => h.toUpperCase() === 'NIS');
-  const nameColIdx = headerRow.findIndex((h) => h.toUpperCase() === 'NAMA SANTRI');
-  const effectiveNisIdx = nisColIdx >= 0 ? nisColIdx : 1;
-  const effectiveNameIdx = nameColIdx >= 0 ? nameColIdx : 2;
-
-  const colMappings: Array<{
+  let rawRows: unknown[][] = [];
+  let headerRowIdx = 0;
+  let colMappings: Array<{
     colIdx: number;
     subjectId: string;
     subjectLabel: string;
     componentCode: string;
   }> = [];
-  const unrecognizedHeaders: string[] = [];
+  let unrecognizedHeaders: string[] = [];
+  let effectiveNisIdx = 1;
+  let effectiveNameIdx = 2;
 
-  for (let c = 0; c < headerRow.length; c++) {
-    const h = headerRow[c];
-    const upper = h.toUpperCase();
-    if (!h || upper === 'NO' || upper === 'NIS' || upper === 'NAMA SANTRI') continue;
+  for (const sheetName of wb.SheetNames) {
+    const sheet = wb.Sheets[sheetName];
+    if (!sheet) continue;
+    const candidateRows = trimSheetToUsedRows(sheet);
+    if (candidateRows.length <= 1) continue;
 
-    const resolved = resolveHeaderColumn(h, classSubjects, activeComponents);
-    if (resolved) {
-      colMappings.push({ colIdx: c, ...resolved });
-    } else {
-      unrecognizedHeaders.push(h);
+    const foundHeaderIdx = Math.max(
+      0,
+      candidateRows.findIndex(
+        (r) =>
+          Array.isArray(r) &&
+          r.some((cell) => {
+            const up = String(cell ?? '').trim().toUpperCase();
+            return up === 'NIS' || up === 'NAMA SANTRI' || up === 'NAMA LENGKAP';
+          })
+      )
+    );
+    if (foundHeaderIdx >= candidateRows.length - 1) continue;
+
+    const headerRow = candidateRows[foundHeaderIdx].map((cell) => String(cell ?? '').trim());
+    const nisColIdx = headerRow.findIndex((h) => {
+      const u = h.toUpperCase();
+      return u === 'NIS' || u === 'NO. INDUK';
+    });
+    const nameColIdx = headerRow.findIndex((h) => {
+      const u = h.toUpperCase();
+      return u === 'NAMA SANTRI' || u === 'NAMA LENGKAP' || u === 'NAMA';
+    });
+
+    const mappings: typeof colMappings = [];
+    const unknown: string[] = [];
+
+    for (let c = 0; c < headerRow.length; c++) {
+      const h = headerRow[c];
+      const upper = h.toUpperCase();
+      if (!h || IGNORED_GRADE_HEADERS.has(upper)) continue;
+
+      const resolved = resolveHeaderColumn(h, classSubjects, activeComponents);
+      if (resolved) {
+        mappings.push({ colIdx: c, ...resolved });
+      } else {
+        unknown.push(h);
+      }
     }
+
+    rawRows = candidateRows;
+    headerRowIdx = foundHeaderIdx;
+    colMappings = mappings;
+    unrecognizedHeaders = unknown;
+    effectiveNisIdx = nisColIdx >= 0 ? nisColIdx : 1;
+    effectiveNameIdx = nameColIdx >= 0 ? nameColIdx : 2;
+    if (mappings.length > 0) break;
+  }
+
+  if (rawRows.length <= 1 || headerRowIdx >= rawRows.length - 1) {
+    return { matchedColumnsCount: 0, unrecognizedHeaders, rows: [] };
   }
 
   const studentByNis = new Map(activeStudents.map((s) => [s.nis.trim(), s]));
@@ -663,7 +763,7 @@ export function parseClassGradesImportBuffer(
     activeStudents.map((s) => [s.nis.trim().replace(/^0+/, ''), s])
   );
   const studentByName = new Map(
-    activeStudents.map((s) => [s.full_name.trim().toUpperCase(), s])
+    activeStudents.map((s) => [s.full_name.trim().replace(/\s+/g, ' ').toUpperCase(), s])
   );
   const existingMap = new Map<string, SubjectGrade>();
   for (const g of existingGrades) {
@@ -676,8 +776,11 @@ export function parseClassGradesImportBuffer(
     const row = rawRows[r];
     if (!row || row.every((cell) => String(cell ?? '').trim() === '')) continue;
 
-    const rawNis = String(row[effectiveNisIdx] ?? '').trim().replace(/\.0$/, '');
-    const rawNameUpper = String(row[effectiveNameIdx] ?? '').trim().toUpperCase();
+    const rawNis = normalizeNisValue(row[effectiveNisIdx]);
+    const rawNameUpper = String(row[effectiveNameIdx] ?? '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .toUpperCase();
     const student =
       studentByNis.get(rawNis) ??
       (rawNis ? studentByNormalizedNis.get(rawNis.replace(/^0+/, '')) : undefined) ??
@@ -691,7 +794,7 @@ export function parseClassGradesImportBuffer(
         rowNumber: r + 1,
         nis: rawNis,
         studentId: null,
-        studentName: String(row[2] ?? '').trim().toUpperCase() || 'TIDAK DIKENAL',
+        studentName: rawNameUpper || 'TIDAK DIKENAL',
         validToImport: false,
         errors,
         updatedSubjectsCount: 0,
@@ -820,9 +923,9 @@ export function downloadSubjectTemplate(classes: ClassRoom[], format: 'xlsx' | '
   XLSX.utils.book_append_sheet(wb, ws, 'Template Mapel');
 
   if (format === 'csv') {
-    XLSX.writeFile(wb, 'template_mapel_mywhi.csv', { bookType: 'csv' });
+    XLSX.writeFile(wb, 'Template_Impor_Mapel.csv', { bookType: 'csv' });
   } else {
-    XLSX.writeFile(wb, 'template_mapel_mywhi.xlsx');
+    XLSX.writeFile(wb, 'Template_Impor_Mapel.xlsx');
   }
 }
 
@@ -1020,8 +1123,11 @@ export function exportTargetAspectsToSpreadsheet(
   const ws = XLSX.utils.aoa_to_sheet([TARGET_ASPECT_HEADERS, ...rows]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Aspek Target');
-  const slug = className.replace(/\s+/g, '_').toLowerCase();
-  const fname = `${isTemplate ? 'template' : 'aspek_target'}_${slug}.${format}`;
+  const slug = className
+    .trim()
+    .replace(/[^a-zA-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  const fname = `${isTemplate ? 'Template_Aspek_Target' : 'Data_Aspek_Target'}_${slug}.${format}`;
   XLSX.writeFile(wb, fname, format === 'csv' ? { bookType: 'csv' } : undefined);
 }
 
@@ -1033,18 +1139,28 @@ export async function parseTargetAspectsImportFile(
   const wb = XLSX.read(buffer, { type: 'array' });
   const sheet = wb.Sheets[wb.SheetNames[0] ?? ''];
   if (!sheet) return [];
-  const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '', raw: false });
+  const rows = trimSheetToUsedRows(sheet);
   if (rows.length <= 1) return [];
 
   const studentByNis = new Map(activeStudents.map((s) => [s.nis.trim(), s]));
+  const studentByNormalizedNis = new Map(
+    activeStudents.map((s) => [s.nis.trim().replace(/^0+/, ''), s])
+  );
+  const studentByName = new Map(
+    activeStudents.map((s) => [s.full_name.trim().replace(/\s+/g, ' ').toUpperCase(), s])
+  );
   const preview: TargetImportPreviewRow[] = [];
 
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i];
     if (!row || row.every((c) => String(c ?? '').trim() === '')) continue;
     const str = (pos: number) => String(row[pos] ?? '').trim();
-    const nis = str(0);
-    const st = studentByNis.get(nis);
+    const nis = normalizeNisValue(row[0]);
+    const nameUpper = str(1).replace(/\s+/g, ' ').toUpperCase();
+    const st =
+      studentByNis.get(nis) ??
+      (nis ? studentByNormalizedNis.get(nis.replace(/^0+/, '')) : undefined) ??
+      (nameUpper ? studentByName.get(nameUpper) : undefined);
     const errors: string[] = [];
     if (!st) errors.push(`NIS "${nis}" tidak ditemukan di kelas ini.`);
 
@@ -1113,19 +1229,29 @@ export async function parseSimpleStudentTextImportFile(
   const wb = XLSX.read(buffer, { type: 'array' });
   const sheet = wb.Sheets[wb.SheetNames[0] ?? ''];
   if (!sheet) return [];
-  const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '', raw: false });
+  const rows = trimSheetToUsedRows(sheet);
   if (rows.length <= 1) return [];
 
   const studentByNis = new Map(activeStudents.map((s) => [s.nis.trim(), s]));
+  const studentByNormalizedNis = new Map(
+    activeStudents.map((s) => [s.nis.trim().replace(/^0+/, ''), s])
+  );
+  const studentByName = new Map(
+    activeStudents.map((s) => [s.full_name.trim().replace(/\s+/g, ' ').toUpperCase(), s])
+  );
   const preview: SimpleTextImportPreviewRow[] = [];
 
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i];
     if (!row || row.every((c) => String(c ?? '').trim() === '')) continue;
-    const nis = String(row[0] ?? '').trim();
+    const nis = normalizeNisValue(row[0]);
     const rawName = String(row[1] ?? '').trim();
     const rawVal = String(row[2] ?? '').trim();
-    const st = studentByNis.get(nis);
+    const nameUpper = rawName.replace(/\s+/g, ' ').toUpperCase();
+    const st =
+      studentByNis.get(nis) ??
+      (nis ? studentByNormalizedNis.get(nis.replace(/^0+/, '')) : undefined) ??
+      (nameUpper ? studentByName.get(nameUpper) : undefined);
     const errors: string[] = [];
     if (!st) errors.push(`NIS "${nis}" tidak ditemukan di kelas ini.`);
 

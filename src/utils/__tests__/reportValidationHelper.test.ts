@@ -93,7 +93,7 @@ const grades: SubjectGrade[] = [
     class_id: 'cls-1',
     student_id: 'st-1',
     subject_id: 'sub-1',
-    component_scores: { MUSYAFAHAH: 90, KITABAH: 90 },
+    component_scores: { MUSYAFAHAH: 90, KATABAH: 90 },
     final_score: 90,
     predicate: 'A',
     description: 'Mumtaz',

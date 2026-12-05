@@ -227,11 +227,11 @@ describe('Verifikasi Acceptance Criteria PRD §8 — Rapdig MyWHI', () => {
       document_verified: true,
     });
 
-    // AC 7: Mode bobot dengan komponen aktif UH1 (20%), MUSYAFAHAH (40%), KITABAH (40%)
+    // AC 7: Mode bobot dengan komponen aktif UH1 (20%), MUSYAFAHAH (40%), KATABAH (40%)
     const weightedComps = exam.components.map((c) => {
       if (c.code === 'UH1') return { ...c, active: true, weight: 20 };
       if (c.code === 'MUSYAFAHAH') return { ...c, active: true, weight: 40 };
-      if (c.code === 'KITABAH') return { ...c, active: true, weight: 40 };
+      if (c.code === 'KATABAH') return { ...c, active: true, weight: 40 };
       return { ...c, active: false, weight: 0 };
     });
     const updatedExam = await repo.update('exam_settings', exam.id, {
@@ -240,7 +240,7 @@ describe('Verifikasi Acceptance Criteria PRD §8 — Rapdig MyWHI', () => {
     });
 
     const weightedScore = calculateFinalScore(
-      { UH1: 80, MUSYAFAHAH: 90, KITABAH: 95 },
+      { UH1: 80, MUSYAFAHAH: 90, KATABAH: 95 },
       updatedExam.components,
       updatedExam.calculation_mode
     );
@@ -251,7 +251,7 @@ describe('Verifikasi Acceptance Criteria PRD §8 — Rapdig MyWHI', () => {
     const activeComps = updatedExam.components.filter((c) => c.active);
     const { headers, rows } = buildGradeExportMatrix([st], [sub1, sub2], activeComps, []);
     // 3 kolom identitas + (2 mapel * 3 komponen = 6 kolom) = 9 kolom
-    // Urutan komponen aktif: MUSYAFAHAH (40%), KITABAH (40%), UH1 (20%)
+    // Urutan komponen aktif: MUSYAFAHAH (40%), KATABAH (40%), UH1 (20%)
     expect(headers.length).toBe(9);
     rows[0][3] = 90;
     rows[0][4] = 95;

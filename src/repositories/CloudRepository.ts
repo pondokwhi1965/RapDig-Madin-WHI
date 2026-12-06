@@ -383,6 +383,14 @@ export class CloudRepository implements IDataRepository {
 
   private async runEnsureSeeded(): Promise<void> {
     const now = new Date().toISOString();
+    const seedMetaRef = doc(this.db, 'rapdig_meta', 'seed_state');
+    const seedMetaSnap = await withQuotaGuard(() => getDoc(seedMetaRef));
+    const seedMeta = seedMetaSnap.exists() ? (seedMetaSnap.data() as { seeded?: boolean; katabah_migrated?: boolean }) : null;
+
+    if (seedMeta?.seeded && seedMeta?.katabah_migrated) {
+      return;
+    }
+
     const [
       institutions,
       classes,
@@ -447,189 +455,199 @@ export class CloudRepository implements IDataRepository {
       }
     }
 
-    if (institutions.length === 0) {
-      const inst: Institution = {
-        id: 'inst-whi-default',
-        ...DEFAULT_INSTITUTION,
-        created_at: now,
-        updated_at: now,
-      };
-      ops.push({
-        type: 'set',
-        entity: 'institutions',
-        id: inst.id,
-        data: inst as unknown as Record<string, unknown>,
-      });
-    }
-
-    let seedClasses = classes;
-    if (classes.length === 0) {
-      seedClasses = this.buildSeedClasses(now);
-      for (const cls of seedClasses) {
-        ops.push({
-          type: 'set',
-          entity: 'classes',
-          id: cls.id,
-          data: cls as unknown as Record<string, unknown>,
-        });
-      }
-    }
-
-    if (students.length === 0) {
-      const initialStudents = this.buildInitialStudents(seedClasses, now);
-      for (const st of initialStudents) {
-        ops.push({
-          type: 'set',
-          entity: 'students',
-          id: st.id,
-          data: st as unknown as Record<string, unknown>,
-        });
-      }
-    }
-
-    if (subjects.length === 0) {
-      const initialSubjects = this.buildInitialSubjects(now);
-      for (const subj of initialSubjects) {
-        ops.push({
-          type: 'set',
-          entity: 'subjects',
-          id: subj.id,
-          data: subj as unknown as Record<string, unknown>,
-        });
-      }
-    }
-
-    let activePeriod = periods.find((p) => p.is_active) ?? periods[0];
-    if (periods.length === 0) {
-      activePeriod = {
-        id: 'period-2026-2027-s1',
-        academic_year: '2026/2027',
-        semester: '1',
-        exam_title_label: 'UJIAN SEMESTER GANJIL',
-        is_active: true,
-        created_at: now,
-        updated_at: now,
-      };
-      ops.push({
-        type: 'set',
-        entity: 'academic_periods',
-        id: activePeriod.id,
-        data: activePeriod as unknown as Record<string, unknown>,
-      });
-    }
-
-    if (examSettings.length === 0 && activePeriod) {
-      const examSetting: ExamSettings = {
-        id: 'exam-setting-default',
-        period_id: activePeriod.id,
-        calculation_mode: 'AVERAGE',
-        components: DEFAULT_EXAM_COMPONENTS,
-        predicate_rules: DEFAULT_PREDICATE_RULES,
-        created_at: now,
-        updated_at: now,
-      };
-      ops.push({
-        type: 'set',
-        entity: 'exam_settings',
-        id: examSetting.id,
-        data: examSetting as unknown as Record<string, unknown>,
-      });
-    }
-
-    if (statusMasters.length === 0) {
-      for (const status of DEFAULT_REPORT_STATUSES) {
-        const rec: ReportStatusMaster = {
-          ...status,
-          id: status.code,
+    if (!seedMeta?.seeded) {
+      if (institutions.length === 0) {
+        const inst: Institution = {
+          id: 'inst-whi-default',
+          ...DEFAULT_INSTITUTION,
           created_at: now,
           updated_at: now,
         };
         ops.push({
           type: 'set',
-          entity: 'report_status_masters',
-          id: rec.id,
-          data: rec as unknown as Record<string, unknown>,
+          entity: 'institutions',
+          id: inst.id,
+          data: inst as unknown as Record<string, unknown>,
         });
       }
-    }
 
-    if (layoutSettings.length === 0) {
-      const layout: LayoutSettings = {
-        id: 'layout-default',
-        kop_image_ref: null,
-        logo_image_ref: null,
-        footer_image_ref: null,
-        footer_placement: {
-          cover: true,
-          identity: true,
-          transcript: true,
-          portal: true,
-        },
-        paper_size: 'A4',
-        print_margin_mm: 12,
-        show_class_ledger_in_portal: true,
-        identity_fields_config: DEFAULT_IDENTITY_FIELDS_CONFIG,
-        target_aspects_config: DEFAULT_TARGET_ASPECTS_CONFIG,
-        created_at: now,
-        updated_at: now,
-      };
-      ops.push({
-        type: 'set',
-        entity: 'layout_settings',
-        id: layout.id,
-        data: layout as unknown as Record<string, unknown>,
-      });
-    }
+      let seedClasses = classes;
+      if (classes.length === 0) {
+        seedClasses = this.buildSeedClasses(now);
+        for (const cls of seedClasses) {
+          ops.push({
+            type: 'set',
+            entity: 'classes',
+            id: cls.id,
+            data: cls as unknown as Record<string, unknown>,
+          });
+        }
+      }
 
-    if (appSettings.length === 0) {
-      const defaultAppSetting: AppSettings = {
-        id: 'app-settings-default',
-        app_name: 'Rapor Digital',
-        app_subtitle: 'Madin PP. Wahyu Hidayatul Islam',
-        secretariat_wa: '6285854772280',
-        bg_image_ref: null,
-        bg_target: 'NONE',
-        logo_size_px: 85,
-        show_footer_text: false,
-        enable_portal_manual: true,
-        enable_portal_qr_scan: true,
-        created_at: now,
-        updated_at: now,
-      };
-      ops.push({
-        type: 'set',
-        entity: 'app_settings',
-        id: defaultAppSetting.id,
-        data: defaultAppSetting as unknown as Record<string, unknown>,
-      });
-    }
+      if (students.length === 0) {
+        const initialStudents = this.buildInitialStudents(seedClasses, now);
+        for (const st of initialStudents) {
+          ops.push({
+            type: 'set',
+            entity: 'students',
+            id: st.id,
+            data: st as unknown as Record<string, unknown>,
+          });
+        }
+      }
 
-    const hasSuperadmin = users.some((u) => u.username.toLowerCase() === 'superadmin');
-    if (users.length === 0 || !hasSuperadmin) {
-      const defaultPassHash = await hashPassword('superadmin123');
-      const superAdmin: User = {
-        id: 'user-super-admin',
-        username: 'superadmin',
-        password_hash: defaultPassHash,
-        plain_password: 'superadmin123',
-        full_name: 'Super Admin',
-        role: 'SUPER_ADMIN',
-        assigned_class_ids: null,
-        is_active: true,
-        created_at: now,
-        updated_at: now,
-      };
-      ops.push({
-        type: 'set',
-        entity: 'users',
-        id: superAdmin.id,
-        data: superAdmin as unknown as Record<string, unknown>,
-      });
+      if (subjects.length === 0) {
+        const initialSubjects = this.buildInitialSubjects(now);
+        for (const subj of initialSubjects) {
+          ops.push({
+            type: 'set',
+            entity: 'subjects',
+            id: subj.id,
+            data: subj as unknown as Record<string, unknown>,
+          });
+        }
+      }
+
+      let activePeriod = periods.find((p) => p.is_active) ?? periods[0];
+      if (periods.length === 0) {
+        activePeriod = {
+          id: 'period-2026-2027-s1',
+          academic_year: '2026/2027',
+          semester: '1',
+          exam_title_label: 'UJIAN SEMESTER GANJIL',
+          is_active: true,
+          created_at: now,
+          updated_at: now,
+        };
+        ops.push({
+          type: 'set',
+          entity: 'academic_periods',
+          id: activePeriod.id,
+          data: activePeriod as unknown as Record<string, unknown>,
+        });
+      }
+
+      if (examSettings.length === 0 && activePeriod) {
+        const examSetting: ExamSettings = {
+          id: 'exam-setting-default',
+          period_id: activePeriod.id,
+          calculation_mode: 'AVERAGE',
+          components: DEFAULT_EXAM_COMPONENTS,
+          predicate_rules: DEFAULT_PREDICATE_RULES,
+          created_at: now,
+          updated_at: now,
+        };
+        ops.push({
+          type: 'set',
+          entity: 'exam_settings',
+          id: examSetting.id,
+          data: examSetting as unknown as Record<string, unknown>,
+        });
+      }
+
+      if (statusMasters.length === 0) {
+        for (const status of DEFAULT_REPORT_STATUSES) {
+          const rec: ReportStatusMaster = {
+            ...status,
+            id: status.code,
+            created_at: now,
+            updated_at: now,
+          };
+          ops.push({
+            type: 'set',
+            entity: 'report_status_masters',
+            id: rec.id,
+            data: rec as unknown as Record<string, unknown>,
+          });
+        }
+      }
+
+      if (layoutSettings.length === 0) {
+        const layout: LayoutSettings = {
+          id: 'layout-default',
+          kop_image_ref: null,
+          logo_image_ref: null,
+          footer_image_ref: null,
+          footer_placement: {
+            cover: true,
+            identity: true,
+            transcript: true,
+            portal: true,
+          },
+          paper_size: 'A4',
+          print_margin_mm: 12,
+          show_class_ledger_in_portal: true,
+          identity_fields_config: DEFAULT_IDENTITY_FIELDS_CONFIG,
+          target_aspects_config: DEFAULT_TARGET_ASPECTS_CONFIG,
+          created_at: now,
+          updated_at: now,
+        };
+        ops.push({
+          type: 'set',
+          entity: 'layout_settings',
+          id: layout.id,
+          data: layout as unknown as Record<string, unknown>,
+        });
+      }
+
+      if (appSettings.length === 0) {
+        const defaultAppSetting: AppSettings = {
+          id: 'app-settings-default',
+          app_name: 'Rapor Digital',
+          app_subtitle: 'Madin PP. Wahyu Hidayatul Islam',
+          secretariat_wa: '6285854772280',
+          bg_image_ref: null,
+          bg_target: 'NONE',
+          logo_size_px: 85,
+          show_footer_text: false,
+          enable_portal_manual: true,
+          enable_portal_qr_scan: true,
+          created_at: now,
+          updated_at: now,
+        };
+        ops.push({
+          type: 'set',
+          entity: 'app_settings',
+          id: defaultAppSetting.id,
+          data: defaultAppSetting as unknown as Record<string, unknown>,
+        });
+      }
+
+      if (users.length === 0) {
+        const defaultPassHash = await hashPassword('superadmin123');
+        const superAdmin: User = {
+          id: 'user-super-admin',
+          username: 'superadmin',
+          password_hash: defaultPassHash,
+          plain_password: 'superadmin123',
+          full_name: 'Super Admin',
+          role: 'SUPER_ADMIN',
+          assigned_class_ids: null,
+          is_active: true,
+          created_at: now,
+          updated_at: now,
+        };
+        ops.push({
+          type: 'set',
+          entity: 'users',
+          id: superAdmin.id,
+          data: superAdmin as unknown as Record<string, unknown>,
+        });
+      }
     }
 
     if (ops.length > 0) {
       await this.commitOperations(ops);
     }
+
+    await withQuotaGuard(() =>
+      setDoc(seedMetaRef, {
+        seeded: true,
+        katabah_migrated: true,
+        seeded_at: seedMetaSnap.exists() ? (seedMetaSnap.data()?.seeded_at ?? now) : now,
+        updated_at: now,
+      })
+    );
   }
 
   async get<K extends EntityName>(entity: K, id: string): Promise<EntityMap[K] | null> {

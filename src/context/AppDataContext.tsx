@@ -127,9 +127,14 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         dataRepository.list('app_settings'),
       ]);
 
-      setInstitution(instList[0] ?? null);
+      const latestByUpdated = <T extends { updated_at?: string }>(items: T[]): T | null =>
+        [...items].sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))[0] ?? null;
+
+      setInstitution(latestByUpdated(instList));
       setPeriods(periodList);
-      setAllExamSettings(examSettingList);
+      setAllExamSettings(
+        [...examSettingList].sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))
+      );
       setClasses(classList.sort((a, b) => a.sort_order - b.sort_order));
       setStudents(studentList);
       setSubjects(subjectList.sort((a, b) => a.sort_order - b.sort_order));
@@ -155,10 +160,10 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
           (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
         )
       );
-      const currentAppSetting = appSettingList[0] ?? null;
+      const currentAppSetting = latestByUpdated(appSettingList);
       setAppSettings(currentAppSetting);
 
-      const layout = layoutList[0] ?? null;
+      const layout = latestByUpdated(layoutList);
       setLayoutSettings(layout);
       const [logoImg, kopImg, footerImg, bgImg, secLogoImg] = await Promise.all([
         layout?.logo_image_ref ? dataRepository.getImageAsset(layout.logo_image_ref) : Promise.resolve(null),

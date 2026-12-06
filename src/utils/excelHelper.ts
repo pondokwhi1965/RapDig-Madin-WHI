@@ -238,6 +238,10 @@ function normalizeClassKey(name: string): string {
   return name.trim().replace(/\s+/g, ' ').replace(/[–—]/g, '-').toUpperCase();
 }
 
+function normalizeLooseClassKey(name: string): string {
+  return name.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
 export function parseStudentRowsFromAoa(
   rows: unknown[][],
   classes: ClassRoom[]
@@ -308,6 +312,7 @@ export function parseStudentRowsFromAoa(
   };
 
   const classByName = new Map(classes.map((c) => [normalizeClassKey(c.name), c.id]));
+  const classByLooseName = new Map(classes.map((c) => [normalizeLooseClassKey(c.name), c.id]));
   const preview: StudentImportPreviewRow[] = [];
 
   for (let i = 1; i < rows.length; i++) {
@@ -329,7 +334,10 @@ export function parseStudentRowsFromAoa(
     const rawGender = str(idxMap.gender).toUpperCase();
     const gender = rawGender === 'P' ? 'P' : 'L';
     const rawClassName = str(idxMap.kelas_diniyah);
-    const classId = classByName.get(normalizeClassKey(rawClassName)) ?? '';
+    const classId =
+      classByName.get(normalizeClassKey(rawClassName)) ??
+      classByLooseName.get(normalizeLooseClassKey(rawClassName)) ??
+      '';
 
     const candidate: Partial<Student> = {
       e_id: null,
@@ -435,11 +443,7 @@ export async function parseStudentImportFile(
   const firstSheet = wb.SheetNames[0];
   if (!firstSheet) return [];
 
-  const rows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[firstSheet], {
-    header: 1,
-    defval: '',
-    raw: false,
-  });
+  const rows = trimSheetToUsedRows(wb.Sheets[firstSheet]);
 
   return parseStudentRowsFromAoa(rows, classes);
 }
@@ -988,6 +992,7 @@ export async function parseSubjectImportFile(
   };
 
   const classByName = new Map(classes.map((c) => [normalizeClassKey(c.name), c.id]));
+  const classByLooseName = new Map(classes.map((c) => [normalizeLooseClassKey(c.name), c.id]));
   const preview: SubjectImportPreviewRow[] = [];
 
   for (let i = 1; i < rows.length; i++) {
@@ -1002,7 +1007,10 @@ export async function parseSubjectImportFile(
     const rawOrder = Number(str(idx.urutan));
     const rawStatus = str(idx.status).toUpperCase();
 
-    const classId = classByName.get(normalizeClassKey(rawClass)) ?? '';
+    const classId =
+      classByName.get(normalizeClassKey(rawClass)) ??
+      classByLooseName.get(normalizeLooseClassKey(rawClass)) ??
+      '';
     const errors: string[] = [];
     if (!classId) errors.push(`Kelas "${rawClass || '-'}" tidak ditemukan di Master Kelas.`);
     if (!rawSubject) errors.push('Nama Mata Pelajaran wajib diisi.');

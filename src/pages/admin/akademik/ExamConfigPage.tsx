@@ -997,7 +997,7 @@ export const ExamConfigPage: React.FC = () => {
             <div>
               <h2 className="font-bold text-slate-900">Visibilitas Nilai</h2>
               <p className="text-xs text-slate-500">
-                Atur kontrol ceklis tampil/sembunyi nilai per komponen ujian (misal Musyafahah / Katabah) pada input nilai dan rapor.
+                Atur kapan nilai ujian disembunyikan (manual di Input Nilai atau otomatis bagi santri belum mengambil kartu) serta cara tampilan dan perhitungannya.
               </p>
             </div>
             <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer shrink-0">
@@ -1012,146 +1012,32 @@ export const ExamConfigPage: React.FC = () => {
             </label>
           </div>
 
-          {(enableScoreVisibilityControl || uncollectedHiddenComponents.length > 0) && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
-              <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2.5">
-                <p className="text-xs font-bold text-slate-700">
-                  Warna Nilai Tersembunyi
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <label
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${hiddenScoreColor === 'GRAY'
-                        ? 'bg-slate-200/80 border-slate-400 text-slate-800 font-semibold'
-                        : 'bg-white border-slate-200 text-slate-600'
-                      }`}
-                  >
-                    <input
-                      type="radio"
-                      name="hiddenScoreColor"
-                      checked={hiddenScoreColor === 'GRAY'}
-                      disabled={!isSuperAdmin}
-                      onChange={() => setHiddenScoreColor('GRAY')}
-                      className="accent-slate-600"
-                    />
-                    <span>Abu-abu</span>
-                  </label>
-                  <label
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${hiddenScoreColor === 'RED'
-                        ? 'bg-rose-50 border-rose-400 text-rose-700 font-semibold'
-                        : 'bg-white border-slate-200 text-slate-600'
-                      }`}
-                  >
-                    <input
-                      type="radio"
-                      name="hiddenScoreColor"
-                      checked={hiddenScoreColor === 'RED'}
-                      disabled={!isSuperAdmin}
-                      onChange={() => setHiddenScoreColor('RED')}
-                      className="accent-rose-600"
-                    />
-                    <span>Merah</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2.5">
-                <p className="text-xs font-bold text-slate-700">
-                  Tampilan di Rapor
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <label
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${hiddenScoreDisplay === 'DASH'
-                        ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
-                        : 'bg-white border-slate-200 text-slate-600'
-                      }`}
-                  >
-                    <input
-                      type="radio"
-                      name="hiddenScoreDisplay"
-                      checked={hiddenScoreDisplay === 'DASH'}
-                      disabled={!isSuperAdmin}
-                      onChange={() => setHiddenScoreDisplay('DASH')}
-                      className="accent-whi-primary"
-                    />
-                    <span>&quot;-&quot; (Strip)</span>
-                  </label>
-                  <label
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${hiddenScoreDisplay === 'ZERO'
-                        ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
-                        : 'bg-white border-slate-200 text-slate-600'
-                      }`}
-                  >
-                    <input
-                      type="radio"
-                      name="hiddenScoreDisplay"
-                      checked={hiddenScoreDisplay === 'ZERO'}
-                      disabled={!isSuperAdmin}
-                      onChange={() => setHiddenScoreDisplay('ZERO')}
-                      className="accent-whi-primary"
-                    />
-                    <span>&quot;0&quot; (Nol)</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2.5">
-                <p className="text-xs font-bold text-slate-700">
-                  Perhitungan Nilai Akhir
-                </p>
-                <div className="flex flex-col gap-1.5">
-                  {(
-                    [
-                      ['INCLUDE', 'Tetap Dihitung (Nilai Asli)'],
-                      ['EXCLUDE', 'Tidak Dihitung (Abaikan)'],
-                      ['ZERO', 'Dianggap 0 (Nol)'],
-                    ] as const
-                  ).map(([val, label]) => (
-                    <label
-                      key={val}
-                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${hiddenScoreCalculation === val
-                          ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
-                          : 'bg-white border-slate-200 text-slate-600'
-                        }`}
-                    >
-                      <input
-                        type="radio"
-                        name="hiddenScoreCalculation"
-                        checked={hiddenScoreCalculation === val}
-                        disabled={!isSuperAdmin}
-                        onChange={() => setHiddenScoreCalculation(val)}
-                        className="accent-whi-primary"
-                      />
-                      <span>{label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
+          {/* Pengaturan Kartu Ujian & Aturan Otomatis */}
           <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 space-y-3">
-            <p className="text-xs font-bold text-slate-700">Pengaturan Kartu Ujian</p>
-            <div className="flex flex-col sm:flex-row flex-wrap gap-4">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showExamCardInReport}
-                  disabled={!isSuperAdmin}
-                  onChange={(e) => setShowExamCardInReport(e.target.checked)}
-                  className="accent-whi-primary"
-                />
-                <span>Tampilkan status Pengambilan Kartu Ujian di rapor</span>
-              </label>
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showUncollectedCardLabel}
-                  disabled={!isSuperAdmin}
-                  onChange={(e) => setShowUncollectedCardLabel(e.target.checked)}
-                  className="accent-whi-primary"
-                />
-                <span>Tampilkan label &quot;Belum Ambil Kartu&quot; saat input nilai</span>
-              </label>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <p className="text-xs font-bold text-slate-700">Pengaturan Kartu Ujian</p>
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showExamCardInReport}
+                    disabled={!isSuperAdmin}
+                    onChange={(e) => setShowExamCardInReport(e.target.checked)}
+                    className="accent-whi-primary"
+                  />
+                  <span>Tampilkan status Pengambilan Kartu Ujian di rapor</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showUncollectedCardLabel}
+                    disabled={!isSuperAdmin}
+                    onChange={(e) => setShowUncollectedCardLabel(e.target.checked)}
+                    className="accent-whi-primary"
+                  />
+                  <span>Tampilkan label &quot;Belum Ambil Kartu&quot; saat input nilai</span>
+                </label>
+              </div>
             </div>
 
             <div className="pt-2.5 border-t border-slate-200/80 space-y-2">
@@ -1219,6 +1105,131 @@ export const ExamConfigPage: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Tampilan & Perhitungan Nilai yang Disembunyikan */}
+          {(enableScoreVisibilityControl || uncollectedHiddenComponents.length > 0) && (
+            <div className="space-y-3 pt-1">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-slate-700">
+                    Warna Nilai Tersembunyi
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <label
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                        hiddenScoreColor === 'GRAY'
+                          ? 'bg-slate-200/80 border-slate-400 text-slate-800 font-semibold'
+                          : 'bg-white border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="hiddenScoreColor"
+                        checked={hiddenScoreColor === 'GRAY'}
+                        disabled={!isSuperAdmin}
+                        onChange={() => setHiddenScoreColor('GRAY')}
+                        className="accent-slate-600"
+                      />
+                      <span>Abu-abu</span>
+                    </label>
+                    <label
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                        hiddenScoreColor === 'RED'
+                          ? 'bg-rose-50 border-rose-400 text-rose-700 font-semibold'
+                          : 'bg-white border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="hiddenScoreColor"
+                        checked={hiddenScoreColor === 'RED'}
+                        disabled={!isSuperAdmin}
+                        onChange={() => setHiddenScoreColor('RED')}
+                        className="accent-rose-600"
+                      />
+                      <span>Merah</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-slate-700">
+                    Tampilan di Rapor
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <label
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                        hiddenScoreDisplay === 'DASH'
+                          ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
+                          : 'bg-white border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="hiddenScoreDisplay"
+                        checked={hiddenScoreDisplay === 'DASH'}
+                        disabled={!isSuperAdmin}
+                        onChange={() => setHiddenScoreDisplay('DASH')}
+                        className="accent-whi-primary"
+                      />
+                      <span>&quot;-&quot; (Strip)</span>
+                    </label>
+                    <label
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                        hiddenScoreDisplay === 'ZERO'
+                          ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
+                          : 'bg-white border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="hiddenScoreDisplay"
+                        checked={hiddenScoreDisplay === 'ZERO'}
+                        disabled={!isSuperAdmin}
+                        onChange={() => setHiddenScoreDisplay('ZERO')}
+                        className="accent-whi-primary"
+                      />
+                      <span>&quot;0&quot; (Nol)</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <p className="text-xs font-bold text-slate-700">
+                  Perhitungan Nilai Akhir
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      ['INCLUDE', 'Tetap Dihitung (Nilai Asli)'],
+                      ['EXCLUDE', 'Tidak Dihitung (Abaikan)'],
+                      ['ZERO', 'Dianggap 0 (Nol)'],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <label
+                      key={val}
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                        hiddenScoreCalculation === val
+                          ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
+                          : 'bg-white border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="hiddenScoreCalculation"
+                        checked={hiddenScoreCalculation === val}
+                        disabled={!isSuperAdmin}
+                        onChange={() => setHiddenScoreCalculation(val)}
+                        className="accent-whi-primary"
+                      />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </section>
 
         {isSuperAdmin && (

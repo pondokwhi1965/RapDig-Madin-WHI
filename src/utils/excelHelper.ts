@@ -640,11 +640,14 @@ function resolveHeaderColumn(
     .replace(/\(\s*bobot[^)]*\)\s*$/i, '')
     .trim();
   const normalizedHeader = normalizeHeaderText(strippedHeader).replace(/kitabah?/g, 'katabah');
+  const normalizedWithoutParens = normalizedHeader.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
   const looseHeader = normalizedHeader.replace(/[^a-z0-9]/g, '');
+  const looseWithoutParens = normalizedWithoutParens.replace(/[^a-z0-9]/g, '');
   for (const sub of subjects) {
-    const display = normalizeHeaderText(formatSubjectDisplayName(sub));
-    const simple = normalizeHeaderText(sub.subject_name);
-    const kitab = sub.kitab_name ? normalizeHeaderText(sub.kitab_name) : '';
+    const display = normalizeHeaderText(formatSubjectDisplayName(sub)).replace(/kitabah?/g, 'katabah');
+    const simple = normalizeHeaderText(sub.subject_name).replace(/kitabah?/g, 'katabah');
+    const kitab = sub.kitab_name ? normalizeHeaderText(sub.kitab_name).replace(/kitabah?/g, 'katabah') : '';
+    const teacher = sub.teacher_name ? normalizeHeaderText(sub.teacher_name).replace(/kitabah?/g, 'katabah') : '';
     for (const comp of activeComponents) {
       const compLabel = normalizeHeaderText(comp.label).replace(/kitabah?/g, 'katabah');
       const compCode = normalizeHeaderText(comp.code).replace(/kitabah?/g, 'katabah');
@@ -659,9 +662,19 @@ function resolveHeaderColumn(
       if (kitab) {
         candidates.push(`${kitab} - ${compLabel}`, `${kitab} - ${compCode}`);
       }
+      if (teacher) {
+        candidates.push(
+          `${display} (${teacher}) - ${compLabel}`,
+          `${simple} (${teacher}) - ${compLabel}`
+        );
+      }
       if (
         candidates.includes(normalizedHeader) ||
-        candidates.some((cand) => cand.replace(/[^a-z0-9]/g, '') === looseHeader)
+        candidates.includes(normalizedWithoutParens) ||
+        candidates.some((cand) => {
+          const looseCand = cand.replace(/[^a-z0-9]/g, '');
+          return looseCand === looseHeader || looseCand === looseWithoutParens;
+        })
       ) {
         return {
           subjectId: sub.id,
@@ -725,7 +738,13 @@ export function parseClassGradesImportBuffer(
           Array.isArray(r) &&
           r.some((cell) => {
             const up = String(cell ?? '').trim().toUpperCase();
-            return up === 'NIS' || up === 'NAMA SANTRI' || up === 'NAMA LENGKAP';
+            return (
+              up === 'NIS' ||
+              up === 'NO. INDUK' ||
+              up === 'NAMA SANTRI' ||
+              up === 'NAMA LENGKAP' ||
+              up === 'NAMA'
+            );
           })
       )
     );

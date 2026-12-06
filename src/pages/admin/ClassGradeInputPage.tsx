@@ -1476,12 +1476,12 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                     </div>
                   )}
 
-                  {/* Set Semua Nilai per Jenis Ujian */}
+                  {/* Set Semua Nilai per Jenis Ujian & Visibilitas */}
                   {activeComponents.length > 0 && (
-                    <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-semibold text-[#0f4624]">
-                          Set Semua Nilai per Jenis Ujian:
+                          Set Semua:
                         </span>
                         <select
                           value={bulkExamCode}
@@ -1502,41 +1502,43 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                           value={bulkExamScore}
                           onChange={(e) => setBulkExamScore(e.target.value)}
                           placeholder="0 - 100"
-                          className="w-24 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs text-center font-semibold"
+                          title="Kosongkan angka lalu klik Set Semua untuk mereset kolom ujian tersebut"
+                          className="w-20 rounded-lg border border-emerald-200 bg-white px-2 py-1.5 text-xs text-center font-semibold"
                         />
                         <button
                           type="button"
                           onClick={handleApplyAllForExam}
+                          title="Kosongkan angka lalu klik Set Semua untuk mereset kolom ujian tersebut"
                           className="px-3 py-1.5 rounded-lg bg-[#0f4624] hover:bg-[#0b351b] text-white text-xs font-semibold"
                         >
-                          Set Semua ({activeStudents.length} Santri)
+                          Set Semua ({activeStudents.length})
                         </button>
                       </div>
-                      <span className="text-[11px] text-slate-500">
-                        Kosongkan angka lalu klik Set Semua untuk mereset kolom ujian tersebut.
-                      </span>
-                      {enableScoreVisibilityControl && (
-                        <div className="w-full pt-2 border-t border-emerald-200/70 flex flex-wrap items-center justify-between gap-2">
+
+                      {enableScoreVisibilityControl ? (
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-semibold text-[#0f4624]">
-                            Visibilitas Nilai Ujian:
+                            Visibilitas:
                           </span>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={handleShowAllVisibility}
-                              className="px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-semibold"
-                            >
-                              Tampilkan Semua
-                            </button>
-                            <button
-                              type="button"
-                              onClick={handleOpenVisibilityModal}
-                              className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-xs font-semibold"
-                            >
-                              Tampilkan Beberapa
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={handleShowAllVisibility}
+                            className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-semibold"
+                          >
+                            Tampilkan Semua
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleOpenVisibilityModal}
+                            className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-xs font-semibold"
+                          >
+                            Tampilkan Beberapa
+                          </button>
                         </div>
+                      ) : (
+                        <span className="text-[11px] text-slate-500">
+                          Kosongkan angka lalu klik Set Semua untuk mereset kolom ujian tersebut.
+                        </span>
                       )}
                     </div>
                   )}

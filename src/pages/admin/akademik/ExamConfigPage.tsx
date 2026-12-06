@@ -989,30 +989,51 @@ export const ExamConfigPage: React.FC = () => {
 
         {/* Visibilitas Nilai */}
         <section className="bg-white rounded-xl border border-emerald-100 p-5 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="font-bold text-slate-900">Visibilitas Nilai</h2>
-              <p className="text-xs text-slate-500">
-                Atur kapan nilai ujian disembunyikan (manual di Input Nilai atau otomatis bagi santri belum mengambil kartu) serta cara tampilan dan perhitungannya.
-              </p>
-            </div>
-            <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer shrink-0">
-              <input
-                type="checkbox"
-                checked={enableScoreVisibilityControl}
-                disabled={!isSuperAdmin}
-                onChange={(e) => setEnableScoreVisibilityControl(e.target.checked)}
-                className="accent-whi-primary"
-              />
-              <span>Tampilkan Ceklis Tampil/Sembunyi di Input Nilai</span>
-            </label>
+          <div>
+            <h2 className="font-bold text-slate-900">Visibilitas Nilai</h2>
+            <p className="text-xs text-slate-500">
+              Nilai asli santri tidak pernah dihapus. Atur sumber penyembunyian nilai terlebih dahulu, lalu tentukan tampilan dan perhitungannya di bawah.
+            </p>
           </div>
 
-          {/* Pengaturan Kartu Ujian & Aturan Otomatis */}
-          <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <p className="text-xs font-bold text-slate-700">Pengaturan Kartu Ujian</p>
-              <div className="flex flex-wrap gap-x-5 gap-y-2">
+          {/* Alur Atas: Sumber & Aturan Penyembunyian */}
+          <div className="space-y-3">
+            {/* Kontrol Manual di Input Nilai */}
+            <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="text-xs font-bold text-slate-800">
+                  Kontrol Manual di Input Nilai
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Menampilkan ceklis tampil/sembunyi di sebelah kolom nilai ujian. Aturan yang sudah tersimpan tetap dihormati walau ceklis dimatikan.
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer shrink-0 bg-white px-3 py-2 rounded-lg border border-slate-200">
+                <input
+                  type="checkbox"
+                  checked={enableScoreVisibilityControl}
+                  disabled={!isSuperAdmin}
+                  onChange={(e) => setEnableScoreVisibilityControl(e.target.checked)}
+                  className="accent-whi-primary"
+                />
+                <span>Tampilkan Ceklis di Input Nilai</span>
+              </label>
+            </div>
+
+            {/* Aturan Otomatis Kartu Ujian */}
+            <div className="p-3.5 rounded-xl bg-amber-50/40 border border-amber-200/80 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-slate-800">
+                    Aturan Kartu Ujian (Prioritas Mengikat)
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Jika santri belum mengambil kartu, blokir kartu ujian tidak dapat dibuka melalui ceklis manual dan otomatis terbuka saat kartu diambil.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1">
                 <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1034,217 +1055,218 @@ export const ExamConfigPage: React.FC = () => {
                   <span>Tampilkan label &quot;Belum Ambil Kartu&quot; saat input nilai</span>
                 </label>
               </div>
-            </div>
 
-            <div className="pt-2.5 border-t border-slate-200/80 space-y-2">
-              <p className="text-xs font-semibold text-slate-700">
-                Bagi santri yang Belum Mengambil Kartu Ujian:
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {(() => {
-                  const activeCompCodes = components.filter((c) => c.active).map((c) => c.code);
-                  const isAll = uncollectedHiddenComponents.includes('ALL');
-                  return (
-                    <>
-                      {components
-                        .filter((c) => c.active)
-                        .map((comp) => {
-                          const checked = isAll || uncollectedHiddenComponents.includes(comp.code);
-                          return (
-                            <label
-                              key={comp.code}
-                              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                                checked
-                                  ? 'bg-amber-50 border-amber-300 text-amber-900 font-semibold'
-                                  : 'bg-white border-slate-200 text-slate-600'
-                              }`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                disabled={!isSuperAdmin}
-                                onChange={(e) => {
-                                  if (e.target.checked) {
-                                    const nextCodes = Array.from(
-                                      new Set([
-                                        ...uncollectedHiddenComponents.filter((c) => c !== 'ALL'),
-                                        comp.code,
-                                      ])
-                                    );
-                                    const allChecked =
-                                      activeCompCodes.length > 0 &&
-                                      activeCompCodes.every((code) => nextCodes.includes(code));
-                                    setUncollectedHiddenComponents(
-                                      allChecked ? ['ALL', ...nextCodes] : nextCodes
-                                    );
-                                  } else {
-                                    const base = isAll
-                                      ? activeCompCodes
-                                      : uncollectedHiddenComponents.filter((c) => c !== 'ALL');
-                                    setUncollectedHiddenComponents(
-                                      base.filter((c) => c !== comp.code)
-                                    );
-                                  }
-                                }}
-                                className="accent-amber-600"
-                              />
-                              <span>Tidak tampilkan nilai ujian {comp.label}</span>
-                            </label>
-                          );
-                        })}
-                      <label
-                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                          isAll
-                            ? 'bg-rose-50 border-rose-300 text-rose-800 font-semibold'
-                            : 'bg-white border-slate-200 text-slate-700'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isAll}
-                          disabled={!isSuperAdmin}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setUncollectedHiddenComponents(['ALL', ...activeCompCodes]);
-                            } else {
-                              setUncollectedHiddenComponents([]);
-                            }
-                          }}
-                          className="accent-rose-600"
-                        />
-                        <span>Tidak tampilkan semuanya</span>
-                      </label>
-                    </>
-                  );
-                })()}
+              <div className="pt-2.5 border-t border-amber-200/60 space-y-2">
+                <p className="text-xs font-semibold text-slate-700">
+                  Bagi santri yang Belum Mengambil Kartu Ujian:
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {(() => {
+                    const activeCompCodes = components.filter((c) => c.active).map((c) => c.code);
+                    const isAll = uncollectedHiddenComponents.includes('ALL');
+                    return (
+                      <>
+                        {components
+                          .filter((c) => c.active)
+                          .map((comp) => {
+                            const checked = isAll || uncollectedHiddenComponents.includes(comp.code);
+                            return (
+                              <label
+                                key={comp.code}
+                                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                                  checked
+                                    ? 'bg-amber-100/80 border-amber-300 text-amber-900 font-semibold'
+                                    : 'bg-white border-slate-200 text-slate-600'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={!isSuperAdmin}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      const nextCodes = Array.from(
+                                        new Set([
+                                          ...uncollectedHiddenComponents.filter((c) => c !== 'ALL'),
+                                          comp.code,
+                                        ])
+                                      );
+                                      const allChecked =
+                                        activeCompCodes.length > 0 &&
+                                        activeCompCodes.every((code) => nextCodes.includes(code));
+                                      setUncollectedHiddenComponents(
+                                        allChecked ? ['ALL', ...nextCodes] : nextCodes
+                                      );
+                                    } else {
+                                      const base = isAll
+                                        ? activeCompCodes
+                                        : uncollectedHiddenComponents.filter((c) => c !== 'ALL');
+                                      setUncollectedHiddenComponents(
+                                        base.filter((c) => c !== comp.code)
+                                      );
+                                    }
+                                  }}
+                                  className="accent-amber-600"
+                                />
+                                <span>Tidak tampilkan nilai ujian {comp.label}</span>
+                              </label>
+                            );
+                          })}
+                        <label
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                            isAll
+                              ? 'bg-rose-50 border-rose-300 text-rose-800 font-semibold'
+                              : 'bg-white border-slate-200 text-slate-700'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isAll}
+                            disabled={!isSuperAdmin}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setUncollectedHiddenComponents(['ALL', ...activeCompCodes]);
+                              } else {
+                                setUncollectedHiddenComponents([]);
+                              }
+                            }}
+                            className="accent-rose-600"
+                          />
+                          <span>Tidak tampilkan semuanya</span>
+                        </label>
+                      </>
+                    );
+                  })()}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Tampilan & Perhitungan Nilai yang Disembunyikan */}
-          {(enableScoreVisibilityControl || uncollectedHiddenComponents.length > 0) && (
-            <div className="space-y-3 pt-1">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-slate-700">
-                    Warna Nilai Tersembunyi
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <label
-                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                        hiddenScoreColor === 'GRAY'
-                          ? 'bg-slate-200/80 border-slate-400 text-slate-800 font-semibold'
-                          : 'bg-white border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="hiddenScoreColor"
-                        checked={hiddenScoreColor === 'GRAY'}
-                        disabled={!isSuperAdmin}
-                        onChange={() => setHiddenScoreColor('GRAY')}
-                        className="accent-slate-600"
-                      />
-                      <span>Abu-abu</span>
-                    </label>
-                    <label
-                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                        hiddenScoreColor === 'RED'
-                          ? 'bg-rose-50 border-rose-400 text-rose-700 font-semibold'
-                          : 'bg-white border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="hiddenScoreColor"
-                        checked={hiddenScoreColor === 'RED'}
-                        disabled={!isSuperAdmin}
-                        onChange={() => setHiddenScoreColor('RED')}
-                        className="accent-rose-600"
-                      />
-                      <span>Merah</span>
-                    </label>
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-slate-700">
-                    Tampilan di Rapor
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <label
-                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                        hiddenScoreDisplay === 'DASH'
-                          ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
-                          : 'bg-white border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="hiddenScoreDisplay"
-                        checked={hiddenScoreDisplay === 'DASH'}
-                        disabled={!isSuperAdmin}
-                        onChange={() => setHiddenScoreDisplay('DASH')}
-                        className="accent-whi-primary"
-                      />
-                      <span>&quot;-&quot; (Strip)</span>
-                    </label>
-                    <label
-                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                        hiddenScoreDisplay === 'ZERO'
-                          ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
-                          : 'bg-white border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="hiddenScoreDisplay"
-                        checked={hiddenScoreDisplay === 'ZERO'}
-                        disabled={!isSuperAdmin}
-                        onChange={() => setHiddenScoreDisplay('ZERO')}
-                        className="accent-whi-primary"
-                      />
-                      <span>&quot;0&quot; (Nol)</span>
-                    </label>
-                  </div>
+          {/* Alur Bawah: Efek Saat Nilai Disembunyikan */}
+          <div className="pt-2 border-t border-slate-100 space-y-3">
+            <p className="text-xs font-bold text-slate-700">
+              Efek Saat Nilai Disembunyikan (Berlaku untuk Aturan Kartu Ujian &amp; Ceklis Manual)
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-slate-700">
+                  Indikator di Input Nilai
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <label
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                      hiddenScoreColor === 'GRAY'
+                        ? 'bg-slate-200/80 border-slate-400 text-slate-800 font-semibold'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="hiddenScoreColor"
+                      checked={hiddenScoreColor === 'GRAY'}
+                      disabled={!isSuperAdmin}
+                      onChange={() => setHiddenScoreColor('GRAY')}
+                      className="accent-slate-600"
+                    />
+                    <span>Abu-abu</span>
+                  </label>
+                  <label
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                      hiddenScoreColor === 'RED'
+                        ? 'bg-rose-50 border-rose-400 text-rose-700 font-semibold'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="hiddenScoreColor"
+                      checked={hiddenScoreColor === 'RED'}
+                      disabled={!isSuperAdmin}
+                      onChange={() => setHiddenScoreColor('RED')}
+                      className="accent-rose-600"
+                    />
+                    <span>Merah</span>
+                  </label>
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <p className="text-xs font-bold text-slate-700">
-                  Perhitungan Nilai Akhir
+              <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-slate-700">
+                  Tampilan di Rapor
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {(
-                    [
-                      ['INCLUDE', 'Tetap Dihitung (Nilai Asli)'],
-                      ['EXCLUDE', 'Tidak Dihitung (Abaikan)'],
-                      ['ZERO', 'Dianggap 0 (Nol)'],
-                    ] as const
-                  ).map(([val, label]) => (
-                    <label
-                      key={val}
-                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                        hiddenScoreCalculation === val
-                          ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
-                          : 'bg-white border-slate-200 text-slate-600'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="hiddenScoreCalculation"
-                        checked={hiddenScoreCalculation === val}
-                        disabled={!isSuperAdmin}
-                        onChange={() => setHiddenScoreCalculation(val)}
-                        className="accent-whi-primary"
-                      />
-                      <span>{label}</span>
-                    </label>
-                  ))}
+                  <label
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                      hiddenScoreDisplay === 'DASH'
+                        ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="hiddenScoreDisplay"
+                      checked={hiddenScoreDisplay === 'DASH'}
+                      disabled={!isSuperAdmin}
+                      onChange={() => setHiddenScoreDisplay('DASH')}
+                      className="accent-whi-primary"
+                    />
+                    <span>&quot;-&quot; (Strip)</span>
+                  </label>
+                  <label
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                      hiddenScoreDisplay === 'ZERO'
+                        ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="hiddenScoreDisplay"
+                      checked={hiddenScoreDisplay === 'ZERO'}
+                      disabled={!isSuperAdmin}
+                      onChange={() => setHiddenScoreDisplay('ZERO')}
+                      className="accent-whi-primary"
+                    />
+                    <span>&quot;0&quot; (Nol)</span>
+                  </label>
                 </div>
               </div>
             </div>
-          )}
+
+            <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <p className="text-xs font-semibold text-slate-700">
+                Perhitungan Nilai Akhir &amp; Leger
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ['INCLUDE', 'Tetap Dihitung (Nilai Asli)'],
+                    ['EXCLUDE', 'Tidak Dihitung (Abaikan)'],
+                    ['ZERO', 'Dianggap 0 (Nol)'],
+                  ] as const
+                ).map(([val, label]) => (
+                  <label
+                    key={val}
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                      hiddenScoreCalculation === val
+                        ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="hiddenScoreCalculation"
+                      checked={hiddenScoreCalculation === val}
+                      disabled={!isSuperAdmin}
+                      onChange={() => setHiddenScoreCalculation(val)}
+                      className="accent-whi-primary"
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
         </section>
 
         {isSuperAdmin && (

@@ -223,21 +223,29 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
     }
   }, [mode]);
 
-  // Set default selected subject ketika ganti kelas
+  // Reset pratinjau impor & pesan hanya ketika benar-benar berpindah kelas
+  useEffect(() => {
+    setGradeImportPreview(null);
+    setError(null);
+    setSuccessMsg(null);
+    setExportSubjectIds(classSubjects.map((s) => s.id));
+  }, [classId]);
+
+  // Sinkronkan pilihan mapel ketika daftar mapel kelas diperbarui
   useEffect(() => {
     if (classSubjects.length > 0) {
       if (!classSubjects.some((s) => s.id === selectedSubjectId)) {
         setSelectedSubjectId(classSubjects[0].id);
       }
-      setExportSubjectIds(classSubjects.map((s) => s.id));
+      setExportSubjectIds((prev) => {
+        const validPrev = prev.filter((id) => classSubjects.some((s) => s.id === id));
+        return validPrev.length > 0 ? validPrev : classSubjects.map((s) => s.id);
+      });
     } else {
       setSelectedSubjectId('');
       setExportSubjectIds([]);
     }
-    setGradeImportPreview(null);
-    setError(null);
-    setSuccessMsg(null);
-  }, [classId, classSubjects]);
+  }, [classSubjects, selectedSubjectId]);
 
   // Sinkronkan draft nilai mapel terpilih
   useEffect(() => {

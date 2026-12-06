@@ -46,6 +46,7 @@ export const ExamConfigPage: React.FC = () => {
   const [enableScoreVisibilityControl, setEnableScoreVisibilityControl] = useState(false);
   const [hiddenScoreColor, setHiddenScoreColor] = useState<'GRAY' | 'RED'>('GRAY');
   const [hiddenScoreDisplay, setHiddenScoreDisplay] = useState<'DASH' | 'ZERO'>('DASH');
+  const [hiddenScoreCalculation, setHiddenScoreCalculation] = useState<'INCLUDE' | 'EXCLUDE' | 'ZERO'>('INCLUDE');
   const [showExamCardInReport, setShowExamCardInReport] = useState(false);
   const [showUncollectedCardLabel, setShowUncollectedCardLabel] = useState(false);
   const [targetAspects, setTargetAspects] = useState<TargetAspectConfig[]>(
@@ -75,6 +76,7 @@ export const ExamConfigPage: React.FC = () => {
       setEnableScoreVisibilityControl(currentPeriodSetting.enable_score_visibility_control ?? false);
       setHiddenScoreColor(currentPeriodSetting.hidden_score_color ?? 'GRAY');
       setHiddenScoreDisplay(currentPeriodSetting.hidden_score_display ?? 'DASH');
+      setHiddenScoreCalculation(currentPeriodSetting.hidden_score_calculation ?? 'INCLUDE');
       setShowExamCardInReport(currentPeriodSetting.show_exam_card_in_report ?? false);
       setShowUncollectedCardLabel(currentPeriodSetting.show_uncollected_card_label ?? false);
     } else {
@@ -93,6 +95,7 @@ export const ExamConfigPage: React.FC = () => {
       setEnableScoreVisibilityControl(fallback?.enable_score_visibility_control ?? false);
       setHiddenScoreColor(fallback?.hidden_score_color ?? 'GRAY');
       setHiddenScoreDisplay(fallback?.hidden_score_display ?? 'DASH');
+      setHiddenScoreCalculation(fallback?.hidden_score_calculation ?? 'INCLUDE');
       setShowExamCardInReport(fallback?.show_exam_card_in_report ?? false);
       setShowUncollectedCardLabel(fallback?.show_uncollected_card_label ?? false);
     }
@@ -296,6 +299,7 @@ export const ExamConfigPage: React.FC = () => {
           enable_score_visibility_control: enableScoreVisibilityControl,
           hidden_score_color: hiddenScoreColor,
           hidden_score_display: hiddenScoreDisplay,
+          hidden_score_calculation: hiddenScoreCalculation,
           show_exam_card_in_report: showExamCardInReport,
           show_uncollected_card_label: showUncollectedCardLabel,
         });
@@ -311,6 +315,7 @@ export const ExamConfigPage: React.FC = () => {
           enable_score_visibility_control: enableScoreVisibilityControl,
           hidden_score_color: hiddenScoreColor,
           hidden_score_display: hiddenScoreDisplay,
+          hidden_score_calculation: hiddenScoreCalculation,
           show_exam_card_in_report: showExamCardInReport,
           show_uncollected_card_label: showUncollectedCardLabel,
         });
@@ -334,7 +339,10 @@ export const ExamConfigPage: React.FC = () => {
       const periodGrades = subjectGrades.filter((g) => g.period_id === activePeriod.id);
       let recalculatedCount = 0;
       for (const g of periodGrades) {
-        const finalScore = calculateFinalScore(g.component_scores, normalizedComponents, mode);
+        const finalScore = calculateFinalScore(g.component_scores, normalizedComponents, mode, {
+          hiddenComponents: g.hidden_components,
+          hiddenCalculation: enableScoreVisibilityControl ? hiddenScoreCalculation : 'INCLUDE',
+        });
         const { predicate, description } = resolvePredicate(finalScore, normalizedRules);
         await dataRepository.update('subject_grades', g.id, {
           final_score: finalScore,
@@ -1067,6 +1075,40 @@ export const ExamConfigPage: React.FC = () => {
                     />
                     <span>Tampilkan &quot;0&quot; (Nol)</span>
                   </label>
+                </div>
+              </div>
+
+              <div className="space-y-2 md:col-span-2">
+                <p className="text-xs font-semibold text-slate-700">
+                  Perhitungan Nilai Akhir untuk Nilai yang Tidak Ditampilkan:
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      ['INCLUDE', 'Tetap Dihitung (Nilai Asli)'],
+                      ['EXCLUDE', 'Tidak Dihitung (Abaikan)'],
+                      ['ZERO', 'Dianggap 0 (Nol)'],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <label
+                      key={val}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs cursor-pointer ${
+                        hiddenScoreCalculation === val
+                          ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
+                          : 'bg-white border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="hiddenScoreCalculation"
+                        checked={hiddenScoreCalculation === val}
+                        disabled={!isSuperAdmin}
+                        onChange={() => setHiddenScoreCalculation(val)}
+                        className="accent-whi-primary"
+                      />
+                      <span>{label}</span>
+                    </label>
+                  ))}
                 </div>
               </div>
             </div>

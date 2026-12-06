@@ -168,6 +168,7 @@ export interface ExamSettings extends BaseTimestamps {
   enable_score_visibility_control?: boolean;
   hidden_score_color?: 'GRAY' | 'RED';
   hidden_score_display?: 'DASH' | 'ZERO';
+  hidden_score_calculation?: 'INCLUDE' | 'EXCLUDE' | 'ZERO';
 }
 
 export interface SubjectGrade extends BaseTimestamps {

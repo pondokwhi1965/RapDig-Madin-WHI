@@ -324,6 +324,9 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
   const showUncollectedCardLabel = Boolean(effectiveExamSettings.show_uncollected_card_label);
   const enableScoreVisibilityControl = Boolean(effectiveExamSettings.enable_score_visibility_control);
   const hiddenScoreColor = effectiveExamSettings.hidden_score_color ?? 'GRAY';
+  const hiddenScoreCalculation = enableScoreVisibilityControl
+    ? (effectiveExamSettings.hidden_score_calculation ?? 'INCLUDE')
+    : 'INCLUDE';
 
   const handleShowAllVisibility = () => {
     setHiddenDrafts((prev) => {
@@ -505,7 +508,11 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
         const finalScore = calculateFinalScore(
           scores,
           effectiveExamSettings.components,
-          effectiveExamSettings.calculation_mode
+          effectiveExamSettings.calculation_mode,
+          {
+            hiddenComponents: hiddenDrafts[st.id],
+            hiddenCalculation: hiddenScoreCalculation,
+          }
         );
         const { predicate, description } = resolvePredicate(
           finalScore,
@@ -642,15 +649,39 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
       const items: Array<Partial<SubjectGrade>> = [];
       for (const r of validRows) {
         for (const p of r.gradePayloads) {
+          const existing = subjectGrades.find(
+            (g) =>
+              g.period_id === activePeriod.id &&
+              g.student_id === r.studentId &&
+              g.subject_id === p.subject_id
+          );
+          const existingHidden = existing?.hidden_components ?? {};
+          const recomputedFinal =
+            hiddenScoreCalculation === 'INCLUDE'
+              ? p.final_score
+              : calculateFinalScore(
+                  p.component_scores,
+                  effectiveExamSettings.components,
+                  effectiveExamSettings.calculation_mode,
+                  {
+                    hiddenComponents: existingHidden,
+                    hiddenCalculation: hiddenScoreCalculation,
+                  }
+                );
+          const recomputedPred =
+            hiddenScoreCalculation === 'INCLUDE'
+              ? { predicate: p.predicate, description: p.description }
+              : resolvePredicate(recomputedFinal, effectiveExamSettings.predicate_rules);
           items.push({
             period_id: activePeriod.id,
             class_id: currentClass.id,
             student_id: r.studentId!,
             subject_id: p.subject_id,
             component_scores: p.component_scores,
-            final_score: p.final_score,
-            predicate: p.predicate,
-            description: p.description,
+            hidden_components: existingHidden,
+            final_score: recomputedFinal,
+            predicate: recomputedPred.predicate,
+            description: recomputedPred.description,
             updated_by: user?.id ?? null,
           });
         }
@@ -719,6 +750,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           homeroom_note: existing?.homeroom_note ?? null,
           promotion_decision: existing?.promotion_decision ?? null,
           is_validated: existing?.is_validated ?? false,
+          exam_card_taken: existing?.exam_card_taken ?? false,
           release_status_code: existing?.release_status_code ?? 'TERBIT',
           wa_sent_at: existing?.wa_sent_at ?? null,
           ...builder(st.id, existing),
@@ -1562,7 +1594,11 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                             const finalScore = calculateFinalScore(
                               draft,
                               effectiveExamSettings.components,
-                              effectiveExamSettings.calculation_mode
+                              effectiveExamSettings.calculation_mode,
+                              {
+                                hiddenComponents: hiddenDrafts[st.id],
+                                hiddenCalculation: hiddenScoreCalculation,
+                              }
                             );
                             if (gradeSortKey === 'final_score') return finalScore;
                             const { predicate, description } = resolvePredicate(
@@ -1665,7 +1701,11 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                             const finalScore = calculateFinalScore(
                               draft,
                               effectiveExamSettings.components,
-                              effectiveExamSettings.calculation_mode
+                              effectiveExamSettings.calculation_mode,
+                              {
+                                hiddenComponents: hiddenDrafts[st.id],
+                                hiddenCalculation: hiddenScoreCalculation,
+                              }
                             );
                             const { predicate, description } = resolvePredicate(
                               finalScore,

@@ -23,21 +23,42 @@ export function formatSubjectDisplayName(
     : subject.subject_name;
 }
 
+export interface CalculateFinalScoreOptions {
+  hiddenComponents?: Record<string, boolean>;
+  hiddenCalculation?: 'INCLUDE' | 'EXCLUDE' | 'ZERO';
+}
+
 export function calculateFinalScore(
   componentScores: Record<string, number | null>,
   components: ExamComponentConfig[],
-  mode: CalculationMode
+  mode: CalculationMode,
+  options?: CalculateFinalScoreOptions
 ): number | null {
   const activeComponents = components.filter((c) => c.active);
   if (activeComponents.length === 0) return null;
 
-  const validPairs = activeComponents
-    .map((c) => ({
-      config: c,
-      score:
+  const hiddenMap = options?.hiddenComponents;
+  const hiddenMode = options?.hiddenCalculation ?? 'INCLUDE';
+
+  const targetComponents =
+    hiddenMode === 'EXCLUDE' && hiddenMap
+      ? activeComponents.filter((c) => !hiddenMap[c.code])
+      : activeComponents;
+
+  if (targetComponents.length === 0) return null;
+
+  const validPairs = targetComponents
+    .map((c) => {
+      const isHidden = Boolean(hiddenMap?.[c.code]);
+      const rawScore =
         componentScores[c.code] ??
-        (c.code === 'KATABAH' ? componentScores['KITABAH'] : undefined),
-    }))
+        (c.code === 'KATABAH' ? componentScores['KITABAH'] : undefined);
+      const score = isHidden && hiddenMode === 'ZERO' ? 0 : rawScore;
+      return {
+        config: c,
+        score,
+      };
+    })
     .filter(
       (item): item is { config: ExamComponentConfig; score: number } =>
         typeof item.score === 'number' &&
@@ -50,11 +71,16 @@ export function calculateFinalScore(
 
   if (mode === 'AVERAGE') {
     const sum = validPairs.reduce((acc, item) => acc + item.score, 0);
-    return Math.round((sum / activeComponents.length) * 100) / 100;
+    return Math.round((sum / targetComponents.length) * 100) / 100;
   }
 
+  const totalWeight =
+    hiddenMode === 'EXCLUDE'
+      ? targetComponents.reduce((acc, c) => acc + c.weight, 0)
+      : 100;
+  const divisor = totalWeight > 0 ? totalWeight : 100;
   const weighted = validPairs.reduce(
-    (acc, item) => acc + item.score * (item.config.weight / 100),
+    (acc, item) => acc + item.score * (item.config.weight / divisor),
     0
   );
   return Math.round(weighted * 100) / 100;

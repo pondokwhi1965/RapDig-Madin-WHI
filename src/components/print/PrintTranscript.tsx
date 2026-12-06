@@ -274,9 +274,7 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                         const hideAllUncollected = uncollectedHidden.includes('ALL');
                         const isHiddenByCard =
                           hideAllUncollected || uncollectedHidden.includes(comp.code);
-                        const isHiddenByManual =
-                          Boolean(effectiveExamSettings?.enable_score_visibility_control) &&
-                          Boolean(g?.hidden_components?.[comp.code]);
+                        const isHiddenByManual = Boolean(g?.hidden_components?.[comp.code]);
                         const isHiddenComp = isHiddenByCard || isHiddenByManual;
                         const hiddenColorClass =
                           effectiveExamSettings?.hidden_score_color === 'RED'

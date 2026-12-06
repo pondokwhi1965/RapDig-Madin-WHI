@@ -325,16 +325,10 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
   const enableScoreVisibilityControl = Boolean(effectiveExamSettings.enable_score_visibility_control);
   const hiddenScoreColor = effectiveExamSettings.hidden_score_color ?? 'GRAY';
   const uncollectedHiddenComponents = effectiveExamSettings.uncollected_card_hidden_components ?? [];
-  const hasAnyVisibilityRule =
-    enableScoreVisibilityControl || uncollectedHiddenComponents.length > 0;
-  const hiddenScoreCalculation = hasAnyVisibilityRule
-    ? (effectiveExamSettings.hidden_score_calculation ?? 'INCLUDE')
-    : 'INCLUDE';
+  const hiddenScoreCalculation = effectiveExamSettings.hidden_score_calculation ?? 'INCLUDE';
 
   const getEffectiveHiddenMap = (studentId: string): Record<string, boolean> => {
-    const base: Record<string, boolean> = enableScoreVisibilityControl
-      ? { ...(hiddenDrafts[studentId] ?? {}) }
-      : {};
+    const base: Record<string, boolean> = { ...(hiddenDrafts[studentId] ?? {}) };
     if (!examCardTakenByStudentId.get(studentId) && uncollectedHiddenComponents.length > 0) {
       const hideAll = uncollectedHiddenComponents.includes('ALL');
       for (const comp of activeComponents) {
@@ -1794,8 +1788,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                             uncollectedHiddenComponents.includes(comp.code));
                                         const isHidden =
                                           isHiddenByCard ||
-                                          (enableScoreVisibilityControl &&
-                                            Boolean(hiddenDrafts[st.id]?.[comp.code]));
+                                          Boolean(hiddenDrafts[st.id]?.[comp.code]);
                                         const isRed =
                                           typeof rawVal === 'number' &&
                                           redThreshold !== null &&
@@ -1827,8 +1820,9 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                                 <input
                                                   type="checkbox"
                                                   checked={!isHidden}
-                                                  disabled={isResidu}
+                                                  disabled={isResidu || isHiddenByCard}
                                                   onChange={(e) => {
+                                                    if (isHiddenByCard) return;
                                                     const show = e.target.checked;
                                                     setHiddenDrafts((prev) => ({
                                                       ...prev,
@@ -1839,11 +1833,13 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                                     }));
                                                   }}
                                                   title={
-                                                    isHidden
-                                                      ? 'Nilai disembunyikan (centang untuk tampilkan)'
-                                                      : 'Nilai ditampilkan (hapus centang untuk sembunyikan)'
+                                                    isHiddenByCard
+                                                      ? 'Diblokir karena santri Belum Mengambil Kartu Ujian'
+                                                      : isHidden
+                                                        ? 'Nilai disembunyikan (centang untuk tampilkan)'
+                                                        : 'Nilai ditampilkan (hapus centang untuk sembunyikan)'
                                                   }
-                                                  className="w-4 h-4 accent-whi-primary cursor-pointer disabled:opacity-40"
+                                                  className="w-4 h-4 accent-whi-primary cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                                 />
                                               )}
                                             </div>

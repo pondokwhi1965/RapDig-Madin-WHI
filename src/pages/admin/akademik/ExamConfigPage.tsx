@@ -353,9 +353,7 @@ export const ExamConfigPage: React.FC = () => {
       const hideAllUncollected = uncollectedHiddenComponents.includes('ALL');
       let recalculatedCount = 0;
       for (const g of periodGrades) {
-        const mergedHidden: Record<string, boolean> = enableScoreVisibilityControl
-          ? { ...(g.hidden_components ?? {}) }
-          : {};
+        const mergedHidden: Record<string, boolean> = { ...(g.hidden_components ?? {}) };
         if (!cardTakenSet.has(g.student_id) && uncollectedHiddenComponents.length > 0) {
           for (const comp of normalizedComponents) {
             if (hideAllUncollected || uncollectedHiddenComponents.includes(comp.code)) {
@@ -363,11 +361,9 @@ export const ExamConfigPage: React.FC = () => {
             }
           }
         }
-        const hasAnyHiddenRule =
-          enableScoreVisibilityControl || uncollectedHiddenComponents.length > 0;
         const finalScore = calculateFinalScore(g.component_scores, normalizedComponents, mode, {
           hiddenComponents: mergedHidden,
-          hiddenCalculation: hasAnyHiddenRule ? hiddenScoreCalculation : 'INCLUDE',
+          hiddenCalculation: hiddenScoreCalculation,
         });
         const { predicate, description } = resolvePredicate(finalScore, normalizedRules);
         await dataRepository.update('subject_grades', g.id, {
@@ -1045,63 +1041,82 @@ export const ExamConfigPage: React.FC = () => {
                 Bagi santri yang Belum Mengambil Kartu Ujian:
               </p>
               <div className="flex flex-wrap gap-2">
-                {components
-                  .filter((c) => c.active)
-                  .map((comp) => {
-                    const isAll = uncollectedHiddenComponents.includes('ALL');
-                    const checked = isAll || uncollectedHiddenComponents.includes(comp.code);
-                    return (
+                {(() => {
+                  const activeCompCodes = components.filter((c) => c.active).map((c) => c.code);
+                  const isAll = uncollectedHiddenComponents.includes('ALL');
+                  return (
+                    <>
+                      {components
+                        .filter((c) => c.active)
+                        .map((comp) => {
+                          const checked = isAll || uncollectedHiddenComponents.includes(comp.code);
+                          return (
+                            <label
+                              key={comp.code}
+                              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                                checked
+                                  ? 'bg-amber-50 border-amber-300 text-amber-900 font-semibold'
+                                  : 'bg-white border-slate-200 text-slate-600'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={!isSuperAdmin}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    const nextCodes = Array.from(
+                                      new Set([
+                                        ...uncollectedHiddenComponents.filter((c) => c !== 'ALL'),
+                                        comp.code,
+                                      ])
+                                    );
+                                    const allChecked =
+                                      activeCompCodes.length > 0 &&
+                                      activeCompCodes.every((code) => nextCodes.includes(code));
+                                    setUncollectedHiddenComponents(
+                                      allChecked ? ['ALL', ...nextCodes] : nextCodes
+                                    );
+                                  } else {
+                                    const base = isAll
+                                      ? activeCompCodes
+                                      : uncollectedHiddenComponents.filter((c) => c !== 'ALL');
+                                    setUncollectedHiddenComponents(
+                                      base.filter((c) => c !== comp.code)
+                                    );
+                                  }
+                                }}
+                                className="accent-amber-600"
+                              />
+                              <span>Tidak tampilkan nilai ujian {comp.label}</span>
+                            </label>
+                          );
+                        })}
                       <label
-                        key={comp.code}
                         className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                          checked
-                            ? 'bg-amber-50 border-amber-300 text-amber-900 font-semibold'
-                            : 'bg-white border-slate-200 text-slate-600'
+                          isAll
+                            ? 'bg-rose-50 border-rose-300 text-rose-800 font-semibold'
+                            : 'bg-white border-slate-200 text-slate-700'
                         }`}
                       >
                         <input
                           type="checkbox"
-                          checked={checked}
-                          disabled={!isSuperAdmin || isAll}
+                          checked={isAll}
+                          disabled={!isSuperAdmin}
                           onChange={(e) => {
                             if (e.target.checked) {
-                              setUncollectedHiddenComponents((prev) =>
-                                Array.from(new Set([...prev, comp.code]))
-                              );
+                              setUncollectedHiddenComponents(['ALL', ...activeCompCodes]);
                             } else {
-                              setUncollectedHiddenComponents((prev) =>
-                                prev.filter((c) => c !== comp.code)
-                              );
+                              setUncollectedHiddenComponents([]);
                             }
                           }}
-                          className="accent-amber-600"
+                          className="accent-rose-600"
                         />
-                        <span>Tidak tampilkan nilai ujian {comp.label}</span>
+                        <span>Tidak tampilkan semuanya</span>
                       </label>
-                    );
-                  })}
-                <label
-                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                    uncollectedHiddenComponents.includes('ALL')
-                      ? 'bg-rose-50 border-rose-300 text-rose-800 font-semibold'
-                      : 'bg-white border-slate-200 text-slate-700'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={uncollectedHiddenComponents.includes('ALL')}
-                    disabled={!isSuperAdmin}
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        setUncollectedHiddenComponents(['ALL']);
-                      } else {
-                        setUncollectedHiddenComponents([]);
-                      }
-                    }}
-                    className="accent-rose-600"
-                  />
-                  <span>Tidak tampilkan semuanya</span>
-                </label>
+                    </>
+                  );
+                })()}
               </div>
             </div>
           </div>

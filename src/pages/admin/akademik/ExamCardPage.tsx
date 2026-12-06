@@ -15,6 +15,7 @@ import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
+import { calculateFinalScore, resolvePredicate } from '../../../utils/gradeCalculator';
 import type { Student, StudentReportRecord } from '../../../types';
 
 export const ExamCardPage: React.FC = () => {
@@ -24,6 +25,7 @@ export const ExamCardPage: React.FC = () => {
     classes,
     students,
     reportRecords,
+    subjectGrades,
     allExamSettings,
     examSettings: fallbackExamSettings,
     refresh,
@@ -187,6 +189,62 @@ export const ExamCardPage: React.FC = () => {
     wa_sent_at: existing?.wa_sent_at ?? null,
   });
 
+  const recalculateGradesForStudents = async (
+    studentIds: string[],
+    takenAfter: boolean
+  ) => {
+    if (!activePeriod || !effectiveExamSettings) return;
+    const calcMode = effectiveExamSettings.hidden_score_calculation ?? 'INCLUDE';
+    const cardHidden = effectiveExamSettings.uncollected_card_hidden_components ?? [];
+    if (calcMode === 'INCLUDE' || cardHidden.length === 0) return;
+
+    const studentSet = new Set(studentIds);
+    const affectedGrades = subjectGrades.filter(
+      (g) => g.period_id === activePeriod.id && studentSet.has(g.student_id)
+    );
+    if (affectedGrades.length === 0) return;
+
+    const hideAll = cardHidden.includes('ALL');
+    const updatedPayloads = affectedGrades.map((g) => {
+      const mergedHidden: Record<string, boolean> = { ...(g.hidden_components ?? {}) };
+      if (!takenAfter) {
+        for (const comp of effectiveExamSettings.components) {
+          if (comp.active && (hideAll || cardHidden.includes(comp.code))) {
+            mergedHidden[comp.code] = true;
+          }
+        }
+      }
+      const finalScore = calculateFinalScore(
+        g.component_scores,
+        effectiveExamSettings.components,
+        effectiveExamSettings.calculation_mode,
+        {
+          hiddenComponents: mergedHidden,
+          hiddenCalculation: calcMode,
+        }
+      );
+      const { predicate, description } = resolvePredicate(
+        finalScore,
+        effectiveExamSettings.predicate_rules
+      );
+      return {
+        ...g,
+        final_score: finalScore,
+        predicate,
+        description,
+      };
+    });
+
+    await dataRepository.batchUpsert(
+      'subject_grades',
+      updatedPayloads,
+      (ex, inc) =>
+        ex.period_id === inc.period_id &&
+        ex.student_id === inc.student_id &&
+        ex.subject_id === inc.subject_id
+    );
+  };
+
   const handleToggleStudentCard = async (st: Student) => {
     if (!activePeriod) return;
     setSaving(true);
@@ -201,6 +259,7 @@ export const ExamCardPage: React.FC = () => {
         [payload],
         (ex, inc) => ex.period_id === inc.period_id && ex.student_id === inc.student_id
       );
+      await recalculateGradesForStudents([st.id], nextTaken);
       await dataRepository.logActivity(
         'UPDATE_EXAM_CARD_STATUS',
         `Mengubah status kartu ujian ${st.full_name} (${st.nis}) menjadi "${
@@ -252,6 +311,10 @@ export const ExamCardPage: React.FC = () => {
         'student_report_records',
         payloads,
         (ex, inc) => ex.period_id === inc.period_id && ex.student_id === inc.student_id
+      );
+      await recalculateGradesForStudents(
+        targetStudents.map((st) => st.id),
+        taken
       );
       await dataRepository.logActivity(
         'BULK_UPDATE_EXAM_CARD_STATUS',

@@ -128,12 +128,17 @@ export const ReleasePrintWaPage: React.FC = () => {
     sortKey: statusSortKey,
     sortDir: statusSortDir,
     toggleSort: toggleStatusSort,
-  } = useTableSort<'nis' | 'full_name' | 'status'>('full_name', 'asc');
+  } = useTableSort<'nis' | 'full_name' | 'gender' | 'status'>('full_name', 'asc');
   const {
     sortKey: waSortKey,
     sortDir: waSortDir,
     toggleSort: toggleWaSort,
-  } = useTableSort<'nis' | 'full_name' | 'guardian_wa' | 'status' | 'wa_sent_at'>('full_name', 'asc');
+  } = useTableSort<'nis' | 'full_name' | 'gender' | 'guardian_wa' | 'status' | 'wa_sent_at'>('full_name', 'asc');
+  const {
+    sortKey: printSortKey,
+    sortDir: printSortDir,
+    toggleSort: togglePrintSort,
+  } = useTableSort<'nis' | 'full_name' | 'gender'>('full_name', 'asc');
   const activeStatuses = reportStatusMasters.filter((s) => s.is_active);
   const statusMap = new Map(reportStatusMasters.map((s) => [s.code, s]));
 
@@ -735,6 +740,15 @@ export const ReleasePrintWaPage: React.FC = () => {
                         onClick={() => toggleStatusSort('full_name')}
                       />
                     </th>
+                    <th className="py-2.5 px-3 text-center w-16">
+                      <SortableHeader
+                        label="L/P"
+                        active={statusSortKey === 'gender'}
+                        dir={statusSortDir}
+                        onClick={() => toggleStatusSort('gender')}
+                        className="mx-auto"
+                      />
+                    </th>
                     <th className="py-2.5 px-3">
                       <SortableHeader
                         label="Status Tayang saat Ini"
@@ -761,6 +775,7 @@ export const ReleasePrintWaPage: React.FC = () => {
                       statusSortDir,
                       (st) => {
                         if (statusSortKey === 'nis') return st.nis;
+                        if (statusSortKey === 'gender') return st.gender;
                         if (statusSortKey === 'status') {
                           const rec = getRecordForStudent(st.id);
                           const code = rec?.release_status_code ?? 'TERBIT';
@@ -772,7 +787,7 @@ export const ReleasePrintWaPage: React.FC = () => {
                     if (sortedStatusStudents.length === 0) {
                       return (
                         <tr>
-                          <td colSpan={4} className="py-6 text-center text-slate-500">
+                          <td colSpan={5} className="py-6 text-center text-slate-500">
                             {activeStudents.length === 0
                               ? 'Belum ada santri aktif di kelas ini.'
                               : 'Santri tidak ditemukan sesuai kata kunci pencarian.'}
@@ -802,6 +817,17 @@ export const ReleasePrintWaPage: React.FC = () => {
                                 </span>
                               )}
                             </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
+                                st.gender === 'L'
+                                  ? 'bg-sky-50 text-sky-700'
+                                  : 'bg-pink-50 text-pink-700'
+                              }`}
+                            >
+                              {st.gender}
+                            </span>
                           </td>
                           <td className="py-2.5 px-3">
                             {isResidu ? (
@@ -1116,6 +1142,15 @@ export const ReleasePrintWaPage: React.FC = () => {
                         onClick={() => toggleWaSort('full_name')}
                       />
                     </th>
+                    <th className="py-2.5 px-3 text-center w-16">
+                      <SortableHeader
+                        label="L/P"
+                        active={waSortKey === 'gender'}
+                        dir={waSortDir}
+                        onClick={() => toggleWaSort('gender')}
+                        className="mx-auto"
+                      />
+                    </th>
                     <th className="py-2.5 px-3">
                       <SortableHeader
                         label="Nomor WA Wali"
@@ -1147,6 +1182,7 @@ export const ReleasePrintWaPage: React.FC = () => {
                   {sortRowsBy(activeStudents, waSortDir, (st) => {
                     const rec = getRecordForStudent(st.id);
                     if (waSortKey === 'nis') return st.nis;
+                    if (waSortKey === 'gender') return st.gender;
                     if (waSortKey === 'guardian_wa') return st.guardian_wa ?? '';
                     if (waSortKey === 'status') {
                       const code = rec?.release_status_code ?? 'TERBIT';
@@ -1163,6 +1199,17 @@ export const ReleasePrintWaPage: React.FC = () => {
                       <tr key={st.id} className="hover:bg-whi-soft/30">
                         <td className="py-2.5 px-3 font-mono text-xs text-slate-600">{st.nis}</td>
                         <td className="py-2.5 px-3 font-semibold text-slate-900">{st.full_name}</td>
+                        <td className="py-2.5 px-3 text-center">
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
+                              st.gender === 'L'
+                                ? 'bg-sky-50 text-sky-700'
+                                : 'bg-pink-50 text-pink-700'
+                            }`}
+                          >
+                            {st.gender}
+                          </span>
+                        </td>
                         <td className="py-2.5 px-3 text-xs">
                           {st.guardian_wa ? (
                             <span className="font-mono text-slate-700">{st.guardian_wa}</span>
@@ -1240,8 +1287,8 @@ export const ReleasePrintWaPage: React.FC = () => {
       {activeTab === 'print' && (
         <div className="space-y-4 no-print">
           <div className="bg-white rounded-xl border border-emerald-100 p-5 shadow-xs space-y-5">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div className="lg:col-span-5">
                 <h2 className="font-bold text-slate-900 mb-2">1. Pilih Paket Cetak Rapdig</h2>
                 <div className="space-y-2 text-sm">
                   {(
@@ -1289,7 +1336,7 @@ export const ReleasePrintWaPage: React.FC = () => {
                 )}
               </div>
 
-              <div>
+              <div className="lg:col-span-7">
                 <div className="flex items-center justify-between mb-2">
                   <h2 className="font-bold text-slate-900">
                     2. Pilih Santri ({selectedPrintStudentIds.length}/{activeStudents.length})
@@ -1337,7 +1384,7 @@ export const ReleasePrintWaPage: React.FC = () => {
                   )}
                 </div>
 
-                <div className="max-h-64 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
+                <div className="max-h-[420px] overflow-y-auto border border-slate-200 rounded-xl">
                   {(() => {
                     const q = printStudentSearch.trim().toLowerCase();
                     const filteredPrintStudents = q
@@ -1347,7 +1394,16 @@ export const ReleasePrintWaPage: React.FC = () => {
                             s.nis.toLowerCase().includes(q)
                         )
                       : activeStudents;
-                    if (filteredPrintStudents.length === 0) {
+                    const sortedPrintStudents = sortRowsBy(
+                      filteredPrintStudents,
+                      printSortDir,
+                      (st) => {
+                        if (printSortKey === 'nis') return st.nis;
+                        if (printSortKey === 'gender') return st.gender;
+                        return st.full_name;
+                      }
+                    );
+                    if (sortedPrintStudents.length === 0) {
                       return (
                         <p className="p-4 text-xs text-slate-500 text-center">
                           {activeStudents.length === 0
@@ -1356,43 +1412,96 @@ export const ReleasePrintWaPage: React.FC = () => {
                         </p>
                       );
                     }
-                    return filteredPrintStudents.map((st) => {
-                      const isResidu = residuIds.has(st.id);
-                      const checked = !isResidu && selectedPrintStudentIds.includes(st.id);
-                      return (
-                        <label
-                          key={st.id}
-                          className={`flex items-center justify-between px-3 py-2 text-xs ${
-                            isResidu
-                              ? 'bg-rose-50/50 text-rose-700 cursor-not-allowed'
-                              : 'cursor-pointer hover:bg-whi-soft/40'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              disabled={isResidu}
-                              checked={checked}
-                              onChange={() =>
-                                setSelectedPrintStudentIds((prev) =>
-                                  prev.includes(st.id)
-                                    ? prev.filter((id) => id !== st.id)
-                                    : [...prev, st.id]
-                                )
-                              }
-                              className="accent-whi-primary disabled:opacity-50"
-                            />
-                            <span className="font-semibold text-slate-800">{st.full_name}</span>
-                            {isResidu && (
-                              <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">
-                                RESIDU
-                              </span>
-                            )}
-                          </span>
-                          <span className="font-mono text-slate-500">{st.nis}</span>
-                        </label>
-                      );
-                    });
+                    return (
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500 sticky top-0">
+                          <tr>
+                            <th className="py-2 px-2.5 w-9 text-center">Pilih</th>
+                            <th className="py-2 px-2.5 w-24">
+                              <SortableHeader
+                                label="NIS"
+                                active={printSortKey === 'nis'}
+                                dir={printSortDir}
+                                onClick={() => togglePrintSort('nis')}
+                              />
+                            </th>
+                            <th className="py-2 px-2.5">
+                              <SortableHeader
+                                label="Nama Santri"
+                                active={printSortKey === 'full_name'}
+                                dir={printSortDir}
+                                onClick={() => togglePrintSort('full_name')}
+                              />
+                            </th>
+                            <th className="py-2 px-2.5 text-center w-14">
+                              <SortableHeader
+                                label="L/P"
+                                active={printSortKey === 'gender'}
+                                dir={printSortDir}
+                                onClick={() => togglePrintSort('gender')}
+                                className="mx-auto"
+                              />
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {sortedPrintStudents.map((st) => {
+                            const isResidu = residuIds.has(st.id);
+                            const checked = !isResidu && selectedPrintStudentIds.includes(st.id);
+                            return (
+                              <tr
+                                key={st.id}
+                                className={
+                                  isResidu
+                                    ? 'bg-rose-50/50 text-rose-700'
+                                    : 'hover:bg-whi-soft/40'
+                                }
+                              >
+                                <td className="py-1.5 px-2.5 text-center">
+                                  <input
+                                    type="checkbox"
+                                    disabled={isResidu}
+                                    checked={checked}
+                                    onChange={() =>
+                                      setSelectedPrintStudentIds((prev) =>
+                                        prev.includes(st.id)
+                                          ? prev.filter((id) => id !== st.id)
+                                          : [...prev, st.id]
+                                      )
+                                    }
+                                    className="accent-whi-primary disabled:opacity-50 cursor-pointer"
+                                  />
+                                </td>
+                                <td className="py-1.5 px-2.5 font-mono text-slate-600">
+                                  {st.nis}
+                                </td>
+                                <td className="py-1.5 px-2.5 font-semibold text-slate-800">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span>{st.full_name}</span>
+                                    {isResidu && (
+                                      <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">
+                                        RESIDU
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="py-1.5 px-2.5 text-center">
+                                  <span
+                                    className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
+                                      st.gender === 'L'
+                                        ? 'bg-sky-50 text-sky-700'
+                                        : 'bg-pink-50 text-pink-700'
+                                    }`}
+                                  >
+                                    {st.gender}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    );
                   })()}
                 </div>
               </div>

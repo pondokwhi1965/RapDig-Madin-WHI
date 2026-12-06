@@ -329,10 +329,10 @@ export function parseStudentRowsFromAoa(
       return Number.isNaN(n) ? null : n;
     };
 
-    const rawNis = str(idxMap.nis);
+    const rawNis = normalizeNisValue(row[idxMap.nis]);
     const rawName = str(idxMap.full_name);
     const rawGender = str(idxMap.gender).toUpperCase();
-    const gender = rawGender === 'P' ? 'P' : 'L';
+    const gender = /^P/i.test(rawGender) || /WANITA|PUTRI/i.test(rawGender) ? 'P' : 'L';
     const rawClassName = str(idxMap.kelas_diniyah);
     const classId =
       classByName.get(normalizeClassKey(rawClassName)) ??
@@ -635,7 +635,12 @@ function resolveHeaderColumn(
     }
   }
 
-  const normalizedHeader = normalizeHeaderText(headerText).replace(/kitabah?/g, 'katabah');
+  const strippedHeader = headerText
+    .replace(/\[[^:\]]+::[^\]]+\]\s*$/, '')
+    .replace(/\(\s*bobot[^)]*\)\s*$/i, '')
+    .trim();
+  const normalizedHeader = normalizeHeaderText(strippedHeader).replace(/kitabah?/g, 'katabah');
+  const looseHeader = normalizedHeader.replace(/[^a-z0-9]/g, '');
   for (const sub of subjects) {
     const display = normalizeHeaderText(formatSubjectDisplayName(sub));
     const simple = normalizeHeaderText(sub.subject_name);
@@ -654,7 +659,10 @@ function resolveHeaderColumn(
       if (kitab) {
         candidates.push(`${kitab} - ${compLabel}`, `${kitab} - ${compCode}`);
       }
-      if (candidates.includes(normalizedHeader)) {
+      if (
+        candidates.includes(normalizedHeader) ||
+        candidates.some((cand) => cand.replace(/[^a-z0-9]/g, '') === looseHeader)
+      ) {
         return {
           subjectId: sub.id,
           subjectLabel: formatSubjectDisplayName(sub),
@@ -815,7 +823,7 @@ export function parseClassGradesImportBuffer(
     for (const map of colMappings) {
       const rawCell = String(row[map.colIdx] ?? '').trim();
       let parsedScore: number | null = null;
-      if (rawCell !== '') {
+      if (rawCell !== '' && rawCell !== '-' && rawCell !== '—') {
         const num = Number(rawCell.replace(',', '.'));
         if (Number.isNaN(num) || num < 0 || num > 100) {
           errors.push(

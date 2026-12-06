@@ -969,15 +969,13 @@ export const ExamConfigPage: React.FC = () => {
           )}
         </section>
 
-        {/* Kontrol Visibilitas Nilai Ujian & Kartu Ujian */}
+        {/* Visibilitas Nilai */}
         <section className="bg-white rounded-xl border border-emerald-100 p-5 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="font-bold text-slate-900">
-                Kontrol Tampilan Nilai Ujian &amp; Kartu Ujian
-              </h2>
+              <h2 className="font-bold text-slate-900">Visibilitas Nilai</h2>
               <p className="text-xs text-slate-500">
-                Atur kontrol ceklis tampil/sembunyi nilai per komponen ujian (misal Musyafahah / Katabah) dan tampilan kartu ujian.
+                Atur kontrol ceklis tampil/sembunyi nilai per komponen ujian (misal Musyafahah / Katabah) pada input nilai dan rapor.
               </p>
             </div>
             <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer shrink-0">
@@ -988,21 +986,21 @@ export const ExamConfigPage: React.FC = () => {
                 onChange={(e) => setEnableScoreVisibilityControl(e.target.checked)}
                 className="accent-whi-primary"
               />
-              <span>Aktifkan Kontrol Tampil/Sembunyi Nilai</span>
+              <span>Aktifkan Visibilitas Nilai</span>
             </label>
           </div>
 
           {enableScoreVisibilityControl && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-slate-700">
-                  Warna Nilai yang Tidak Ditampilkan (Input &amp; Rapor):
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+              <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2.5">
+                <p className="text-xs font-bold text-slate-700">
+                  Warna Nilai Tersembunyi
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <label
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs cursor-pointer ${
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
                       hiddenScoreColor === 'GRAY'
-                        ? 'bg-slate-100 border-slate-400 text-slate-800 font-semibold'
+                        ? 'bg-slate-200/80 border-slate-400 text-slate-800 font-semibold'
                         : 'bg-white border-slate-200 text-slate-600'
                     }`}
                   >
@@ -1017,7 +1015,7 @@ export const ExamConfigPage: React.FC = () => {
                     <span>Abu-abu</span>
                   </label>
                   <label
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs cursor-pointer ${
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
                       hiddenScoreColor === 'RED'
                         ? 'bg-rose-50 border-rose-400 text-rose-700 font-semibold'
                         : 'bg-white border-slate-200 text-slate-600'
@@ -1036,13 +1034,13 @@ export const ExamConfigPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-slate-700">
-                  Tampilan Nilai yang Tidak Ditampilkan di Rapor:
+              <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2.5">
+                <p className="text-xs font-bold text-slate-700">
+                  Tampilan di Rapor
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <label
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs cursor-pointer ${
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
                       hiddenScoreDisplay === 'DASH'
                         ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
                         : 'bg-white border-slate-200 text-slate-600'
@@ -1056,10 +1054,10 @@ export const ExamConfigPage: React.FC = () => {
                       onChange={() => setHiddenScoreDisplay('DASH')}
                       className="accent-whi-primary"
                     />
-                    <span>Tampilkan &quot;-&quot; (Strip)</span>
+                    <span>&quot;-&quot; (Strip)</span>
                   </label>
                   <label
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs cursor-pointer ${
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
                       hiddenScoreDisplay === 'ZERO'
                         ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
                         : 'bg-white border-slate-200 text-slate-600'
@@ -1073,16 +1071,16 @@ export const ExamConfigPage: React.FC = () => {
                       onChange={() => setHiddenScoreDisplay('ZERO')}
                       className="accent-whi-primary"
                     />
-                    <span>Tampilkan &quot;0&quot; (Nol)</span>
+                    <span>&quot;0&quot; (Nol)</span>
                   </label>
                 </div>
               </div>
 
-              <div className="space-y-2 md:col-span-2">
-                <p className="text-xs font-semibold text-slate-700">
-                  Perhitungan Nilai Akhir untuk Nilai yang Tidak Ditampilkan:
+              <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2.5">
+                <p className="text-xs font-bold text-slate-700">
+                  Perhitungan Nilai Akhir
                 </p>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-col gap-1.5">
                   {(
                     [
                       ['INCLUDE', 'Tetap Dihitung (Nilai Asli)'],
@@ -1092,7 +1090,7 @@ export const ExamConfigPage: React.FC = () => {
                   ).map(([val, label]) => (
                     <label
                       key={val}
-                      className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs cursor-pointer ${
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
                         hiddenScoreCalculation === val
                           ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
                           : 'bg-white border-slate-200 text-slate-600'
@@ -1114,27 +1112,30 @@ export const ExamConfigPage: React.FC = () => {
             </div>
           )}
 
-          <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row gap-4">
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showExamCardInReport}
-                disabled={!isSuperAdmin}
-                onChange={(e) => setShowExamCardInReport(e.target.checked)}
-                className="accent-whi-primary"
-              />
-              <span>Tampilkan status Pengambilan Kartu Ujian di rapor</span>
-            </label>
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showUncollectedCardLabel}
-                disabled={!isSuperAdmin}
-                onChange={(e) => setShowUncollectedCardLabel(e.target.checked)}
-                className="accent-whi-primary"
-              />
-              <span>Tampilkan label &quot;Belum Ambil Kartu&quot; saat input nilai</span>
-            </label>
+          <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2">
+            <p className="text-xs font-bold text-slate-700">Pengaturan Kartu Ujian</p>
+            <div className="flex flex-col sm:flex-row flex-wrap gap-4">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showExamCardInReport}
+                  disabled={!isSuperAdmin}
+                  onChange={(e) => setShowExamCardInReport(e.target.checked)}
+                  className="accent-whi-primary"
+                />
+                <span>Tampilkan status Pengambilan Kartu Ujian di rapor</span>
+              </label>
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showUncollectedCardLabel}
+                  disabled={!isSuperAdmin}
+                  onChange={(e) => setShowUncollectedCardLabel(e.target.checked)}
+                  className="accent-whi-primary"
+                />
+                <span>Tampilkan label &quot;Belum Ambil Kartu&quot; saat input nilai</span>
+              </label>
+            </div>
           </div>
         </section>
 

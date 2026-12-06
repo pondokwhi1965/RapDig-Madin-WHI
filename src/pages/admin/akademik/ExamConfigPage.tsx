@@ -43,6 +43,11 @@ export const ExamConfigPage: React.FC = () => {
   const [subjectDisplayMode, setSubjectDisplayMode] = useState<SubjectDisplayMode>('BOTH');
   const [enableRedThreshold, setEnableRedThreshold] = useState(true);
   const [redThreshold, setRedThreshold] = useState<number>(50);
+  const [enableScoreVisibilityControl, setEnableScoreVisibilityControl] = useState(false);
+  const [hiddenScoreColor, setHiddenScoreColor] = useState<'GRAY' | 'RED'>('GRAY');
+  const [hiddenScoreDisplay, setHiddenScoreDisplay] = useState<'DASH' | 'ZERO'>('DASH');
+  const [showExamCardInReport, setShowExamCardInReport] = useState(false);
+  const [showUncollectedCardLabel, setShowUncollectedCardLabel] = useState(false);
   const [targetAspects, setTargetAspects] = useState<TargetAspectConfig[]>(
     DEFAULT_TARGET_ASPECTS_CONFIG
   );
@@ -67,6 +72,11 @@ export const ExamConfigPage: React.FC = () => {
       setSubjectDisplayMode(currentPeriodSetting.subject_display_mode ?? 'BOTH');
       setEnableRedThreshold(currentPeriodSetting.red_score_threshold !== null);
       setRedThreshold(currentPeriodSetting.red_score_threshold ?? 50);
+      setEnableScoreVisibilityControl(currentPeriodSetting.enable_score_visibility_control ?? false);
+      setHiddenScoreColor(currentPeriodSetting.hidden_score_color ?? 'GRAY');
+      setHiddenScoreDisplay(currentPeriodSetting.hidden_score_display ?? 'DASH');
+      setShowExamCardInReport(currentPeriodSetting.show_exam_card_in_report ?? false);
+      setShowUncollectedCardLabel(currentPeriodSetting.show_uncollected_card_label ?? false);
     } else {
       const fallback = allExamSettings[0];
       setMode(fallback?.calculation_mode ?? 'AVERAGE');
@@ -80,6 +90,11 @@ export const ExamConfigPage: React.FC = () => {
       setSubjectDisplayMode(fallback?.subject_display_mode ?? 'BOTH');
       setEnableRedThreshold(fallback?.red_score_threshold !== null);
       setRedThreshold(fallback?.red_score_threshold ?? 50);
+      setEnableScoreVisibilityControl(fallback?.enable_score_visibility_control ?? false);
+      setHiddenScoreColor(fallback?.hidden_score_color ?? 'GRAY');
+      setHiddenScoreDisplay(fallback?.hidden_score_display ?? 'DASH');
+      setShowExamCardInReport(fallback?.show_exam_card_in_report ?? false);
+      setShowUncollectedCardLabel(fallback?.show_uncollected_card_label ?? false);
     }
   }, [currentPeriodSetting, allExamSettings, activePeriod?.id]);
 
@@ -278,6 +293,11 @@ export const ExamConfigPage: React.FC = () => {
           show_components_in_transcript: showInTranscript,
           subject_display_mode: subjectDisplayMode,
           red_score_threshold: normalizedRedThreshold,
+          enable_score_visibility_control: enableScoreVisibilityControl,
+          hidden_score_color: hiddenScoreColor,
+          hidden_score_display: hiddenScoreDisplay,
+          show_exam_card_in_report: showExamCardInReport,
+          show_uncollected_card_label: showUncollectedCardLabel,
         });
       } else {
         await dataRepository.create('exam_settings', {
@@ -288,6 +308,11 @@ export const ExamConfigPage: React.FC = () => {
           show_components_in_transcript: showInTranscript,
           subject_display_mode: subjectDisplayMode,
           red_score_threshold: normalizedRedThreshold,
+          enable_score_visibility_control: enableScoreVisibilityControl,
+          hidden_score_color: hiddenScoreColor,
+          hidden_score_display: hiddenScoreDisplay,
+          show_exam_card_in_report: showExamCardInReport,
+          show_uncollected_card_label: showUncollectedCardLabel,
         });
       }
 
@@ -934,6 +959,141 @@ export const ExamConfigPage: React.FC = () => {
               </span>
             </div>
           )}
+        </section>
+
+        {/* Kontrol Visibilitas Nilai Ujian & Kartu Ujian */}
+        <section className="bg-white rounded-xl border border-emerald-100 p-5 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="font-bold text-slate-900">
+                Kontrol Tampilan Nilai Ujian &amp; Kartu Ujian
+              </h2>
+              <p className="text-xs text-slate-500">
+                Atur kontrol ceklis tampil/sembunyi nilai per komponen ujian (misal Musyafahah / Katabah) dan tampilan kartu ujian.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={enableScoreVisibilityControl}
+                disabled={!isSuperAdmin}
+                onChange={(e) => setEnableScoreVisibilityControl(e.target.checked)}
+                className="accent-whi-primary"
+              />
+              <span>Aktifkan Kontrol Tampil/Sembunyi Nilai</span>
+            </label>
+          </div>
+
+          {enableScoreVisibilityControl && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-700">
+                  Warna Nilai yang Tidak Ditampilkan (Input &amp; Rapor):
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <label
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs cursor-pointer ${
+                      hiddenScoreColor === 'GRAY'
+                        ? 'bg-slate-100 border-slate-400 text-slate-800 font-semibold'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="hiddenScoreColor"
+                      checked={hiddenScoreColor === 'GRAY'}
+                      disabled={!isSuperAdmin}
+                      onChange={() => setHiddenScoreColor('GRAY')}
+                      className="accent-slate-600"
+                    />
+                    <span>Abu-abu</span>
+                  </label>
+                  <label
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs cursor-pointer ${
+                      hiddenScoreColor === 'RED'
+                        ? 'bg-rose-50 border-rose-400 text-rose-700 font-semibold'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="hiddenScoreColor"
+                      checked={hiddenScoreColor === 'RED'}
+                      disabled={!isSuperAdmin}
+                      onChange={() => setHiddenScoreColor('RED')}
+                      className="accent-rose-600"
+                    />
+                    <span>Merah</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-700">
+                  Tampilan Nilai yang Tidak Ditampilkan di Rapor:
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <label
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs cursor-pointer ${
+                      hiddenScoreDisplay === 'DASH'
+                        ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="hiddenScoreDisplay"
+                      checked={hiddenScoreDisplay === 'DASH'}
+                      disabled={!isSuperAdmin}
+                      onChange={() => setHiddenScoreDisplay('DASH')}
+                      className="accent-whi-primary"
+                    />
+                    <span>Tampilkan &quot;-&quot; (Strip)</span>
+                  </label>
+                  <label
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs cursor-pointer ${
+                      hiddenScoreDisplay === 'ZERO'
+                        ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="hiddenScoreDisplay"
+                      checked={hiddenScoreDisplay === 'ZERO'}
+                      disabled={!isSuperAdmin}
+                      onChange={() => setHiddenScoreDisplay('ZERO')}
+                      className="accent-whi-primary"
+                    />
+                    <span>Tampilkan &quot;0&quot; (Nol)</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row gap-4">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showExamCardInReport}
+                disabled={!isSuperAdmin}
+                onChange={(e) => setShowExamCardInReport(e.target.checked)}
+                className="accent-whi-primary"
+              />
+              <span>Tampilkan status Pengambilan Kartu Ujian di rapor</span>
+            </label>
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showUncollectedCardLabel}
+                disabled={!isSuperAdmin}
+                onChange={(e) => setShowUncollectedCardLabel(e.target.checked)}
+                className="accent-whi-primary"
+              />
+              <span>Tampilkan label &quot;Belum Ambil Kartu&quot; saat input nilai</span>
+            </label>
+          </div>
         </section>
 
         {isSuperAdmin && (

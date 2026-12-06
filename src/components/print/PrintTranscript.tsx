@@ -207,6 +207,21 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
             <span className="mr-2 shrink-0">:</span>
             <span className="font-semibold text-slate-800">{period.academic_year}</span>
           </div>
+          {effectiveExamSettings?.show_exam_card_in_report && (
+            <div className="flex items-center">
+              <span className="w-28 shrink-0 font-semibold text-slate-600">Kartu Ujian</span>
+              <span className="mr-2 shrink-0">:</span>
+              <span
+                className={`font-semibold ${
+                  record?.exam_card_taken ? 'text-emerald-700' : 'text-amber-700'
+                }`}
+              >
+                {record?.exam_card_taken
+                  ? 'Sudah Mengambil Kartu Ujian'
+                  : 'Belum Mengambil Kartu Ujian'}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -252,16 +267,32 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                       </td>
                       {activeExamComponents.map((comp) => {
                         const val = g?.component_scores?.[comp.code];
+                        const isHiddenComp =
+                          Boolean(effectiveExamSettings?.enable_score_visibility_control) &&
+                          Boolean(g?.hidden_components?.[comp.code]);
+                        const hiddenColorClass =
+                          effectiveExamSettings?.hidden_score_color === 'RED'
+                            ? 'text-rose-600 font-bold'
+                            : 'text-slate-400';
+                        const hiddenDisplayText =
+                          effectiveExamSettings?.hidden_score_display === 'ZERO' ? '0' : '-';
                         const isRedVal =
-                          typeof val === 'number' && redThreshold !== null && val < redThreshold;
+                          !isHiddenComp &&
+                          typeof val === 'number' &&
+                          redThreshold !== null &&
+                          val < redThreshold;
                         return (
                           <td
                             key={comp.code}
                             className={`py-2 px-2 text-center font-medium ${
-                              isRedVal ? 'text-rose-600 font-bold' : 'text-slate-700'
+                              isHiddenComp
+                                ? hiddenColorClass
+                                : isRedVal
+                                  ? 'text-rose-600 font-bold'
+                                  : 'text-slate-700'
                             }`}
                           >
-                            {typeof val === 'number' ? val : '—'}
+                            {isHiddenComp ? hiddenDisplayText : typeof val === 'number' ? val : '—'}
                           </td>
                         );
                       })}

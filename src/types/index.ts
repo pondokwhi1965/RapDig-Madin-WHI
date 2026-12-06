@@ -163,6 +163,11 @@ export interface ExamSettings extends BaseTimestamps {
   show_components_in_transcript?: boolean;
   subject_display_mode?: SubjectDisplayMode;
   red_score_threshold?: number | null;
+  show_exam_card_in_report?: boolean;
+  show_uncollected_card_label?: boolean;
+  enable_score_visibility_control?: boolean;
+  hidden_score_color?: 'GRAY' | 'RED';
+  hidden_score_display?: 'DASH' | 'ZERO';
 }
 
 export interface SubjectGrade extends BaseTimestamps {
@@ -172,6 +177,7 @@ export interface SubjectGrade extends BaseTimestamps {
   student_id: string;
   subject_id: string;
   component_scores: Record<string, number | null>;
+  hidden_components?: Record<string, boolean>;
   final_score: number | null;
   predicate: string | null;
   description: string | null;
@@ -198,6 +204,7 @@ export interface StudentReportRecord extends BaseTimestamps {
   homeroom_note: string | null;
   promotion_decision: string | null;
   is_validated: boolean;
+  exam_card_taken?: boolean;
   release_status_code: string;
   wa_sent_at: string | null;
 }

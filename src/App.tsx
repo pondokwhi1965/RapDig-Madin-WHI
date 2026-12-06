@@ -48,6 +48,9 @@ const MyAccountPage = lazy(() =>
 const ExamConfigPage = lazy(() =>
   import('./pages/admin/akademik/ExamConfigPage').then((m) => ({ default: m.ExamConfigPage }))
 );
+const ExamCardPage = lazy(() =>
+  import('./pages/admin/akademik/ExamCardPage').then((m) => ({ default: m.ExamCardPage }))
+);
 const ClassGradeInputPage = lazy(() =>
   import('./pages/admin/ClassGradeInputPage').then((m) => ({ default: m.ClassGradeInputPage }))
 );
@@ -251,6 +254,7 @@ export const App: React.FC = () => {
                 <Route path="master/mapel" element={<SubjectMasterPage />} />
 
                 {/* Akademik & Input Nilai */}
+                <Route path="akademik/kartu-ujian" element={<ExamCardPage />} />
                 <Route path="akademik/ujian" element={<ExamConfigPage />} />
                 <Route
                   path="input-nilai/:classId"

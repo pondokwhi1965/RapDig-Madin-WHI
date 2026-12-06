@@ -10,6 +10,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
+  CreditCard,
   DatabaseBackup,
   FileCheck2,
   FileSpreadsheet,
@@ -167,6 +168,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
           <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300/90">
             Akademik &amp; Penilaian
           </p>
+          <NavLink to="/admin/akademik/kartu-ujian" className={linkClass} onClick={onCloseMobile}>
+            <CreditCard className="w-4 h-4 shrink-0" />
+            <span>Pengambilan Kartu</span>
+          </NavLink>
           <NavLink to="/admin/akademik/ujian" className={linkClass} onClick={onCloseMobile}>
             <Settings2 className="w-4 h-4 shrink-0" />
             <span>Pengaturan Ujian</span>

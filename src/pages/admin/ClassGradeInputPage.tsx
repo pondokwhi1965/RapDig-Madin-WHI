@@ -179,6 +179,12 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
 
   // Draft Tab 1: studentId -> { componentCode: number | null }
   const [scoreDrafts, setScoreDrafts] = useState<Record<string, Record<string, number | null>>>({});
+  // studentId -> { componentCode: boolean (true = disembunyikan) }
+  const [hiddenDrafts, setHiddenDrafts] = useState<Record<string, Record<string, boolean>>>({});
+  const [showVisibilityModal, setShowVisibilityModal] = useState(false);
+  const [visSelectedCompCodes, setVisSelectedCompCodes] = useState<string[]>([]);
+  const [visSelectedStudentIds, setVisSelectedStudentIds] = useState<string[]>([]);
+  const [visStudentSearch, setVisStudentSearch] = useState('');
   const {
     sortKey: gradeSortKey,
     sortDir: gradeSortDir,
@@ -237,6 +243,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
   useEffect(() => {
     if (!activePeriod || !selectedSubjectId) return;
     const next: Record<string, Record<string, number | null>> = {};
+    const nextHidden: Record<string, Record<string, boolean>> = {};
     for (const st of activeStudents) {
       const existing = subjectGrades.find(
         (g) =>
@@ -245,13 +252,17 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           g.subject_id === selectedSubjectId
       );
       const compMap: Record<string, number | null> = {};
+      const hideMap: Record<string, boolean> = {};
       for (const comp of activeComponents) {
         const val = existing?.component_scores[comp.code];
         compMap[comp.code] = typeof val === 'number' ? val : null;
+        hideMap[comp.code] = Boolean(existing?.hidden_components?.[comp.code]);
       }
       next[st.id] = compMap;
+      nextHidden[st.id] = hideMap;
     }
     setScoreDrafts(next);
+    setHiddenDrafts(nextHidden);
   }, [activePeriod?.id, selectedSubjectId, activeStudents, subjectGrades, activeComponents]);
 
   // Sinkronkan draft Aspek Target, Catatan Wali Kelas, & Keputusan
@@ -298,6 +309,64 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
       </div>
     );
   }
+
+  const examCardTakenByStudentId = useMemo(() => {
+    const map = new Map<string, boolean>();
+    if (!activePeriod) return map;
+    for (const r of reportRecords) {
+      if (r.period_id === activePeriod.id) {
+        map.set(r.student_id, r.exam_card_taken === true);
+      }
+    }
+    return map;
+  }, [activePeriod, reportRecords]);
+
+  const showUncollectedCardLabel = Boolean(effectiveExamSettings.show_uncollected_card_label);
+  const enableScoreVisibilityControl = Boolean(effectiveExamSettings.enable_score_visibility_control);
+  const hiddenScoreColor = effectiveExamSettings.hidden_score_color ?? 'GRAY';
+
+  const handleShowAllVisibility = () => {
+    setHiddenDrafts((prev) => {
+      const next = { ...prev };
+      for (const st of activeStudents) {
+        const compMap: Record<string, boolean> = { ...(next[st.id] ?? {}) };
+        for (const comp of activeComponents) {
+          compMap[comp.code] = false;
+        }
+        next[st.id] = compMap;
+      }
+      return next;
+    });
+  };
+
+  const handleOpenVisibilityModal = () => {
+    const defaultCodes = activeComponents.map((c) => c.code);
+    setVisSelectedCompCodes(defaultCodes);
+    const firstCode = defaultCodes[0];
+    const currentlyShown = activeStudents
+      .filter((st) => !residuIds.has(st.id) && !(firstCode && hiddenDrafts[st.id]?.[firstCode]))
+      .map((st) => st.id);
+    setVisSelectedStudentIds(currentlyShown);
+    setVisStudentSearch('');
+    setShowVisibilityModal(true);
+  };
+
+  const handleApplyPartialVisibility = () => {
+    if (visSelectedCompCodes.length === 0) return;
+    const shownSet = new Set(visSelectedStudentIds);
+    setHiddenDrafts((prev) => {
+      const next = { ...prev };
+      for (const st of activeStudents) {
+        const compMap: Record<string, boolean> = { ...(next[st.id] ?? {}) };
+        for (const code of visSelectedCompCodes) {
+          compMap[code] = !shownSet.has(st.id);
+        }
+        next[st.id] = compMap;
+      }
+      return next;
+    });
+    setShowVisibilityModal(false);
+  };
 
   const periodClassGrades = subjectGrades.filter(
     (g) => g.period_id === activePeriod?.id && g.class_id === currentClass.id
@@ -449,6 +518,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           student_id: st.id,
           subject_id: selectedSubjectId,
           component_scores: scores,
+          hidden_components: hiddenDrafts[st.id] ?? {},
           final_score: finalScore,
           predicate,
           description,
@@ -1445,6 +1515,29 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                       <span className="text-[11px] text-slate-500">
                         Kosongkan angka lalu klik Set Semua untuk mereset kolom ujian tersebut.
                       </span>
+                      {enableScoreVisibilityControl && (
+                        <div className="w-full pt-2 border-t border-emerald-200/70 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[#0f4624]">
+                            Visibilitas Nilai Ujian:
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handleShowAllVisibility}
+                              className="px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-semibold"
+                            >
+                              Tampilkan Semua
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleOpenVisibilityModal}
+                              className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-xs font-semibold"
+                            >
+                              Tampilkan Beberapa
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1589,6 +1682,11 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                 <td className="py-2.5 px-3 font-semibold text-slate-900">
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     <span>{st.full_name}</span>
+                                    {showUncollectedCardLabel && !examCardTakenByStudentId.get(st.id) && (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                        Belum Ambil Kartu
+                                      </span>
+                                    )}
                                     {isResidu && (
                                       <span
                                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200"
@@ -1617,29 +1715,60 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                     effectiveExamSettings.red_score_threshold === null
                                       ? null
                                       : (effectiveExamSettings.red_score_threshold ?? 50);
+                                  const isHidden =
+                                    enableScoreVisibilityControl &&
+                                    Boolean(hiddenDrafts[st.id]?.[comp.code]);
                                   const isRed =
                                     typeof rawVal === 'number' &&
                                     redThreshold !== null &&
                                     rawVal < redThreshold;
+                                  const hiddenClass = isHidden
+                                    ? hiddenScoreColor === 'RED'
+                                      ? 'border-rose-300 bg-rose-50/60 text-rose-500'
+                                      : 'border-slate-300 bg-slate-100 text-slate-400'
+                                    : isRed
+                                      ? 'border-rose-300 bg-rose-50/40 text-rose-600 font-bold'
+                                      : 'border-slate-300';
                                   return (
                                     <td key={comp.code} className="py-2 px-3 text-center">
-                                      <input
-                                        type="number"
-                                        min={0}
-                                        max={100}
-                                        step="0.5"
-                                        disabled={isResidu}
-                                        value={rawVal ?? ''}
-                                        onChange={(e) =>
-                                          handleScoreChange(st.id, comp.code, e.target.value)
-                                        }
-                                        placeholder={isResidu ? 'RESIDU' : '0-100'}
-                                        className={`w-20 text-center rounded-lg border px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary disabled:bg-rose-50 disabled:text-rose-400 disabled:cursor-not-allowed ${
-                                          isRed
-                                            ? 'border-rose-300 bg-rose-50/40 text-rose-600 font-bold'
-                                            : 'border-slate-300'
-                                        }`}
-                                      />
+                                      <div className="inline-flex items-center justify-center gap-1.5">
+                                        <input
+                                          type="number"
+                                          min={0}
+                                          max={100}
+                                          step="0.5"
+                                          disabled={isResidu}
+                                          value={rawVal ?? ''}
+                                          onChange={(e) =>
+                                            handleScoreChange(st.id, comp.code, e.target.value)
+                                          }
+                                          placeholder={isResidu ? 'RESIDU' : '0-100'}
+                                          className={`w-20 text-center rounded-lg border px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary disabled:bg-rose-50 disabled:text-rose-400 disabled:cursor-not-allowed ${hiddenClass}`}
+                                        />
+                                        {enableScoreVisibilityControl && (
+                                          <input
+                                            type="checkbox"
+                                            checked={!isHidden}
+                                            disabled={isResidu}
+                                            onChange={(e) => {
+                                              const show = e.target.checked;
+                                              setHiddenDrafts((prev) => ({
+                                                ...prev,
+                                                [st.id]: {
+                                                  ...(prev[st.id] ?? {}),
+                                                  [comp.code]: !show,
+                                                },
+                                              }));
+                                            }}
+                                            title={
+                                              isHidden
+                                                ? 'Nilai disembunyikan (centang untuk tampilkan)'
+                                                : 'Nilai ditampilkan (hapus centang untuk sembunyikan)'
+                                            }
+                                            className="w-4 h-4 accent-whi-primary cursor-pointer disabled:opacity-40"
+                                          />
+                                        )}
+                                      </div>
                                     </td>
                                   );
                                 })}
@@ -1748,6 +1877,11 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                             {idx + 1}
                           </span>
                           <span className="font-bold text-slate-900">{st.full_name}</span>
+                          {showUncollectedCardLabel && !examCardTakenByStudentId.get(st.id) && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                              Belum Ambil Kartu
+                            </span>
+                          )}
                         </div>
                         <span className="font-mono text-xs text-slate-500">NIS: {st.nis}</span>
                       </div>
@@ -1981,7 +2115,14 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                       <p className="text-xs text-slate-500 font-mono">
                         #{idx + 1} • {st.nis}
                       </p>
-                      <p className="font-bold text-slate-900 text-sm">{st.full_name}</p>
+                      <p className="font-bold text-slate-900 text-sm flex flex-wrap items-center gap-1.5">
+                        <span>{st.full_name}</span>
+                        {showUncollectedCardLabel && !examCardTakenByStudentId.get(st.id) && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                            Belum Ambil Kartu
+                          </span>
+                        )}
+                      </p>
                     </div>
                     <textarea
                       rows={2}
@@ -2066,7 +2207,14 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                       <p className="text-xs text-slate-500 font-mono">
                         #{idx + 1} • {st.nis}
                       </p>
-                      <p className="font-bold text-slate-900 text-sm">{st.full_name}</p>
+                      <p className="font-bold text-slate-900 text-sm flex flex-wrap items-center gap-1.5">
+                        <span>{st.full_name}</span>
+                        {showUncollectedCardLabel && !examCardTakenByStudentId.get(st.id) && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                            Belum Ambil Kartu
+                          </span>
+                        )}
+                      </p>
                     </div>
 
                     <div className="flex flex-col sm:flex-row gap-2 md:w-1/2">
@@ -2136,6 +2284,141 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           )}
         </>
       )}
+      {/* Modal Tampilkan Beberapa Nilai Ujian */}
+      <EcoModal
+        open={showVisibilityModal}
+        onClose={() => setShowVisibilityModal(false)}
+        title="Tampilkan Beberapa Nilai Ujian"
+        subtitle="Pilih jenis ujian dan centang santri yang nilainya ingin ditampilkan di rapor."
+        maxWidthClass="max-w-lg"
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <p className="text-xs font-bold text-slate-700">1. Pilih Jenis Ujian:</p>
+            <div className="flex flex-wrap gap-2">
+              {activeComponents.map((comp) => {
+                const checked = visSelectedCompCodes.includes(comp.code);
+                return (
+                  <label
+                    key={comp.code}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                      checked
+                        ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) =>
+                        setVisSelectedCompCodes((prev) =>
+                          e.target.checked
+                            ? [...prev, comp.code]
+                            : prev.filter((c) => c !== comp.code)
+                        )
+                      }
+                      className="accent-whi-primary"
+                    />
+                    <span>{comp.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-slate-700">
+                2. Pilih Santri yang Ditampilkan ({visSelectedStudentIds.length}/{activeStudents.length}):
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setVisSelectedStudentIds(activeStudents.map((s) => s.id))}
+                  className="text-[11px] font-semibold text-whi-primary hover:underline"
+                >
+                  Pilih Semua
+                </button>
+                <span className="text-slate-300">|</span>
+                <button
+                  type="button"
+                  onClick={() => setVisSelectedStudentIds([])}
+                  className="text-[11px] font-semibold text-slate-500 hover:underline"
+                >
+                  Kosongkan
+                </button>
+              </div>
+            </div>
+
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={visStudentSearch}
+                onChange={(e) => setVisStudentSearch(e.target.value)}
+                placeholder="Cari nama atau NIS santri..."
+                className="w-full rounded-lg border border-slate-200 pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-whi-primary"
+              />
+            </div>
+
+            <div className="max-h-60 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
+              {activeStudents
+                .filter((st) => {
+                  const q = visStudentSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    st.full_name.toLowerCase().includes(q) ||
+                    st.nis.toLowerCase().includes(q)
+                  );
+                })
+                .map((st) => {
+                  const checked = visSelectedStudentIds.includes(st.id);
+                  return (
+                    <label
+                      key={st.id}
+                      className="flex items-center justify-between px-3 py-2 hover:bg-slate-50 cursor-pointer text-xs"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) =>
+                            setVisSelectedStudentIds((prev) =>
+                              e.target.checked
+                                ? [...prev, st.id]
+                                : prev.filter((id) => id !== st.id)
+                            )
+                          }
+                          className="accent-whi-primary"
+                        />
+                        <span className="font-semibold text-slate-800">{st.full_name}</span>
+                      </div>
+                      <span className="font-mono text-[11px] text-slate-400">{st.nis}</span>
+                    </label>
+                  );
+                })}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setShowVisibilityModal(false)}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={visSelectedCompCodes.length === 0}
+              onClick={handleApplyPartialVisibility}
+              className="px-4 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold disabled:opacity-50"
+            >
+              Terapkan ke Tabel Nilai
+            </button>
+          </div>
+        </div>
+      </EcoModal>
     </div>
   );
 };

@@ -1,0 +1,521 @@
+import React, { useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  Search,
+  Settings2,
+} from 'lucide-react';
+import {
+  DEFAULT_EXAM_COMPONENTS,
+  DEFAULT_PREDICATE_RULES,
+} from '../../../constants';
+import { useAuth } from '../../../context/AuthContext';
+import { useAppData } from '../../../context/AppDataContext';
+import { dataRepository } from '../../../repositories';
+import { SortableHeader } from '../../../components/shared/SortableHeader';
+import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
+import type { Student, StudentReportRecord } from '../../../types';
+
+export const ExamCardPage: React.FC = () => {
+  const { canAccessClass } = useAuth();
+  const {
+    activePeriod,
+    classes,
+    students,
+    reportRecords,
+    examSettings,
+    refresh,
+  } = useAppData();
+
+  const [selectedClassId, setSelectedClassId] = useState<string>('ALL');
+  const [filterGender, setFilterGender] = useState<'ALL' | 'L' | 'P'>('ALL');
+  const [filterStatus, setFilterStatus] = useState<'ALL' | 'TAKEN' | 'UNTAKEN'>('ALL');
+  const [search, setSearch] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const { sortKey, sortDir, toggleSort } = useTableSort<
+    'taken' | 'nis' | 'full_name' | 'gender' | 'class_name' | 'status'
+  >('full_name', 'asc');
+
+  const visibleClasses = useMemo(
+    () =>
+      [...classes]
+        .filter((c) => c.is_active && canAccessClass(c.id))
+        .sort((a, b) => a.sort_order - b.sort_order),
+    [classes, canAccessClass]
+  );
+  const classNameMap = useMemo(
+    () => new Map(classes.map((c) => [c.id, c.name])),
+    [classes]
+  );
+
+  const recordMap = useMemo(() => {
+    const map = new Map<string, StudentReportRecord>();
+    for (const r of reportRecords) {
+      if (r.period_id === activePeriod?.id) {
+        map.set(r.student_id, r);
+      }
+    }
+    return map;
+  }, [reportRecords, activePeriod?.id]);
+
+  const activeStudents = useMemo(
+    () =>
+      students.filter(
+        (s) => s.active_status === 'AKTIF' && canAccessClass(s.class_id)
+      ),
+    [students, canAccessClass]
+  );
+
+  const filteredStudents = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return activeStudents.filter((st) => {
+      if (selectedClassId !== 'ALL' && st.class_id !== selectedClassId) return false;
+      if (filterGender !== 'ALL' && st.gender !== filterGender) return false;
+      const isTaken = Boolean(recordMap.get(st.id)?.exam_card_taken);
+      if (filterStatus === 'TAKEN' && !isTaken) return false;
+      if (filterStatus === 'UNTAKEN' && isTaken) return false;
+      if (q) {
+        const hit =
+          st.full_name.toLowerCase().includes(q) ||
+          st.nis.toLowerCase().includes(q);
+        if (!hit) return false;
+      }
+      return true;
+    });
+  }, [activeStudents, selectedClassId, filterGender, filterStatus, search, recordMap]);
+
+  const sortedStudents = useMemo(
+    () =>
+      sortRowsBy(filteredStudents, sortDir, (st) => {
+        const isTaken = recordMap.get(st.id)?.exam_card_taken ? 1 : 0;
+        if (sortKey === 'taken' || sortKey === 'status') return isTaken;
+        if (sortKey === 'nis') return st.nis;
+        if (sortKey === 'gender') return st.gender;
+        if (sortKey === 'class_name') return classNameMap.get(st.class_id) ?? '';
+        return st.full_name;
+      }),
+    [filteredStudents, sortDir, sortKey, recordMap, classNameMap]
+  );
+
+  const totalTakenCount = useMemo(
+    () => activeStudents.filter((s) => Boolean(recordMap.get(s.id)?.exam_card_taken)).length,
+    [activeStudents, recordMap]
+  );
+
+  const showInReport = Boolean(examSettings?.show_exam_card_in_report);
+  const showUncollectedLabel = Boolean(examSettings?.show_uncollected_card_label);
+
+  const handleToggleSetting = async (
+    field: 'show_exam_card_in_report' | 'show_uncollected_card_label',
+    label: string
+  ) => {
+    if (!activePeriod) return;
+    setError(null);
+    setFeedback(null);
+    const nextVal = !Boolean(examSettings?.[field]);
+    try {
+      if (examSettings) {
+        await dataRepository.update('exam_settings', examSettings.id, {
+          [field]: nextVal,
+        });
+      } else {
+        await dataRepository.create('exam_settings', {
+          period_id: activePeriod.id,
+          calculation_mode: 'AVERAGE',
+          components: DEFAULT_EXAM_COMPONENTS,
+          predicate_rules: DEFAULT_PREDICATE_RULES,
+          [field]: nextVal,
+        });
+      }
+      await dataRepository.logActivity(
+        'UPDATE_EXAM_CARD_SETTINGS',
+        `${nextVal ? 'Mengaktifkan' : 'Menonaktifkan'} ${label}.`
+      );
+      await refresh();
+      setFeedback(`Pengaturan "${label}" berhasil ${nextVal ? 'diaktifkan' : 'dinonaktifkan'}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan kartu ujian.');
+    }
+  };
+
+  const buildRecordPayload = (
+    st: Student,
+    existing: StudentReportRecord | undefined,
+    taken: boolean
+  ): Partial<StudentReportRecord> => ({
+    period_id: activePeriod!.id,
+    class_id: st.class_id,
+    student_id: st.id,
+    target_kitab_status: existing?.target_kitab_status ?? null,
+    target_kitab_note: existing?.target_kitab_note ?? null,
+    target_hafalan_progress: existing?.target_hafalan_progress ?? null,
+    target_hafalan_note: existing?.target_hafalan_note ?? null,
+    target_security_has_violation: existing?.target_security_has_violation ?? false,
+    target_security_resolved: existing?.target_security_resolved ?? true,
+    target_security_note: existing?.target_security_note ?? null,
+    target_attendance_sakit: existing?.target_attendance_sakit ?? 0,
+    target_attendance_izin: existing?.target_attendance_izin ?? 0,
+    target_attendance_alpa: existing?.target_attendance_alpa ?? 0,
+    target_discipline_note: existing?.target_discipline_note ?? null,
+    custom_target_values: existing?.custom_target_values ?? {},
+    homeroom_note: existing?.homeroom_note ?? null,
+    promotion_decision: existing?.promotion_decision ?? null,
+    is_validated: existing?.is_validated ?? false,
+    exam_card_taken: taken,
+    release_status_code: existing?.release_status_code ?? 'TERBIT',
+    wa_sent_at: existing?.wa_sent_at ?? null,
+  });
+
+  const handleToggleStudentCard = async (st: Student) => {
+    if (!activePeriod) return;
+    setSaving(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const existing = recordMap.get(st.id);
+      const nextTaken = !Boolean(existing?.exam_card_taken);
+      const payload = buildRecordPayload(st, existing, nextTaken);
+      await dataRepository.batchUpsert(
+        'student_report_records',
+        [payload],
+        (ex, inc) => ex.period_id === inc.period_id && ex.student_id === inc.student_id
+      );
+      await dataRepository.logActivity(
+        'UPDATE_EXAM_CARD_STATUS',
+        `Mengubah status kartu ujian ${st.full_name} (${st.nis}) menjadi "${
+          nextTaken ? 'Sudah Mengambil Kartu Ujian' : 'Belum Mengambil Kartu Ujian'
+        }".`
+      );
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memperbarui status kartu ujian.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleBulkSetStatus = async (taken: boolean) => {
+    if (!activePeriod || sortedStudents.length === 0) return;
+    setSaving(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const payloads = sortedStudents.map((st) =>
+        buildRecordPayload(st, recordMap.get(st.id), taken)
+      );
+      await dataRepository.batchUpsert(
+        'student_report_records',
+        payloads,
+        (ex, inc) => ex.period_id === inc.period_id && ex.student_id === inc.student_id
+      );
+      await dataRepository.logActivity(
+        'BULK_UPDATE_EXAM_CARD_STATUS',
+        `Menandai ${sortedStudents.length} santri sebagai "${
+          taken ? 'Sudah Mengambil Kartu Ujian' : 'Belum Mengambil Kartu Ujian'
+        }".`
+      );
+      await refresh();
+      setFeedback(
+        `${sortedStudents.length} santri berhasil ditandai "${
+          taken ? 'Sudah Mengambil Kartu Ujian' : 'Belum Mengambil Kartu Ujian'
+        }".`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan status kartu ujian massal.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const allFilteredTaken =
+    sortedStudents.length > 0 &&
+    sortedStudents.every((st) => Boolean(recordMap.get(st.id)?.exam_card_taken));
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <CreditCard className="w-6 h-6 text-whi-primary" />
+            <span>Pengambilan Kartu Ujian</span>
+          </h1>
+          <p className="text-sm text-slate-500">
+            Pantau status pengambilan kartu ujian santri pada periode{' '}
+            <strong>
+              {activePeriod
+                ? `TP ${activePeriod.academic_year} Semester ${activePeriod.semester}`
+                : '-'}
+            </strong>
+            . ({totalTakenCount}/{activeStudents.length} sudah mengambil)
+          </p>
+        </div>
+      </div>
+
+      {error && (
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+          {error}
+        </div>
+      )}
+      {feedback && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
+          {feedback}
+        </div>
+      )}
+
+      {/* Pengaturan Kartu Ujian */}
+      <div className="bg-white rounded-2xl border border-emerald-100 p-4 shadow-xs space-y-2.5">
+        <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+          <Settings2 className="w-4 h-4 text-whi-primary" />
+          <span>Pengaturan Pengambilan Kartu Ujian</span>
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer hover:bg-emerald-50/40">
+            <input
+              type="checkbox"
+              checked={showInReport}
+              onChange={() =>
+                handleToggleSetting(
+                  'show_exam_card_in_report',
+                  'Tampilkan Status Pengambilan Kartu di Rapor'
+                )
+              }
+              className="mt-0.5 accent-whi-primary w-4 h-4"
+            />
+            <div>
+              <div className="text-xs sm:text-sm font-semibold text-slate-800">
+                Tampilkan Status Pengambilan Kartu di Rapor
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Jika dicentang, keterangan Sudah/Belum Mengambil Kartu Ujian akan ikut tercetak pada rapor santri.
+              </p>
+            </div>
+          </label>
+
+          <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer hover:bg-emerald-50/40">
+            <input
+              type="checkbox"
+              checked={showUncollectedLabel}
+              onChange={() =>
+                handleToggleSetting(
+                  'show_uncollected_card_label',
+                  'Tampilkan Label Belum Mengambil Kartu di Input Nilai & Target'
+                )
+              }
+              className="mt-0.5 accent-whi-primary w-4 h-4"
+            />
+            <div>
+              <div className="text-xs sm:text-sm font-semibold text-slate-800">
+                Tampilkan Label pada Nama Santri yang Belum Mengambil Kartu
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Menampilkan label &quot;Belum Ambil Kartu&quot; di sebelah nama santri saat input nilai, aspek target, catatan wali, dan kenaikan/kelulusan.
+              </p>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      {/* Filter & Tabel Data Santri */}
+      <div className="bg-white rounded-2xl border border-emerald-100 p-4 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 flex-1">
+            <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari Nama atau NIS santri..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm"
+              />
+            </div>
+
+            <select
+              value={selectedClassId}
+              onChange={(e) => setSelectedClassId(e.target.value)}
+              className="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white"
+            >
+              <option value="ALL">Semua Kelas ({activeStudents.length})</option>
+              {visibleClasses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={filterGender}
+              onChange={(e) => setFilterGender(e.target.value as 'ALL' | 'L' | 'P')}
+              className="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white"
+            >
+              <option value="ALL">Semua Gender</option>
+              <option value="L">Laki-laki (L)</option>
+              <option value="P">Perempuan (P)</option>
+            </select>
+
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value as 'ALL' | 'TAKEN' | 'UNTAKEN')}
+              className="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white"
+            >
+              <option value="ALL">Semua Status</option>
+              <option value="TAKEN">Sudah Mengambil Kartu Ujian</option>
+              <option value="UNTAKEN">Belum Mengambil Kartu Ujian</option>
+            </select>
+          </div>
+
+          {sortedStudents.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => handleBulkSetStatus(true)}
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+              >
+                Tandai Semua Sudah ({sortedStudents.length})
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => handleBulkSetStatus(false)}
+                className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold disabled:opacity-50"
+              >
+                Tandai Semua Belum
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="overflow-x-auto border border-slate-100 rounded-xl">
+          <table className="w-full text-xs sm:text-sm text-left">
+            <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+              <tr>
+                <th className="py-2.5 px-3 w-12 text-center">
+                  <input
+                    type="checkbox"
+                    disabled={saving || sortedStudents.length === 0}
+                    checked={allFilteredTaken}
+                    onChange={() => handleBulkSetStatus(!allFilteredTaken)}
+                    className="accent-whi-primary w-4 h-4 cursor-pointer"
+                    title="Centang semua yang tampil"
+                  />
+                </th>
+                <th className="py-2.5 px-3 w-28">
+                  <SortableHeader
+                    label="NIS"
+                    active={sortKey === 'nis'}
+                    dir={sortDir}
+                    onClick={() => toggleSort('nis')}
+                  />
+                </th>
+                <th className="py-2.5 px-3">
+                  <SortableHeader
+                    label="Nama"
+                    active={sortKey === 'full_name'}
+                    dir={sortDir}
+                    onClick={() => toggleSort('full_name')}
+                  />
+                </th>
+                <th className="py-2.5 px-3 text-center w-16">
+                  <SortableHeader
+                    label="L/P"
+                    active={sortKey === 'gender'}
+                    dir={sortDir}
+                    onClick={() => toggleSort('gender')}
+                    className="mx-auto"
+                  />
+                </th>
+                <th className="py-2.5 px-3">
+                  <SortableHeader
+                    label="Kelas"
+                    active={sortKey === 'class_name'}
+                    dir={sortDir}
+                    onClick={() => toggleSort('class_name')}
+                  />
+                </th>
+                <th className="py-2.5 px-3">
+                  <SortableHeader
+                    label="Status"
+                    active={sortKey === 'status'}
+                    dir={sortDir}
+                    onClick={() => toggleSort('status')}
+                  />
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {sortedStudents.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-8 text-center text-slate-500">
+                    Tidak ada data santri aktif yang sesuai filter.
+                  </td>
+                </tr>
+              ) : (
+                sortedStudents.map((st) => {
+                  const isTaken = Boolean(recordMap.get(st.id)?.exam_card_taken);
+                  return (
+                    <tr key={st.id} className="hover:bg-whi-soft/30">
+                      <td className="py-2.5 px-3 text-center">
+                        <input
+                          type="checkbox"
+                          disabled={saving}
+                          checked={isTaken}
+                          onChange={() => handleToggleStudentCard(st)}
+                          className="accent-whi-primary w-4 h-4 cursor-pointer"
+                        />
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-xs text-slate-600">{st.nis}</td>
+                      <td className="py-2.5 px-3 font-semibold text-slate-900">{st.full_name}</td>
+                      <td className="py-2.5 px-3 text-center">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
+                            st.gender === 'L'
+                              ? 'bg-sky-50 text-sky-700'
+                              : 'bg-pink-50 text-pink-700'
+                          }`}
+                        >
+                          {st.gender}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-xs text-slate-600">
+                        {classNameMap.get(st.class_id) ?? '—'}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => handleToggleStudentCard(st)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer ${
+                            isTaken
+                              ? 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200'
+                              : 'bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200'
+                          }`}
+                        >
+                          {isTaken ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Sudah Mengambil Kartu Ujian</span>
+                            </>
+                          ) : (
+                            <>
+                              <Clock className="w-3.5 h-3.5" />
+                              <span>Belum Mengambil Kartu Ujian</span>
+                            </>
+                          )}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};

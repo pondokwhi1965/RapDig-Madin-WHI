@@ -672,28 +672,28 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
             hiddenScoreCalculation === 'INCLUDE'
               ? p.final_score
               : calculateFinalScore(
-                  p.component_scores,
-                  effectiveExamSettings.components,
-                  effectiveExamSettings.calculation_mode,
-                  {
-                    hiddenComponents: {
-                      ...existingHidden,
-                      ...(!examCardTakenByStudentId.get(r.studentId!) &&
+                p.component_scores,
+                effectiveExamSettings.components,
+                effectiveExamSettings.calculation_mode,
+                {
+                  hiddenComponents: {
+                    ...existingHidden,
+                    ...(!examCardTakenByStudentId.get(r.studentId!) &&
                       uncollectedHiddenComponents.length > 0
-                        ? Object.fromEntries(
-                            activeComponents
-                              .filter(
-                                (c) =>
-                                  uncollectedHiddenComponents.includes('ALL') ||
-                                  uncollectedHiddenComponents.includes(c.code)
-                              )
-                              .map((c) => [c.code, true])
+                      ? Object.fromEntries(
+                        activeComponents
+                          .filter(
+                            (c) =>
+                              uncollectedHiddenComponents.includes('ALL') ||
+                              uncollectedHiddenComponents.includes(c.code)
                           )
-                        : {}),
-                    },
-                    hiddenCalculation: hiddenScoreCalculation,
-                  }
-                );
+                          .map((c) => [c.code, true])
+                      )
+                      : {}),
+                  },
+                  hiddenCalculation: hiddenScoreCalculation,
+                }
+              );
           const recomputedPred =
             hiddenScoreCalculation === 'INCLUDE'
               ? { predicate: p.predicate, description: p.description }
@@ -1637,106 +1637,106 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                           }
                         );
                         return (
-                      <table className="w-full text-sm text-left">
-                        <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                          <tr>
-                            <th className="py-3 px-3 w-12">No</th>
-                            <th className="py-3 px-3 w-24">
-                              <SortableHeader
-                                label="NIS"
-                                active={gradeSortKey === 'nis'}
-                                dir={gradeSortDir}
-                                onClick={() => toggleGradeSort('nis')}
-                              />
-                            </th>
-                            <th className="py-3 px-3 min-w-[180px]">
-                              <SortableHeader
-                                label="Nama Santri"
-                                active={gradeSortKey === 'full_name'}
-                                dir={gradeSortDir}
-                                onClick={() => toggleGradeSort('full_name')}
-                              />
-                            </th>
-                            <th className="py-3 px-3 text-center w-16">
-                              <SortableHeader
-                                label="L/P"
-                                active={gradeSortKey === 'gender'}
-                                dir={gradeSortDir}
-                                onClick={() => toggleGradeSort('gender')}
-                                className="mx-auto"
-                              />
-                            </th>
-                            {activeComponents.map((comp) => (
-                              <th key={comp.code} className="py-3 px-3 text-center w-28">
-                                <button
-                                  type="button"
-                                  onClick={() => toggleGradeSort(`comp:${comp.code}`)}
-                                  className="w-full text-center hover:text-whi-dark cursor-pointer"
-                                >
-                                  <div>{comp.label}</div>
-                                  {effectiveExamSettings.calculation_mode === 'WEIGHTED' && (
-                                    <div className="text-[10px] font-normal text-whi-primary">
-                                      Bobot {comp.weight}%
-                                    </div>
-                                  )}
-                                </button>
-                              </th>
-                            ))}
-                            <th className="py-3 px-3 text-center w-24 bg-whi-soft/60">
-                              <SortableHeader
-                                label="Nilai Akhir"
-                                active={gradeSortKey === 'final_score'}
-                                dir={gradeSortDir}
-                                onClick={() => toggleGradeSort('final_score')}
-                                className="mx-auto"
-                              />
-                            </th>
-                            <th className="py-3 px-3 text-center w-20 bg-whi-soft/60">
-                              <SortableHeader
-                                label="Predikat"
-                                active={gradeSortKey === 'predicate'}
-                                dir={gradeSortDir}
-                                onClick={() => toggleGradeSort('predicate')}
-                                className="mx-auto"
-                              />
-                            </th>
-                            <th className="py-3 px-3 min-w-[150px] bg-whi-soft/60">
-                              <SortableHeader
-                                label="Keterangan"
-                                active={gradeSortKey === 'note'}
-                                dir={gradeSortDir}
-                                onClick={() => toggleGradeSort('note')}
-                              />
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {sortedActiveStudents.length === 0 ? (
-                            <tr>
-                              <td
-                                colSpan={6 + effectiveExamSettings.components.filter((c) => c.active).length}
-                                className="py-8 text-center text-xs text-slate-500"
-                              >
-                                Santri tidak ditemukan sesuai kata kunci pencarian.
-                              </td>
-                            </tr>
-                          ) : (
-                            sortedActiveStudents.map((st, idx) => {
-                            const isResidu = residuIds.has(st.id);
-                            const draft = scoreDrafts[st.id] ?? {};
-                            const finalScore = calculateFinalScore(
-                              draft,
-                              effectiveExamSettings.components,
-                              effectiveExamSettings.calculation_mode,
-                              {
-                                hiddenComponents: getEffectiveHiddenMap(st.id),
-                                hiddenCalculation: hiddenScoreCalculation,
-                              }
-                            );
-                            const { predicate, description } = resolvePredicate(
-                              finalScore,
-                              effectiveExamSettings.predicate_rules
-                            );
+                          <table className="w-full text-sm text-left">
+                            <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                              <tr>
+                                <th className="py-3 px-3 w-12">No</th>
+                                <th className="py-3 px-3 w-24">
+                                  <SortableHeader
+                                    label="NIS"
+                                    active={gradeSortKey === 'nis'}
+                                    dir={gradeSortDir}
+                                    onClick={() => toggleGradeSort('nis')}
+                                  />
+                                </th>
+                                <th className="py-3 px-3 min-w-[180px]">
+                                  <SortableHeader
+                                    label="Nama Santri"
+                                    active={gradeSortKey === 'full_name'}
+                                    dir={gradeSortDir}
+                                    onClick={() => toggleGradeSort('full_name')}
+                                  />
+                                </th>
+                                <th className="py-3 px-3 text-center w-16">
+                                  <SortableHeader
+                                    label="L/P"
+                                    active={gradeSortKey === 'gender'}
+                                    dir={gradeSortDir}
+                                    onClick={() => toggleGradeSort('gender')}
+                                    className="mx-auto"
+                                  />
+                                </th>
+                                {activeComponents.map((comp) => (
+                                  <th key={comp.code} className="py-3 px-3 text-center w-28">
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleGradeSort(`comp:${comp.code}`)}
+                                      className="w-full text-center hover:text-whi-dark cursor-pointer"
+                                    >
+                                      <div>{comp.label}</div>
+                                      {effectiveExamSettings.calculation_mode === 'WEIGHTED' && (
+                                        <div className="text-[10px] font-normal text-whi-primary">
+                                          Bobot {comp.weight}%
+                                        </div>
+                                      )}
+                                    </button>
+                                  </th>
+                                ))}
+                                <th className="py-3 px-3 text-center w-24 bg-whi-soft/60">
+                                  <SortableHeader
+                                    label="Nilai Akhir"
+                                    active={gradeSortKey === 'final_score'}
+                                    dir={gradeSortDir}
+                                    onClick={() => toggleGradeSort('final_score')}
+                                    className="mx-auto"
+                                  />
+                                </th>
+                                <th className="py-3 px-3 text-center w-20 bg-whi-soft/60">
+                                  <SortableHeader
+                                    label="Predikat"
+                                    active={gradeSortKey === 'predicate'}
+                                    dir={gradeSortDir}
+                                    onClick={() => toggleGradeSort('predicate')}
+                                    className="mx-auto"
+                                  />
+                                </th>
+                                <th className="py-3 px-3 min-w-[150px] bg-whi-soft/60">
+                                  <SortableHeader
+                                    label="Keterangan"
+                                    active={gradeSortKey === 'note'}
+                                    dir={gradeSortDir}
+                                    onClick={() => toggleGradeSort('note')}
+                                  />
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {sortedActiveStudents.length === 0 ? (
+                                <tr>
+                                  <td
+                                    colSpan={6 + effectiveExamSettings.components.filter((c) => c.active).length}
+                                    className="py-8 text-center text-xs text-slate-500"
+                                  >
+                                    Santri tidak ditemukan sesuai kata kunci pencarian.
+                                  </td>
+                                </tr>
+                              ) : (
+                                sortedActiveStudents.map((st, idx) => {
+                                  const isResidu = residuIds.has(st.id);
+                                  const draft = scoreDrafts[st.id] ?? {};
+                                  const finalScore = calculateFinalScore(
+                                    draft,
+                                    effectiveExamSettings.components,
+                                    effectiveExamSettings.calculation_mode,
+                                    {
+                                      hiddenComponents: getEffectiveHiddenMap(st.id),
+                                      hiddenCalculation: hiddenScoreCalculation,
+                                    }
+                                  );
+                                  const { predicate, description } = resolvePredicate(
+                                    finalScore,
+                                    effectiveExamSettings.predicate_rules
+                                  );
 
                                   return (
                                     <tr
@@ -1776,7 +1776,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                           {st.gender}
                                         </span>
                                       </td>
-                                      {activeComponents.map((comp) => {
+                                      {activeComponents.map((comp, compIdx) => {
                                         const rawVal = draft[comp.code];
                                         const redThreshold =
                                           effectiveExamSettings.red_score_threshold === null
@@ -1800,6 +1800,20 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                           : isRed
                                             ? 'border-rose-300 bg-rose-50/40 text-rose-600 font-bold'
                                             : 'border-slate-300';
+                                        const moveVertical = (delta: number) => {
+                                          let nextRow = idx + delta;
+                                          while (nextRow >= 0 && nextRow < sortedActiveStudents.length) {
+                                            const target = document.querySelector<HTMLInputElement>(
+                                              `input[data-grade-row="${nextRow}"][data-grade-col="${compIdx}"]:not(:disabled)`
+                                            );
+                                            if (target) {
+                                              target.focus();
+                                              target.select();
+                                              break;
+                                            }
+                                            nextRow += delta;
+                                          }
+                                        };
                                         return (
                                           <td key={comp.code} className="py-2 px-3 text-center">
                                             <div className="inline-flex items-center justify-center gap-1.5">
@@ -1809,16 +1823,28 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                                 max={100}
                                                 step="0.5"
                                                 disabled={isResidu}
+                                                data-grade-row={idx}
+                                                data-grade-col={compIdx}
                                                 value={rawVal ?? ''}
                                                 onChange={(e) =>
                                                   handleScoreChange(st.id, comp.code, e.target.value)
                                                 }
+                                                onKeyDown={(e) => {
+                                                  if (e.key === 'ArrowDown' || e.key === 'Enter') {
+                                                    e.preventDefault();
+                                                    moveVertical(1);
+                                                  } else if (e.key === 'ArrowUp') {
+                                                    e.preventDefault();
+                                                    moveVertical(-1);
+                                                  }
+                                                }}
                                                 placeholder={isResidu ? 'RESIDU' : '0-100'}
                                                 className={`w-20 text-center rounded-lg border px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary disabled:bg-rose-50 disabled:text-rose-400 disabled:cursor-not-allowed ${hiddenClass}`}
                                               />
                                               {enableScoreVisibilityControl && (
                                                 <input
                                                   type="checkbox"
+                                                  tabIndex={-1}
                                                   checked={!isHidden}
                                                   disabled={isResidu || isHiddenByCard}
                                                   onChange={(e) => {

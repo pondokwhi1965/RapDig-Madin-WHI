@@ -475,7 +475,7 @@ function normalizeNisValue(val: unknown): string {
     .replace(/[\s,]+/g, '');
 }
 
-function trimSheetToUsedRows(sheet: XLSX.WorkSheet): unknown[][] {
+function trimSheetToUsedRows(sheet: XLSX.WorkSheet, raw = false): unknown[][] {
   const ref = sheet['!ref'];
   if (ref) {
     const range = XLSX.utils.decode_range(ref);
@@ -499,7 +499,7 @@ function trimSheetToUsedRows(sheet: XLSX.WorkSheet): unknown[][] {
   return XLSX.utils.sheet_to_json<unknown[]>(sheet, {
     header: 1,
     defval: '',
-    raw: false,
+    raw,
   });
 }
 
@@ -714,6 +714,7 @@ export function parseClassGradesImportBuffer(
   const activeComponents = examSettings.components.filter((c) => c.active);
 
   let rawRows: unknown[][] = [];
+  let rawNumericRows: unknown[][] = [];
   let headerRowIdx = 0;
   let colMappings: Array<{
     colIdx: number;
@@ -777,6 +778,7 @@ export function parseClassGradesImportBuffer(
     }
 
     rawRows = candidateRows;
+    rawNumericRows = trimSheetToUsedRows(sheet, true);
     headerRowIdx = foundHeaderIdx;
     colMappings = mappings;
     unrecognizedHeaders = unknown;
@@ -840,9 +842,18 @@ export function parseClassGradesImportBuffer(
     >();
 
     for (const map of colMappings) {
+      const exactRaw = rawNumericRows[r]?.[map.colIdx];
       const rawCell = String(row[map.colIdx] ?? '').trim();
       let parsedScore: number | null = null;
-      if (rawCell !== '' && rawCell !== '-' && rawCell !== '—') {
+      if (typeof exactRaw === 'number' && !Number.isNaN(exactRaw)) {
+        if (exactRaw < 0 || exactRaw > 100) {
+          errors.push(
+            `${map.subjectLabel} (${map.componentCode}): nilai "${exactRaw}" harus angka 0–100.`
+          );
+          continue;
+        }
+        parsedScore = Math.round(exactRaw * 100) / 100;
+      } else if (rawCell !== '' && rawCell !== '-' && rawCell !== '—') {
         const num = Number(rawCell.replace(',', '.'));
         if (Number.isNaN(num) || num < 0 || num > 100) {
           errors.push(

@@ -1503,7 +1503,15 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                 <td className="py-2 px-3 font-semibold">{r.studentName}</td>
                                 <td className="py-2 px-3">
                                   {r.gradePayloads
-                                    .map((p) => `${p.subject_label}: ${p.final_score ?? '—'}`)
+                                    .map((p) => {
+                                      const compSummary = activeComponents
+                                        .map(
+                                          (c) =>
+                                            `${c.label}: ${p.component_scores[c.code] ?? '—'}`
+                                        )
+                                        .join(', ');
+                                      return `${p.subject_label} (${compSummary} → Akhir: ${p.final_score ?? '—'})`;
+                                    })
                                     .join(' | ') || '—'}
                                 </td>
                                 <td className="py-2 px-3">

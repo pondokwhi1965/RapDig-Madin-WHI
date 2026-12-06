@@ -24,9 +24,14 @@ export const ExamCardPage: React.FC = () => {
     classes,
     students,
     reportRecords,
-    examSettings,
+    allExamSettings,
+    examSettings: fallbackExamSettings,
     refresh,
   } = useAppData();
+
+  const currentPeriodSetting =
+    allExamSettings.find((e) => e.period_id === activePeriod?.id) ?? null;
+  const effectiveExamSettings = currentPeriodSetting ?? fallbackExamSettings;
 
   const [selectedClassId, setSelectedClassId] = useState<string>('ALL');
   const [filterGender, setFilterGender] = useState<'ALL' | 'L' | 'P'>('ALL');
@@ -106,8 +111,8 @@ export const ExamCardPage: React.FC = () => {
     [activeStudents, recordMap]
   );
 
-  const showInReport = Boolean(examSettings?.show_exam_card_in_report);
-  const showUncollectedLabel = Boolean(examSettings?.show_uncollected_card_label);
+  const showInReport = Boolean(effectiveExamSettings?.show_exam_card_in_report);
+  const showUncollectedLabel = Boolean(effectiveExamSettings?.show_uncollected_card_label);
 
   const handleToggleSetting = async (
     field: 'show_exam_card_in_report' | 'show_uncollected_card_label',
@@ -116,18 +121,26 @@ export const ExamCardPage: React.FC = () => {
     if (!activePeriod) return;
     setError(null);
     setFeedback(null);
-    const nextVal = !Boolean(examSettings?.[field]);
+    const nextVal = !Boolean(effectiveExamSettings?.[field]);
     try {
-      if (examSettings) {
-        await dataRepository.update('exam_settings', examSettings.id, {
+      if (currentPeriodSetting) {
+        await dataRepository.update('exam_settings', currentPeriodSetting.id, {
           [field]: nextVal,
         });
       } else {
         await dataRepository.create('exam_settings', {
           period_id: activePeriod.id,
-          calculation_mode: 'AVERAGE',
-          components: DEFAULT_EXAM_COMPONENTS,
-          predicate_rules: DEFAULT_PREDICATE_RULES,
+          calculation_mode: fallbackExamSettings?.calculation_mode ?? 'AVERAGE',
+          components: fallbackExamSettings?.components ?? DEFAULT_EXAM_COMPONENTS,
+          predicate_rules: fallbackExamSettings?.predicate_rules ?? DEFAULT_PREDICATE_RULES,
+          show_components_in_transcript: fallbackExamSettings?.show_components_in_transcript ?? true,
+          subject_display_mode: fallbackExamSettings?.subject_display_mode ?? 'BOTH',
+          red_score_threshold: fallbackExamSettings?.red_score_threshold ?? 50,
+          enable_score_visibility_control: fallbackExamSettings?.enable_score_visibility_control ?? false,
+          hidden_score_color: fallbackExamSettings?.hidden_score_color ?? 'GRAY',
+          hidden_score_display: fallbackExamSettings?.hidden_score_display ?? 'DASH',
+          show_exam_card_in_report: fallbackExamSettings?.show_exam_card_in_report ?? false,
+          show_uncollected_card_label: fallbackExamSettings?.show_uncollected_card_label ?? false,
           [field]: nextVal,
         });
       }

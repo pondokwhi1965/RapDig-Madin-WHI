@@ -37,6 +37,7 @@ export const ExamCardPage: React.FC = () => {
   const [filterGender, setFilterGender] = useState<'ALL' | 'L' | 'P'>('ALL');
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'TAKEN' | 'UNTAKEN'>('ALL');
   const [search, setSearch] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -211,13 +212,37 @@ export const ExamCardPage: React.FC = () => {
     }
   };
 
+  const selectedVisibleStudents = useMemo(
+    () => sortedStudents.filter((st) => selectedIds.includes(st.id)),
+    [sortedStudents, selectedIds]
+  );
+  const targetStudents =
+    selectedVisibleStudents.length > 0 ? selectedVisibleStudents : sortedStudents;
+  const allVisibleSelected =
+    sortedStudents.length > 0 && sortedStudents.every((st) => selectedIds.includes(st.id));
+
+  const toggleSelectOne = (studentId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(studentId) ? prev.filter((id) => id !== studentId) : [...prev, studentId]
+    );
+  };
+
+  const toggleSelectAllVisible = () => {
+    const visibleIds = sortedStudents.map((st) => st.id);
+    if (allVisibleSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  };
+
   const handleBulkSetStatus = async (taken: boolean) => {
-    if (!activePeriod || sortedStudents.length === 0) return;
+    if (!activePeriod || targetStudents.length === 0) return;
     setSaving(true);
     setError(null);
     setFeedback(null);
     try {
-      const payloads = sortedStudents.map((st) =>
+      const payloads = targetStudents.map((st) =>
         buildRecordPayload(st, recordMap.get(st.id), taken)
       );
       await dataRepository.batchUpsert(
@@ -227,13 +252,14 @@ export const ExamCardPage: React.FC = () => {
       );
       await dataRepository.logActivity(
         'BULK_UPDATE_EXAM_CARD_STATUS',
-        `Menandai ${sortedStudents.length} santri sebagai "${
+        `Menandai ${targetStudents.length} santri sebagai "${
           taken ? 'Sudah Mengambil Kartu Ujian' : 'Belum Mengambil Kartu Ujian'
         }".`
       );
       await refresh();
+      setSelectedIds([]);
       setFeedback(
-        `${sortedStudents.length} santri berhasil ditandai "${
+        `${targetStudents.length} santri berhasil ditandai "${
           taken ? 'Sudah Mengambil Kartu Ujian' : 'Belum Mengambil Kartu Ujian'
         }".`
       );
@@ -243,10 +269,6 @@ export const ExamCardPage: React.FC = () => {
       setSaving(false);
     }
   };
-
-  const allFilteredTaken =
-    sortedStudents.length > 0 &&
-    sortedStudents.every((st) => Boolean(recordMap.get(st.id)?.exam_card_taken));
 
   return (
     <div className="space-y-5">
@@ -389,7 +411,9 @@ export const ExamCardPage: React.FC = () => {
                 onClick={() => handleBulkSetStatus(true)}
                 className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
               >
-                Tandai Semua Sudah ({sortedStudents.length})
+                {selectedVisibleStudents.length > 0
+                  ? `Set Terpilih Sudah (${selectedVisibleStudents.length})`
+                  : `Tandai Semua Sudah (${sortedStudents.length})`}
               </button>
               <button
                 type="button"
@@ -397,8 +421,20 @@ export const ExamCardPage: React.FC = () => {
                 onClick={() => handleBulkSetStatus(false)}
                 className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold disabled:opacity-50"
               >
-                Tandai Semua Belum
+                {selectedVisibleStudents.length > 0
+                  ? `Set Terpilih Belum (${selectedVisibleStudents.length})`
+                  : `Tandai Semua Belum (${sortedStudents.length})`}
               </button>
+              {selectedVisibleStudents.length > 0 && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setSelectedIds([])}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold disabled:opacity-50"
+                >
+                  Batal Pilih
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -411,10 +447,10 @@ export const ExamCardPage: React.FC = () => {
                   <input
                     type="checkbox"
                     disabled={saving || sortedStudents.length === 0}
-                    checked={allFilteredTaken}
-                    onChange={() => handleBulkSetStatus(!allFilteredTaken)}
+                    checked={allVisibleSelected}
+                    onChange={toggleSelectAllVisible}
                     className="accent-whi-primary w-4 h-4 cursor-pointer"
-                    title="Centang semua yang tampil"
+                    title="Pilih semua santri yang tampil untuk aksi massal"
                   />
                 </th>
                 <th className="py-2.5 px-3 w-28">
@@ -470,15 +506,20 @@ export const ExamCardPage: React.FC = () => {
               ) : (
                 sortedStudents.map((st) => {
                   const isTaken = Boolean(recordMap.get(st.id)?.exam_card_taken);
+                  const isSelected = selectedIds.includes(st.id);
                   return (
-                    <tr key={st.id} className="hover:bg-whi-soft/30">
+                    <tr
+                      key={st.id}
+                      className={isSelected ? 'bg-whi-soft/50' : 'hover:bg-whi-soft/30'}
+                    >
                       <td className="py-2.5 px-3 text-center">
                         <input
                           type="checkbox"
                           disabled={saving}
-                          checked={isTaken}
-                          onChange={() => handleToggleStudentCard(st)}
+                          checked={isSelected}
+                          onChange={() => toggleSelectOne(st.id)}
                           className="accent-whi-primary w-4 h-4 cursor-pointer"
+                          title="Pilih santri untuk aksi massal"
                         />
                       </td>
                       <td className="py-2.5 px-3 font-mono text-xs text-slate-600">{st.nis}</td>

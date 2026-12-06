@@ -169,6 +169,7 @@ export interface ExamSettings extends BaseTimestamps {
   hidden_score_color?: 'GRAY' | 'RED';
   hidden_score_display?: 'DASH' | 'ZERO';
   hidden_score_calculation?: 'INCLUDE' | 'EXCLUDE' | 'ZERO';
+  uncollected_card_hidden_components?: string[];
 }
 
 export interface SubjectGrade extends BaseTimestamps {

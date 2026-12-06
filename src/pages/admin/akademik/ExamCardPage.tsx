@@ -141,6 +141,8 @@ export const ExamCardPage: React.FC = () => {
           hidden_score_color: fallbackExamSettings?.hidden_score_color ?? 'GRAY',
           hidden_score_display: fallbackExamSettings?.hidden_score_display ?? 'DASH',
           hidden_score_calculation: fallbackExamSettings?.hidden_score_calculation ?? 'INCLUDE',
+          uncollected_card_hidden_components:
+            fallbackExamSettings?.uncollected_card_hidden_components ?? [],
           show_exam_card_in_report: fallbackExamSettings?.show_exam_card_in_report ?? false,
           show_uncollected_card_label: fallbackExamSettings?.show_uncollected_card_label ?? false,
           [field]: nextVal,

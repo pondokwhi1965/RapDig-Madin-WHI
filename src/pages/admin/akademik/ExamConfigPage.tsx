@@ -30,7 +30,8 @@ import { calculateFinalScore, resolvePredicate } from '../../../utils/gradeCalcu
 
 export const ExamConfigPage: React.FC = () => {
   const { role } = useAuth();
-  const { activePeriod, allExamSettings, subjectGrades, layoutSettings, refresh } = useAppData();
+  const { activePeriod, allExamSettings, subjectGrades, reportRecords, layoutSettings, refresh } =
+    useAppData();
   const isSuperAdmin = role === 'SUPER_ADMIN';
 
   const currentPeriodSetting =
@@ -49,6 +50,7 @@ export const ExamConfigPage: React.FC = () => {
   const [hiddenScoreCalculation, setHiddenScoreCalculation] = useState<'INCLUDE' | 'EXCLUDE' | 'ZERO'>('INCLUDE');
   const [showExamCardInReport, setShowExamCardInReport] = useState(false);
   const [showUncollectedCardLabel, setShowUncollectedCardLabel] = useState(false);
+  const [uncollectedHiddenComponents, setUncollectedHiddenComponents] = useState<string[]>([]);
   const [targetAspects, setTargetAspects] = useState<TargetAspectConfig[]>(
     DEFAULT_TARGET_ASPECTS_CONFIG
   );
@@ -79,6 +81,9 @@ export const ExamConfigPage: React.FC = () => {
       setHiddenScoreCalculation(currentPeriodSetting.hidden_score_calculation ?? 'INCLUDE');
       setShowExamCardInReport(currentPeriodSetting.show_exam_card_in_report ?? false);
       setShowUncollectedCardLabel(currentPeriodSetting.show_uncollected_card_label ?? false);
+      setUncollectedHiddenComponents(
+        currentPeriodSetting.uncollected_card_hidden_components ?? []
+      );
     } else {
       const fallback = allExamSettings[0];
       setMode(fallback?.calculation_mode ?? 'AVERAGE');
@@ -98,6 +103,7 @@ export const ExamConfigPage: React.FC = () => {
       setHiddenScoreCalculation(fallback?.hidden_score_calculation ?? 'INCLUDE');
       setShowExamCardInReport(fallback?.show_exam_card_in_report ?? false);
       setShowUncollectedCardLabel(fallback?.show_uncollected_card_label ?? false);
+      setUncollectedHiddenComponents(fallback?.uncollected_card_hidden_components ?? []);
     }
   }, [currentPeriodSetting, allExamSettings, activePeriod?.id]);
 
@@ -302,6 +308,7 @@ export const ExamConfigPage: React.FC = () => {
           hidden_score_calculation: hiddenScoreCalculation,
           show_exam_card_in_report: showExamCardInReport,
           show_uncollected_card_label: showUncollectedCardLabel,
+          uncollected_card_hidden_components: uncollectedHiddenComponents,
         });
       } else {
         await dataRepository.create('exam_settings', {
@@ -318,6 +325,7 @@ export const ExamConfigPage: React.FC = () => {
           hidden_score_calculation: hiddenScoreCalculation,
           show_exam_card_in_report: showExamCardInReport,
           show_uncollected_card_label: showUncollectedCardLabel,
+          uncollected_card_hidden_components: uncollectedHiddenComponents,
         });
       }
 
@@ -337,11 +345,29 @@ export const ExamConfigPage: React.FC = () => {
 
       // Hitung ulang nilai akhir yang sudah ada pada periode aktif agar sinkron
       const periodGrades = subjectGrades.filter((g) => g.period_id === activePeriod.id);
+      const cardTakenSet = new Set(
+        reportRecords
+          .filter((r) => r.period_id === activePeriod.id && r.exam_card_taken === true)
+          .map((r) => r.student_id)
+      );
+      const hideAllUncollected = uncollectedHiddenComponents.includes('ALL');
       let recalculatedCount = 0;
       for (const g of periodGrades) {
+        const mergedHidden: Record<string, boolean> = enableScoreVisibilityControl
+          ? { ...(g.hidden_components ?? {}) }
+          : {};
+        if (!cardTakenSet.has(g.student_id) && uncollectedHiddenComponents.length > 0) {
+          for (const comp of normalizedComponents) {
+            if (hideAllUncollected || uncollectedHiddenComponents.includes(comp.code)) {
+              mergedHidden[comp.code] = true;
+            }
+          }
+        }
+        const hasAnyHiddenRule =
+          enableScoreVisibilityControl || uncollectedHiddenComponents.length > 0;
         const finalScore = calculateFinalScore(g.component_scores, normalizedComponents, mode, {
-          hiddenComponents: g.hidden_components,
-          hiddenCalculation: enableScoreVisibilityControl ? hiddenScoreCalculation : 'INCLUDE',
+          hiddenComponents: mergedHidden,
+          hiddenCalculation: hasAnyHiddenRule ? hiddenScoreCalculation : 'INCLUDE',
         });
         const { predicate, description } = resolvePredicate(finalScore, normalizedRules);
         await dataRepository.update('subject_grades', g.id, {
@@ -415,11 +441,10 @@ export const ExamConfigPage: React.FC = () => {
           <h2 className="font-bold text-slate-900">1. Skema Rumus Nilai Akhir Mapel</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <label
-              className={`p-4 rounded-xl border-2 cursor-pointer transition-colors ${
-                mode === 'AVERAGE'
+              className={`p-4 rounded-xl border-2 cursor-pointer transition-colors ${mode === 'AVERAGE'
                   ? 'border-whi-primary bg-whi-soft/60'
                   : 'border-slate-200 hover:border-slate-300'
-              } ${!isSuperAdmin ? 'pointer-events-none opacity-90' : ''}`}
+                } ${!isSuperAdmin ? 'pointer-events-none opacity-90' : ''}`}
             >
               <div className="flex items-center gap-2.5">
                 <input
@@ -440,11 +465,10 @@ export const ExamConfigPage: React.FC = () => {
             </label>
 
             <label
-              className={`p-4 rounded-xl border-2 cursor-pointer transition-colors ${
-                mode === 'WEIGHTED'
+              className={`p-4 rounded-xl border-2 cursor-pointer transition-colors ${mode === 'WEIGHTED'
                   ? 'border-whi-primary bg-whi-soft/60'
                   : 'border-slate-200 hover:border-slate-300'
-              } ${!isSuperAdmin ? 'pointer-events-none opacity-90' : ''}`}
+                } ${!isSuperAdmin ? 'pointer-events-none opacity-90' : ''}`}
             >
               <div className="flex items-center gap-2.5">
                 <input
@@ -477,11 +501,10 @@ export const ExamConfigPage: React.FC = () => {
             </div>
             {mode === 'WEIGHTED' && (
               <div
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
-                  Math.round(totalActiveWeight * 100) / 100 === 100
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${Math.round(totalActiveWeight * 100) / 100 === 100
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                     : 'bg-amber-50 text-amber-800 border-amber-200'
-                }`}
+                  }`}
               >
                 Total Bobot Aktif: {totalActiveWeight}% / 100%
               </div>
@@ -622,11 +645,10 @@ export const ExamConfigPage: React.FC = () => {
                 ).map(([val, label, hint]) => (
                   <label
                     key={val}
-                    className={`flex items-start gap-2 p-2.5 rounded-lg border text-xs cursor-pointer ${
-                      subjectDisplayMode === val
+                    className={`flex items-start gap-2 p-2.5 rounded-lg border text-xs cursor-pointer ${subjectDisplayMode === val
                         ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
                         : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                    }`}
+                      }`}
                   >
                     <input
                       type="radio"
@@ -998,11 +1020,10 @@ export const ExamConfigPage: React.FC = () => {
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <label
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                      hiddenScoreColor === 'GRAY'
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${hiddenScoreColor === 'GRAY'
                         ? 'bg-slate-200/80 border-slate-400 text-slate-800 font-semibold'
                         : 'bg-white border-slate-200 text-slate-600'
-                    }`}
+                      }`}
                   >
                     <input
                       type="radio"
@@ -1015,11 +1036,10 @@ export const ExamConfigPage: React.FC = () => {
                     <span>Abu-abu</span>
                   </label>
                   <label
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                      hiddenScoreColor === 'RED'
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${hiddenScoreColor === 'RED'
                         ? 'bg-rose-50 border-rose-400 text-rose-700 font-semibold'
                         : 'bg-white border-slate-200 text-slate-600'
-                    }`}
+                      }`}
                   >
                     <input
                       type="radio"
@@ -1040,11 +1060,10 @@ export const ExamConfigPage: React.FC = () => {
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <label
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                      hiddenScoreDisplay === 'DASH'
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${hiddenScoreDisplay === 'DASH'
                         ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
                         : 'bg-white border-slate-200 text-slate-600'
-                    }`}
+                      }`}
                   >
                     <input
                       type="radio"
@@ -1057,11 +1076,10 @@ export const ExamConfigPage: React.FC = () => {
                     <span>&quot;-&quot; (Strip)</span>
                   </label>
                   <label
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                      hiddenScoreDisplay === 'ZERO'
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${hiddenScoreDisplay === 'ZERO'
                         ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
                         : 'bg-white border-slate-200 text-slate-600'
-                    }`}
+                      }`}
                   >
                     <input
                       type="radio"
@@ -1090,11 +1108,10 @@ export const ExamConfigPage: React.FC = () => {
                   ).map(([val, label]) => (
                     <label
                       key={val}
-                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                        hiddenScoreCalculation === val
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${hiddenScoreCalculation === val
                           ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
                           : 'bg-white border-slate-200 text-slate-600'
-                      }`}
+                        }`}
                     >
                       <input
                         type="radio"
@@ -1112,7 +1129,7 @@ export const ExamConfigPage: React.FC = () => {
             </div>
           )}
 
-          <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2">
+          <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 space-y-3">
             <p className="text-xs font-bold text-slate-700">Pengaturan Kartu Ujian</p>
             <div className="flex flex-col sm:flex-row flex-wrap gap-4">
               <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
@@ -1135,6 +1152,71 @@ export const ExamConfigPage: React.FC = () => {
                 />
                 <span>Tampilkan label &quot;Belum Ambil Kartu&quot; saat input nilai</span>
               </label>
+            </div>
+
+            <div className="pt-2.5 border-t border-slate-200/80 space-y-2">
+              <p className="text-xs font-semibold text-slate-700">
+                Bagi santri yang Belum Mengambil Kartu Ujian:
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {components
+                  .filter((c) => c.active)
+                  .map((comp) => {
+                    const isAll = uncollectedHiddenComponents.includes('ALL');
+                    const checked = isAll || uncollectedHiddenComponents.includes(comp.code);
+                    return (
+                      <label
+                        key={comp.code}
+                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                          checked
+                            ? 'bg-amber-50 border-amber-300 text-amber-900 font-semibold'
+                            : 'bg-white border-slate-200 text-slate-600'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={!isSuperAdmin || isAll}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setUncollectedHiddenComponents((prev) =>
+                                Array.from(new Set([...prev, comp.code]))
+                              );
+                            } else {
+                              setUncollectedHiddenComponents((prev) =>
+                                prev.filter((c) => c !== comp.code)
+                              );
+                            }
+                          }}
+                          className="accent-amber-600"
+                        />
+                        <span>Tidak tampilkan nilai ujian {comp.label}</span>
+                      </label>
+                    );
+                  })}
+                <label
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                    uncollectedHiddenComponents.includes('ALL')
+                      ? 'bg-rose-50 border-rose-300 text-rose-800 font-semibold'
+                      : 'bg-white border-slate-200 text-slate-700'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={uncollectedHiddenComponents.includes('ALL')}
+                    disabled={!isSuperAdmin}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setUncollectedHiddenComponents(['ALL']);
+                      } else {
+                        setUncollectedHiddenComponents([]);
+                      }
+                    }}
+                    className="accent-rose-600"
+                  />
+                  <span>Tidak tampilkan semuanya</span>
+                </label>
+              </div>
             </div>
           </div>
         </section>

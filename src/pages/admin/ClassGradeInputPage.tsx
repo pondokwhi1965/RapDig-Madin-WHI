@@ -324,9 +324,27 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
   const showUncollectedCardLabel = Boolean(effectiveExamSettings.show_uncollected_card_label);
   const enableScoreVisibilityControl = Boolean(effectiveExamSettings.enable_score_visibility_control);
   const hiddenScoreColor = effectiveExamSettings.hidden_score_color ?? 'GRAY';
-  const hiddenScoreCalculation = enableScoreVisibilityControl
+  const uncollectedHiddenComponents = effectiveExamSettings.uncollected_card_hidden_components ?? [];
+  const hasAnyVisibilityRule =
+    enableScoreVisibilityControl || uncollectedHiddenComponents.length > 0;
+  const hiddenScoreCalculation = hasAnyVisibilityRule
     ? (effectiveExamSettings.hidden_score_calculation ?? 'INCLUDE')
     : 'INCLUDE';
+
+  const getEffectiveHiddenMap = (studentId: string): Record<string, boolean> => {
+    const base: Record<string, boolean> = enableScoreVisibilityControl
+      ? { ...(hiddenDrafts[studentId] ?? {}) }
+      : {};
+    if (!examCardTakenByStudentId.get(studentId) && uncollectedHiddenComponents.length > 0) {
+      const hideAll = uncollectedHiddenComponents.includes('ALL');
+      for (const comp of activeComponents) {
+        if (hideAll || uncollectedHiddenComponents.includes(comp.code)) {
+          base[comp.code] = true;
+        }
+      }
+    }
+    return base;
+  };
 
   const handleShowAllVisibility = () => {
     setHiddenDrafts((prev) => {
@@ -510,7 +528,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           effectiveExamSettings.components,
           effectiveExamSettings.calculation_mode,
           {
-            hiddenComponents: hiddenDrafts[st.id],
+            hiddenComponents: getEffectiveHiddenMap(st.id),
             hiddenCalculation: hiddenScoreCalculation,
           }
         );
@@ -664,7 +682,21 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                   effectiveExamSettings.components,
                   effectiveExamSettings.calculation_mode,
                   {
-                    hiddenComponents: existingHidden,
+                    hiddenComponents: {
+                      ...existingHidden,
+                      ...(!examCardTakenByStudentId.get(r.studentId!) &&
+                      uncollectedHiddenComponents.length > 0
+                        ? Object.fromEntries(
+                            activeComponents
+                              .filter(
+                                (c) =>
+                                  uncollectedHiddenComponents.includes('ALL') ||
+                                  uncollectedHiddenComponents.includes(c.code)
+                              )
+                              .map((c) => [c.code, true])
+                          )
+                        : {}),
+                    },
                     hiddenCalculation: hiddenScoreCalculation,
                   }
                 );
@@ -1118,172 +1150,172 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
         icon={<FileSpreadsheet className="w-5 h-5 text-[#a6f94b] shrink-0" />}
         maxWidthClass="max-w-2xl"
       >
-              <div className="rounded-xl bg-[#f6fbf6] border border-[#d5e8d8] p-4 space-y-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#0f4624]">
-                  1. Ekspor Data &amp; Unduh Template
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {(['xlsx', 'csv'] as const).map((fmt) => (
-                    <button
-                      key={`exp-${fmt}`}
-                      type="button"
-                      onClick={() => {
-                        const slug = currentClass.name.replace(/\s+/g, '_').toLowerCase();
-                        if (activeTab === 'targets') {
-                          exportTargetAspectsToSpreadsheet(activeStudents, targetDrafts, currentClass.name, fmt, false);
-                        } else if (activeTab === 'homeroom') {
-                          exportSimpleStudentTextSpreadsheet(activeStudents, noteDrafts, 'Catatan Wali Kelas', `catatan_wali_${slug}`, fmt, false);
-                        } else {
-                          exportSimpleStudentTextSpreadsheet(activeStudents, decisionDrafts, 'Keputusan Kenaikan/Kelulusan', `keputusan_akhir_${slug}`, fmt, false);
-                        }
-                      }}
-                      className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-[#d5e8d8] hover:bg-[#e8f4e8] text-[#0f4624] text-xs font-semibold transition-colors"
-                    >
-                      <FileDown className="w-4 h-4 text-[#1b7e3c]" />
-                      <span>Ekspor Data (.{fmt.toUpperCase()})</span>
-                    </button>
-                  ))}
-                  {(['xlsx', 'csv'] as const).map((fmt) => (
-                    <button
-                      key={`tpl-${fmt}`}
-                      type="button"
-                      onClick={() => {
-                        const slug = currentClass.name.replace(/\s+/g, '_').toLowerCase();
-                        if (activeTab === 'targets') {
-                          exportTargetAspectsToSpreadsheet(activeStudents, targetDrafts, currentClass.name, fmt, true);
-                        } else if (activeTab === 'homeroom') {
-                          exportSimpleStudentTextSpreadsheet(activeStudents, noteDrafts, 'Catatan Wali Kelas', `template_catatan_wali_${slug}`, fmt, true);
-                        } else {
-                          exportSimpleStudentTextSpreadsheet(activeStudents, decisionDrafts, 'Keputusan Kenaikan/Kelulusan', `template_keputusan_${slug}`, fmt, true);
-                        }
-                      }}
-                      className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-[#d5e8d8] hover:bg-[#e8f4e8] text-[#3f493f] text-xs font-semibold transition-colors"
-                    >
-                      <Download className="w-4 h-4 text-[#1b7e3c]" />
-                      <span>Unduh Template (.{fmt.toUpperCase()})</span>
-                    </button>
-                  ))}
-                </div>
+        <div className="rounded-xl bg-[#f6fbf6] border border-[#d5e8d8] p-4 space-y-3">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#0f4624]">
+            1. Ekspor Data &amp; Unduh Template
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {(['xlsx', 'csv'] as const).map((fmt) => (
+              <button
+                key={`exp-${fmt}`}
+                type="button"
+                onClick={() => {
+                  const slug = currentClass.name.replace(/\s+/g, '_').toLowerCase();
+                  if (activeTab === 'targets') {
+                    exportTargetAspectsToSpreadsheet(activeStudents, targetDrafts, currentClass.name, fmt, false);
+                  } else if (activeTab === 'homeroom') {
+                    exportSimpleStudentTextSpreadsheet(activeStudents, noteDrafts, 'Catatan Wali Kelas', `catatan_wali_${slug}`, fmt, false);
+                  } else {
+                    exportSimpleStudentTextSpreadsheet(activeStudents, decisionDrafts, 'Keputusan Kenaikan/Kelulusan', `keputusan_akhir_${slug}`, fmt, false);
+                  }
+                }}
+                className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-[#d5e8d8] hover:bg-[#e8f4e8] text-[#0f4624] text-xs font-semibold transition-colors"
+              >
+                <FileDown className="w-4 h-4 text-[#1b7e3c]" />
+                <span>Ekspor Data (.{fmt.toUpperCase()})</span>
+              </button>
+            ))}
+            {(['xlsx', 'csv'] as const).map((fmt) => (
+              <button
+                key={`tpl-${fmt}`}
+                type="button"
+                onClick={() => {
+                  const slug = currentClass.name.replace(/\s+/g, '_').toLowerCase();
+                  if (activeTab === 'targets') {
+                    exportTargetAspectsToSpreadsheet(activeStudents, targetDrafts, currentClass.name, fmt, true);
+                  } else if (activeTab === 'homeroom') {
+                    exportSimpleStudentTextSpreadsheet(activeStudents, noteDrafts, 'Catatan Wali Kelas', `template_catatan_wali_${slug}`, fmt, true);
+                  } else {
+                    exportSimpleStudentTextSpreadsheet(activeStudents, decisionDrafts, 'Keputusan Kenaikan/Kelulusan', `template_keputusan_${slug}`, fmt, true);
+                  }
+                }}
+                className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-[#d5e8d8] hover:bg-[#e8f4e8] text-[#3f493f] text-xs font-semibold transition-colors"
+              >
+                <Download className="w-4 h-4 text-[#1b7e3c]" />
+                <span>Unduh Template (.{fmt.toUpperCase()})</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-xl bg-[#f6fbf6] border border-[#d5e8d8] p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#0f4624]">
+              2. Impor Massal (.XLSX / .CSV)
+            </p>
+            <input
+              ref={recordIoInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleRecordIoFileChange}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => recordIoInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] text-white text-xs font-semibold shadow-xs"
+            >
+              <FileUp className="w-4 h-4" />
+              <span>Pilih File Excel / CSV</span>
+            </button>
+          </div>
+
+          {activeTab === 'targets' && targetImportPreview && (
+            <div className="space-y-3">
+              <div className="max-h-52 overflow-y-auto border border-[#d5e8d8] rounded-xl bg-white">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-[#f0f5f0] border-b border-[#d5e8d8] text-[#3f493f] sticky top-0">
+                    <tr>
+                      <th className="py-2 px-3">NIS</th>
+                      <th className="py-2 px-3">Nama Santri</th>
+                      <th className="py-2 px-3">Kitab</th>
+                      <th className="py-2 px-3">S / I / A</th>
+                      <th className="py-2 px-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {targetImportPreview.map((r) => (
+                      <tr key={r.rowNumber} className={r.validToImport ? '' : 'bg-rose-50/60'}>
+                        <td className="py-2 px-3 font-mono">{r.nis}</td>
+                        <td className="py-2 px-3 font-semibold">{r.studentName}</td>
+                        <td className="py-2 px-3">{r.payload?.target_kitab_status ?? '—'}</td>
+                        <td className="py-2 px-3">
+                          {r.payload
+                            ? `${r.payload.target_attendance_sakit}/${r.payload.target_attendance_izin}/${r.payload.target_attendance_alpa}`
+                            : '—'}
+                        </td>
+                        <td className="py-2 px-3">
+                          {r.validToImport ? (
+                            <span className="text-[#1b7e3c] font-semibold">Siap</span>
+                          ) : (
+                            <span className="text-[#ba1a1a]">{r.errors.join(' ')}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-
-              <div className="rounded-xl bg-[#f6fbf6] border border-[#d5e8d8] p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#0f4624]">
-                    2. Impor Massal (.XLSX / .CSV)
-                  </p>
-                  <input
-                    ref={recordIoInputRef}
-                    type="file"
-                    accept=".xlsx,.xls,.csv"
-                    onChange={handleRecordIoFileChange}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => recordIoInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] text-white text-xs font-semibold shadow-xs"
-                  >
-                    <FileUp className="w-4 h-4" />
-                    <span>Pilih File Excel / CSV</span>
-                  </button>
-                </div>
-
-                {activeTab === 'targets' && targetImportPreview && (
-                  <div className="space-y-3">
-                    <div className="max-h-52 overflow-y-auto border border-[#d5e8d8] rounded-xl bg-white">
-                      <table className="w-full text-xs text-left">
-                        <thead className="bg-[#f0f5f0] border-b border-[#d5e8d8] text-[#3f493f] sticky top-0">
-                          <tr>
-                            <th className="py-2 px-3">NIS</th>
-                            <th className="py-2 px-3">Nama Santri</th>
-                            <th className="py-2 px-3">Kitab</th>
-                            <th className="py-2 px-3">S / I / A</th>
-                            <th className="py-2 px-3">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {targetImportPreview.map((r) => (
-                            <tr key={r.rowNumber} className={r.validToImport ? '' : 'bg-rose-50/60'}>
-                              <td className="py-2 px-3 font-mono">{r.nis}</td>
-                              <td className="py-2 px-3 font-semibold">{r.studentName}</td>
-                              <td className="py-2 px-3">{r.payload?.target_kitab_status ?? '—'}</td>
-                              <td className="py-2 px-3">
-                                {r.payload
-                                  ? `${r.payload.target_attendance_sakit}/${r.payload.target_attendance_izin}/${r.payload.target_attendance_alpa}`
-                                  : '—'}
-                              </td>
-                              <td className="py-2 px-3">
-                                {r.validToImport ? (
-                                  <span className="text-[#1b7e3c] font-semibold">Siap</span>
-                                ) : (
-                                  <span className="text-[#ba1a1a]">{r.errors.join(' ')}</span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        disabled={saving || targetImportPreview.filter((r) => r.validToImport).length === 0}
-                        onClick={handleCommitRecordImport}
-                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] text-white text-xs font-semibold disabled:opacity-50"
-                      >
-                        {saving
-                          ? 'Menyimpan...'
-                          : `Simpan ${targetImportPreview.filter((r) => r.validToImport).length} Data Valid`}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {activeTab !== 'targets' && textImportPreview && (
-                  <div className="space-y-3">
-                    <div className="max-h-52 overflow-y-auto border border-[#d5e8d8] rounded-xl bg-white">
-                      <table className="w-full text-xs text-left">
-                        <thead className="bg-[#f0f5f0] border-b border-[#d5e8d8] text-[#3f493f] sticky top-0">
-                          <tr>
-                            <th className="py-2 px-3">NIS</th>
-                            <th className="py-2 px-3">Nama Santri</th>
-                            <th className="py-2 px-3">Isi</th>
-                            <th className="py-2 px-3">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {textImportPreview.map((r) => (
-                            <tr key={r.rowNumber} className={r.validToImport ? '' : 'bg-rose-50/60'}>
-                              <td className="py-2 px-3 font-mono">{r.nis}</td>
-                              <td className="py-2 px-3 font-semibold">{r.studentName}</td>
-                              <td className="py-2 px-3">{r.value || '—'}</td>
-                              <td className="py-2 px-3">
-                                {r.validToImport ? (
-                                  <span className="text-[#1b7e3c] font-semibold">Siap</span>
-                                ) : (
-                                  <span className="text-[#ba1a1a]">{r.errors.join(' ')}</span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        disabled={saving || textImportPreview.filter((r) => r.validToImport).length === 0}
-                        onClick={handleCommitRecordImport}
-                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] text-white text-xs font-semibold disabled:opacity-50"
-                      >
-                        {saving
-                          ? 'Menyimpan...'
-                          : `Simpan ${textImportPreview.filter((r) => r.validToImport).length} Data Valid`}
-                      </button>
-                    </div>
-                  </div>
-                )}
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={saving || targetImportPreview.filter((r) => r.validToImport).length === 0}
+                  onClick={handleCommitRecordImport}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] text-white text-xs font-semibold disabled:opacity-50"
+                >
+                  {saving
+                    ? 'Menyimpan...'
+                    : `Simpan ${targetImportPreview.filter((r) => r.validToImport).length} Data Valid`}
+                </button>
               </div>
+            </div>
+          )}
+
+          {activeTab !== 'targets' && textImportPreview && (
+            <div className="space-y-3">
+              <div className="max-h-52 overflow-y-auto border border-[#d5e8d8] rounded-xl bg-white">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-[#f0f5f0] border-b border-[#d5e8d8] text-[#3f493f] sticky top-0">
+                    <tr>
+                      <th className="py-2 px-3">NIS</th>
+                      <th className="py-2 px-3">Nama Santri</th>
+                      <th className="py-2 px-3">Isi</th>
+                      <th className="py-2 px-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {textImportPreview.map((r) => (
+                      <tr key={r.rowNumber} className={r.validToImport ? '' : 'bg-rose-50/60'}>
+                        <td className="py-2 px-3 font-mono">{r.nis}</td>
+                        <td className="py-2 px-3 font-semibold">{r.studentName}</td>
+                        <td className="py-2 px-3">{r.value || '—'}</td>
+                        <td className="py-2 px-3">
+                          {r.validToImport ? (
+                            <span className="text-[#1b7e3c] font-semibold">Siap</span>
+                          ) : (
+                            <span className="text-[#ba1a1a]">{r.errors.join(' ')}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={saving || textImportPreview.filter((r) => r.validToImport).length === 0}
+                  onClick={handleCommitRecordImport}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] text-white text-xs font-semibold disabled:opacity-50"
+                >
+                  {saving
+                    ? 'Menyimpan...'
+                    : `Simpan ${textImportPreview.filter((r) => r.validToImport).length} Data Valid`}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </EcoModal>
 
       {error && (
@@ -1596,7 +1628,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                               effectiveExamSettings.components,
                               effectiveExamSettings.calculation_mode,
                               {
-                                hiddenComponents: hiddenDrafts[st.id],
+                                hiddenComponents: getEffectiveHiddenMap(st.id),
                                 hiddenCalculation: hiddenScoreCalculation,
                               }
                             );
@@ -1703,7 +1735,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                               effectiveExamSettings.components,
                               effectiveExamSettings.calculation_mode,
                               {
-                                hiddenComponents: hiddenDrafts[st.id],
+                                hiddenComponents: getEffectiveHiddenMap(st.id),
                                 hiddenCalculation: hiddenScoreCalculation,
                               }
                             );
@@ -1712,133 +1744,136 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                               effectiveExamSettings.predicate_rules
                             );
 
-                            return (
-                              <tr
-                                key={st.id}
-                                className={isResidu ? 'bg-rose-50/40' : 'hover:bg-whi-soft/30'}
-                              >
-                                <td className="py-2.5 px-3 text-slate-500">{idx + 1}</td>
-                                <td className="py-2.5 px-3 font-mono text-xs text-slate-600">
-                                  {st.nis}
-                                </td>
-                                <td className="py-2.5 px-3 font-semibold text-slate-900">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <span>{st.full_name}</span>
-                                    {showUncollectedCardLabel && !examCardTakenByStudentId.get(st.id) && (
-                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                                        Belum Ambil Kartu
-                                      </span>
-                                    )}
-                                    {isResidu && (
-                                      <span
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200"
-                                        title="Santri RESIDU tidak bisa ikut ujian & tidak bisa input E-Raport"
-                                      >
-                                        <AlertTriangle className="w-3 h-3" />
-                                        RESIDU (Tidak Bisa Input Nilai)
-                                      </span>
-                                    )}
-                                  </div>
-                                </td>
-                                <td className="py-2.5 px-3 text-center">
-                                  <span
-                                    className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
-                                      st.gender === 'L'
-                                        ? 'bg-sky-50 text-sky-700'
-                                        : 'bg-pink-50 text-pink-700'
-                                    }`}
-                                  >
-                                    {st.gender}
-                                  </span>
-                                </td>
-                                {activeComponents.map((comp) => {
-                                  const rawVal = draft[comp.code];
-                                  const redThreshold =
-                                    effectiveExamSettings.red_score_threshold === null
-                                      ? null
-                                      : (effectiveExamSettings.red_score_threshold ?? 50);
-                                  const isHidden =
-                                    enableScoreVisibilityControl &&
-                                    Boolean(hiddenDrafts[st.id]?.[comp.code]);
-                                  const isRed =
-                                    typeof rawVal === 'number' &&
-                                    redThreshold !== null &&
-                                    rawVal < redThreshold;
-                                  const hiddenClass = isHidden
-                                    ? hiddenScoreColor === 'RED'
-                                      ? 'border-rose-300 bg-rose-50/60 text-rose-500'
-                                      : 'border-slate-300 bg-slate-100 text-slate-400'
-                                    : isRed
-                                      ? 'border-rose-300 bg-rose-50/40 text-rose-600 font-bold'
-                                      : 'border-slate-300';
                                   return (
-                                    <td key={comp.code} className="py-2 px-3 text-center">
-                                      <div className="inline-flex items-center justify-center gap-1.5">
-                                        <input
-                                          type="number"
-                                          min={0}
-                                          max={100}
-                                          step="0.5"
-                                          disabled={isResidu}
-                                          value={rawVal ?? ''}
-                                          onChange={(e) =>
-                                            handleScoreChange(st.id, comp.code, e.target.value)
-                                          }
-                                          placeholder={isResidu ? 'RESIDU' : '0-100'}
-                                          className={`w-20 text-center rounded-lg border px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary disabled:bg-rose-50 disabled:text-rose-400 disabled:cursor-not-allowed ${hiddenClass}`}
-                                        />
-                                        {enableScoreVisibilityControl && (
-                                          <input
-                                            type="checkbox"
-                                            checked={!isHidden}
-                                            disabled={isResidu}
-                                            onChange={(e) => {
-                                              const show = e.target.checked;
-                                              setHiddenDrafts((prev) => ({
-                                                ...prev,
-                                                [st.id]: {
-                                                  ...(prev[st.id] ?? {}),
-                                                  [comp.code]: !show,
-                                                },
-                                              }));
-                                            }}
-                                            title={
-                                              isHidden
-                                                ? 'Nilai disembunyikan (centang untuk tampilkan)'
-                                                : 'Nilai ditampilkan (hapus centang untuk sembunyikan)'
-                                            }
-                                            className="w-4 h-4 accent-whi-primary cursor-pointer disabled:opacity-40"
-                                          />
-                                        )}
-                                      </div>
-                                    </td>
+                                    <tr
+                                      key={st.id}
+                                      className={isResidu ? 'bg-rose-50/40' : 'hover:bg-whi-soft/30'}
+                                    >
+                                      <td className="py-2.5 px-3 text-slate-500">{idx + 1}</td>
+                                      <td className="py-2.5 px-3 font-mono text-xs text-slate-600">
+                                        {st.nis}
+                                      </td>
+                                      <td className="py-2.5 px-3 font-semibold text-slate-900">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <span>{st.full_name}</span>
+                                          {showUncollectedCardLabel && !examCardTakenByStudentId.get(st.id) && (
+                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                              Belum Ambil Kartu
+                                            </span>
+                                          )}
+                                          {isResidu && (
+                                            <span
+                                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200"
+                                              title="Santri RESIDU tidak bisa ikut ujian & tidak bisa input E-Raport"
+                                            >
+                                              <AlertTriangle className="w-3 h-3" />
+                                              RESIDU (Tidak Bisa Input Nilai)
+                                            </span>
+                                          )}
+                                        </div>
+                                      </td>
+                                      <td className="py-2.5 px-3 text-center">
+                                        <span
+                                          className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${st.gender === 'L'
+                                            ? 'bg-sky-50 text-sky-700'
+                                            : 'bg-pink-50 text-pink-700'
+                                            }`}
+                                        >
+                                          {st.gender}
+                                        </span>
+                                      </td>
+                                      {activeComponents.map((comp) => {
+                                        const rawVal = draft[comp.code];
+                                        const redThreshold =
+                                          effectiveExamSettings.red_score_threshold === null
+                                            ? null
+                                            : (effectiveExamSettings.red_score_threshold ?? 50);
+                                        const isHiddenByCard =
+                                          !examCardTakenByStudentId.get(st.id) &&
+                                          (uncollectedHiddenComponents.includes('ALL') ||
+                                            uncollectedHiddenComponents.includes(comp.code));
+                                        const isHidden =
+                                          isHiddenByCard ||
+                                          (enableScoreVisibilityControl &&
+                                            Boolean(hiddenDrafts[st.id]?.[comp.code]));
+                                        const isRed =
+                                          typeof rawVal === 'number' &&
+                                          redThreshold !== null &&
+                                          rawVal < redThreshold;
+                                        const hiddenClass = isHidden
+                                          ? hiddenScoreColor === 'RED'
+                                            ? 'border-rose-300 bg-rose-50/60 text-rose-500'
+                                            : 'border-slate-300 bg-slate-100 text-slate-400'
+                                          : isRed
+                                            ? 'border-rose-300 bg-rose-50/40 text-rose-600 font-bold'
+                                            : 'border-slate-300';
+                                        return (
+                                          <td key={comp.code} className="py-2 px-3 text-center">
+                                            <div className="inline-flex items-center justify-center gap-1.5">
+                                              <input
+                                                type="number"
+                                                min={0}
+                                                max={100}
+                                                step="0.5"
+                                                disabled={isResidu}
+                                                value={rawVal ?? ''}
+                                                onChange={(e) =>
+                                                  handleScoreChange(st.id, comp.code, e.target.value)
+                                                }
+                                                placeholder={isResidu ? 'RESIDU' : '0-100'}
+                                                className={`w-20 text-center rounded-lg border px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary disabled:bg-rose-50 disabled:text-rose-400 disabled:cursor-not-allowed ${hiddenClass}`}
+                                              />
+                                              {enableScoreVisibilityControl && (
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!isHidden}
+                                                  disabled={isResidu}
+                                                  onChange={(e) => {
+                                                    const show = e.target.checked;
+                                                    setHiddenDrafts((prev) => ({
+                                                      ...prev,
+                                                      [st.id]: {
+                                                        ...(prev[st.id] ?? {}),
+                                                        [comp.code]: !show,
+                                                      },
+                                                    }));
+                                                  }}
+                                                  title={
+                                                    isHidden
+                                                      ? 'Nilai disembunyikan (centang untuk tampilkan)'
+                                                      : 'Nilai ditampilkan (hapus centang untuk sembunyikan)'
+                                                  }
+                                                  className="w-4 h-4 accent-whi-primary cursor-pointer disabled:opacity-40"
+                                                />
+                                              )}
+                                            </div>
+                                          </td>
+                                        );
+                                      })}
+                                      <td
+                                        className={`py-2.5 px-3 text-center font-bold bg-whi-soft/30 ${finalScore !== null &&
+                                          (effectiveExamSettings.red_score_threshold === null
+                                            ? false
+                                            : finalScore <
+                                            (effectiveExamSettings.red_score_threshold ?? 50))
+                                          ? 'text-rose-600'
+                                          : 'text-whi-dark'
+                                          }`}
+                                      >
+                                        {finalScore !== null ? finalScore : '—'}
+                                      </td>
+                                      <td className="py-2.5 px-3 text-center font-bold text-whi-primary bg-whi-soft/30">
+                                        {predicate ?? '—'}
+                                      </td>
+                                      <td className="py-2.5 px-3 text-xs text-slate-600 bg-whi-soft/30">
+                                        {description ?? '—'}
+                                      </td>
+                                    </tr>
                                   );
-                                })}
-                                <td
-                                  className={`py-2.5 px-3 text-center font-bold bg-whi-soft/30 ${
-                                    finalScore !== null &&
-                                    (effectiveExamSettings.red_score_threshold === null
-                                      ? false
-                                      : finalScore <
-                                        (effectiveExamSettings.red_score_threshold ?? 50))
-                                      ? 'text-rose-600'
-                                      : 'text-whi-dark'
-                                  }`}
-                                >
-                                  {finalScore !== null ? finalScore : '—'}
-                                </td>
-                                <td className="py-2.5 px-3 text-center font-bold text-whi-primary bg-whi-soft/30">
-                                  {predicate ?? '—'}
-                                </td>
-                                <td className="py-2.5 px-3 text-xs text-slate-600 bg-whi-soft/30">
-                                  {description ?? '—'}
-                                </td>
-                              </tr>
-                            );
-                          })
-                          )}
-                        </tbody>
-                      </table>
+                                })
+                              )}
+                            </tbody>
+                          </table>
                         );
                       })()}
                     </div>
@@ -1865,11 +1900,10 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                             type="button"
                             disabled={saving}
                             onClick={handleToggleGradeLock}
-                            className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold border transition-colors ${
-                              isGradeLocked
-                                ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
-                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
-                            }`}
+                            className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold border transition-colors ${isGradeLocked
+                              ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                              : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                              }`}
                           >
                             {isGradeLocked ? (
                               <>
@@ -2343,11 +2377,10 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                 return (
                   <label
                     key={comp.code}
-                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
-                      checked
-                        ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
-                        : 'bg-white border-slate-200 text-slate-600'
-                    }`}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${checked
+                      ? 'bg-whi-soft border-whi-primary text-whi-dark font-semibold'
+                      : 'bg-white border-slate-200 text-slate-600'
+                      }`}
                   >
                     <input
                       type="checkbox"

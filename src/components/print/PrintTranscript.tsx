@@ -267,9 +267,17 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                       </td>
                       {activeExamComponents.map((comp) => {
                         const val = g?.component_scores?.[comp.code];
-                        const isHiddenComp =
+                        const isUncollectedCard = record?.exam_card_taken !== true;
+                        const uncollectedHidden = isUncollectedCard
+                          ? (effectiveExamSettings?.uncollected_card_hidden_components ?? [])
+                          : [];
+                        const hideAllUncollected = uncollectedHidden.includes('ALL');
+                        const isHiddenByCard =
+                          hideAllUncollected || uncollectedHidden.includes(comp.code);
+                        const isHiddenByManual =
                           Boolean(effectiveExamSettings?.enable_score_visibility_control) &&
                           Boolean(g?.hidden_components?.[comp.code]);
+                        const isHiddenComp = isHiddenByCard || isHiddenByManual;
                         const hiddenColorClass =
                           effectiveExamSettings?.hidden_score_color === 'RED'
                             ? 'text-rose-600 font-bold'
@@ -296,23 +304,45 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                           </td>
                         );
                       })}
-                      <td
-                        className={`py-2 px-3 text-center font-bold ${
-                          typeof g?.final_score === 'number' &&
-                          redThreshold !== null &&
-                          g.final_score < redThreshold
-                            ? 'text-rose-600'
-                            : 'text-slate-900'
-                        }`}
-                      >
-                        {g?.final_score !== null && g?.final_score !== undefined
-                          ? g.final_score
-                          : '—'}
-                      </td>
-                      <td className="py-2 px-3 text-center font-bold text-whi-primary">
-                        {g?.predicate ?? '—'}
-                      </td>
-                      <td className="py-2 px-3 text-slate-700">{g?.description ?? '—'}</td>
+                      {(() => {
+                        const isUncollectedCard = record?.exam_card_taken !== true;
+                        const hideAllUncollected =
+                          isUncollectedCard &&
+                          (effectiveExamSettings?.uncollected_card_hidden_components ?? []).includes('ALL');
+                        const hiddenColorClass =
+                          effectiveExamSettings?.hidden_score_color === 'RED'
+                            ? 'text-rose-600 font-bold'
+                            : 'text-slate-400';
+                        const hiddenDisplayText =
+                          effectiveExamSettings?.hidden_score_display === 'ZERO' ? '0' : '-';
+                        return (
+                          <>
+                            <td
+                              className={`py-2 px-3 text-center font-bold ${
+                                hideAllUncollected
+                                  ? hiddenColorClass
+                                  : typeof g?.final_score === 'number' &&
+                                      redThreshold !== null &&
+                                      g.final_score < redThreshold
+                                    ? 'text-rose-600'
+                                    : 'text-slate-900'
+                              }`}
+                            >
+                              {hideAllUncollected
+                                ? hiddenDisplayText
+                                : g?.final_score !== null && g?.final_score !== undefined
+                                  ? g.final_score
+                                  : '—'}
+                            </td>
+                            <td className="py-2 px-3 text-center font-bold text-whi-primary">
+                              {hideAllUncollected ? '—' : (g?.predicate ?? '—')}
+                            </td>
+                            <td className="py-2 px-3 text-slate-700">
+                              {hideAllUncollected ? '—' : (g?.description ?? '—')}
+                            </td>
+                          </>
+                        );
+                      })()}
                     </tr>
                   );
                 })

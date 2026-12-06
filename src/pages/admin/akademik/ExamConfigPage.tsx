@@ -1008,11 +1008,11 @@ export const ExamConfigPage: React.FC = () => {
                 onChange={(e) => setEnableScoreVisibilityControl(e.target.checked)}
                 className="accent-whi-primary"
               />
-              <span>Aktifkan Visibilitas Nilai</span>
+              <span>Tampilkan Ceklis Tampil/Sembunyi di Input Nilai</span>
             </label>
           </div>
 
-          {enableScoreVisibilityControl && (
+          {(enableScoreVisibilityControl || uncollectedHiddenComponents.length > 0) && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
               <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2.5">
                 <p className="text-xs font-bold text-slate-700">

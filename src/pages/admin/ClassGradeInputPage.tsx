@@ -1575,9 +1575,10 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                           step="0.01"
                           value={bulkExamScore}
                           onChange={(e) => setBulkExamScore(e.target.value)}
+                          onWheel={(e) => e.currentTarget.blur()}
                           placeholder="0 - 100"
                           title="Kosongkan angka lalu klik Set Semua untuk mereset kolom ujian tersebut"
-                          className="w-20 rounded-lg border border-emerald-200 bg-white px-2 py-1.5 text-xs text-center font-semibold"
+                          className="no-spinner w-20 rounded-lg border border-emerald-200 bg-white px-2 py-1.5 text-xs text-center font-semibold"
                         />
                         <button
                           type="button"
@@ -1845,6 +1846,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                                 onChange={(e) =>
                                                   handleScoreChange(st.id, comp.code, e.target.value)
                                                 }
+                                                onWheel={(e) => e.currentTarget.blur()}
                                                 onKeyDown={(e) => {
                                                   if (e.key === 'ArrowDown' || e.key === 'Enter') {
                                                     e.preventDefault();
@@ -1855,7 +1857,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                                   }
                                                 }}
                                                 placeholder={isResidu ? 'RESIDU' : '0-100'}
-                                                className={`w-20 text-center rounded-lg border px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary disabled:bg-rose-50 disabled:text-rose-400 disabled:cursor-not-allowed ${hiddenClass}`}
+                                                className={`no-spinner w-20 text-center rounded-lg border px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary disabled:bg-rose-50 disabled:text-rose-400 disabled:cursor-not-allowed ${hiddenClass}`}
                                               />
                                               {enableScoreVisibilityControl && (
                                                 <input

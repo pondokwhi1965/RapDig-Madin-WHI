@@ -212,7 +212,7 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
           })()}
         </div>
 
-        <div className="w-72 shrink-0 space-y-1">
+        <div className="w-auto shrink-0 space-y-1">
           <div className="flex items-center">
             <span className="w-28 shrink-0 font-semibold text-slate-600">Kelas</span>
             <span className="mr-2 shrink-0">:</span>

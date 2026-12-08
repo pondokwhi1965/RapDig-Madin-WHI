@@ -112,16 +112,16 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
     toCssTextStyle(resolveTextStyle(typo, key));
 
   return (
-    <div className="print-page-sheet border border-emerald-200 rounded-xl p-6 sm:p-8 bg-white space-y-5">
+    <div className="print-page-sheet border border-emerald-200 rounded-xl p-5 sm:p-6 bg-white space-y-3">
       {/* Kop Lembaga */}
       {kopDataUrl ? (
-        <div className={layoutSettings?.show_kop_border ? 'border-b-2 border-whi-dark pb-3' : 'pb-1'}>
+        <div className={layoutSettings?.show_kop_border ? 'border-b-2 border-whi-dark pb-2' : 'pb-0.5'}>
           <img src={kopDataUrl} alt="Kop Lembaga" className="w-full max-h-28 object-contain" />
         </div>
       ) : (
         <div
           className={`flex items-center gap-4 ${
-            (layoutSettings?.show_kop_border ?? true) ? 'border-b-2 border-whi-dark pb-3' : 'pb-1'
+            (layoutSettings?.show_kop_border ?? true) ? 'border-b-2 border-whi-dark pb-2' : 'pb-0.5'
           }`}
         >
           {logoDataUrl && (
@@ -149,7 +149,7 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
       )}
 
       {/* Judul Rapor */}
-      <div className="text-center space-y-1 py-0.5">
+      <div className="text-center space-y-0.5">
         <h2
           className="text-whi-dark uppercase tracking-wider leading-tight"
           style={cssOf('transcript_title')}
@@ -166,10 +166,10 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
 
       {/* Biodata Ringkas Santri (selalu 2 kolom konsisten mode desktop pada kertas A4) */}
       <div
-        className="flex flex-row items-start justify-between gap-y-2 gap-x-6 bg-whi-soft/50 border border-emerald-200 rounded-lg p-3.5"
+        className="flex flex-row items-start justify-between gap-y-1.5 gap-x-4 bg-whi-soft/50 border border-emerald-200 rounded-lg p-3"
         style={cssOf('transcript_biodata')}
       >
-        <div className="flex-1 min-w-0 space-y-1.5">
+        <div className="flex-1 min-w-0 space-y-1">
           <div className="flex items-start">
             <span className="w-28 shrink-0 font-semibold text-slate-600">Nama Santri</span>
             <span className="mr-2 shrink-0">:</span>
@@ -187,13 +187,36 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
               {student.gender === 'L' ? 'Laki-laki' : 'Perempuan'}
             </span>
           </div>
+          {(() => {
+            if (!effectiveExamSettings?.show_exam_card_in_report) return null;
+            const isTaken = Boolean(record?.exam_card_taken);
+            const takenMode = effectiveExamSettings.taken_card_report_mode ?? 'SHOW_NUMBER';
+            if (isTaken && takenMode === 'HIDE_STATUS') return null;
+            return (
+              <div className="flex items-center">
+                <span className="w-28 shrink-0 font-semibold text-slate-600">
+                  {isTaken && record?.exam_card_number ? 'Nomor Ujian' : 'Kartu Ujian'}
+                </span>
+                <span className="mr-2 shrink-0">:</span>
+                <span
+                  className={`font-semibold ${
+                    isTaken ? 'text-emerald-700' : 'text-amber-700'
+                  }`}
+                >
+                  {isTaken
+                    ? record?.exam_card_number || 'Sudah Mengambil Kartu Ujian'
+                    : 'Belum Mengambil Kartu Ujian'}
+                </span>
+              </div>
+            );
+          })()}
         </div>
 
-        <div className="w-64 shrink-0 space-y-1.5">
+        <div className="w-72 shrink-0 space-y-1">
           <div className="flex items-center">
             <span className="w-28 shrink-0 font-semibold text-slate-600">Kelas</span>
             <span className="mr-2 shrink-0">:</span>
-            <span className="font-bold text-slate-900">{classRoom?.name ?? '—'}</span>
+            <span className="font-bold text-slate-900 whitespace-nowrap">{classRoom?.name ?? '—'}</span>
           </div>
           <div className="flex items-center">
             <span className="w-28 shrink-0 font-semibold text-slate-600">Semester</span>
@@ -207,25 +230,6 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
             <span className="mr-2 shrink-0">:</span>
             <span className="font-semibold text-slate-800">{period.academic_year}</span>
           </div>
-          {effectiveExamSettings?.show_exam_card_in_report && (
-            <div className="flex items-center">
-              <span className="w-28 shrink-0 font-semibold text-slate-600">Kartu Ujian</span>
-              <span className="mr-2 shrink-0">:</span>
-              <span
-                className={`font-semibold ${
-                  record?.exam_card_taken ? 'text-emerald-700' : 'text-amber-700'
-                }`}
-              >
-                {record?.exam_card_taken
-                  ? record.exam_card_number
-                    ? `Sudah Mengambil Kartu Ujian (No. ${record.exam_card_number})`
-                    : 'Sudah Mengambil Kartu Ujian'
-                  : record?.exam_card_number
-                    ? `Belum Mengambil Kartu Ujian (No. ${record.exam_card_number})`
-                    : 'Belum Mengambil Kartu Ujian'}
-              </span>
-            </div>
-          )}
         </div>
       </div>
 

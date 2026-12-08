@@ -140,7 +140,48 @@ export const ExamCardPage: React.FC = () => {
   );
 
   const showInReport = Boolean(effectiveExamSettings?.show_exam_card_in_report);
+  const takenCardReportMode = effectiveExamSettings?.taken_card_report_mode ?? 'SHOW_NUMBER';
   const showUncollectedLabel = Boolean(effectiveExamSettings?.show_uncollected_card_label);
+
+  const handleSetTakenReportMode = async (mode: 'SHOW_NUMBER' | 'HIDE_STATUS') => {
+    if (!activePeriod) return;
+    setError(null);
+    setFeedback(null);
+    try {
+      if (currentPeriodSetting) {
+        await dataRepository.update('exam_settings', currentPeriodSetting.id, {
+          taken_card_report_mode: mode,
+        });
+      } else {
+        await dataRepository.create('exam_settings', {
+          period_id: activePeriod.id,
+          calculation_mode: fallbackExamSettings?.calculation_mode ?? 'AVERAGE',
+          components: fallbackExamSettings?.components ?? DEFAULT_EXAM_COMPONENTS,
+          predicate_rules: fallbackExamSettings?.predicate_rules ?? DEFAULT_PREDICATE_RULES,
+          show_components_in_transcript: fallbackExamSettings?.show_components_in_transcript ?? true,
+          subject_display_mode: fallbackExamSettings?.subject_display_mode ?? 'BOTH',
+          red_score_threshold: fallbackExamSettings?.red_score_threshold ?? 50,
+          enable_score_visibility_control: fallbackExamSettings?.enable_score_visibility_control ?? false,
+          hidden_score_color: fallbackExamSettings?.hidden_score_color ?? 'GRAY',
+          hidden_score_display: fallbackExamSettings?.hidden_score_display ?? 'DASH',
+          hidden_score_calculation: fallbackExamSettings?.hidden_score_calculation ?? 'INCLUDE',
+          uncollected_card_hidden_components:
+            fallbackExamSettings?.uncollected_card_hidden_components ?? [],
+          show_exam_card_in_report: fallbackExamSettings?.show_exam_card_in_report ?? false,
+          taken_card_report_mode: mode,
+          show_uncollected_card_label: fallbackExamSettings?.show_uncollected_card_label ?? false,
+        });
+      }
+      await refresh();
+      setFeedback(
+        mode === 'SHOW_NUMBER'
+          ? 'Diatur: Tampilkan Nomor Ujian di rapor jika sudah mengambil kartu.'
+          : 'Diatur: Tidak tampilkan status kartu di rapor jika sudah mengambil kartu.'
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan kartu ujian.');
+    }
+  };
 
   const handleToggleSetting = async (
     field: 'show_exam_card_in_report' | 'show_uncollected_card_label',
@@ -171,6 +212,7 @@ export const ExamCardPage: React.FC = () => {
           uncollected_card_hidden_components:
             fallbackExamSettings?.uncollected_card_hidden_components ?? [],
           show_exam_card_in_report: fallbackExamSettings?.show_exam_card_in_report ?? false,
+          taken_card_report_mode: fallbackExamSettings?.taken_card_report_mode ?? 'SHOW_NUMBER',
           show_uncollected_card_label: fallbackExamSettings?.show_uncollected_card_label ?? false,
           [field]: nextVal,
         });
@@ -594,6 +636,46 @@ export const ExamCardPage: React.FC = () => {
             </div>
           </label>
         </div>
+
+        {showInReport && (
+          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-slate-700 mr-1">
+              Jika santri Sudah Mengambil Kartu (di Rapor):
+            </span>
+            <label
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                takenCardReportMode === 'SHOW_NUMBER'
+                  ? 'bg-emerald-50 border-emerald-400 text-emerald-900 font-semibold'
+                  : 'bg-white border-slate-200 text-slate-600'
+              }`}
+            >
+              <input
+                type="radio"
+                name="takenCardReportModeCardPage"
+                checked={takenCardReportMode === 'SHOW_NUMBER'}
+                onChange={() => void handleSetTakenReportMode('SHOW_NUMBER')}
+                className="accent-whi-primary"
+              />
+              <span>Tampilkan Nomor Ujian</span>
+            </label>
+            <label
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                takenCardReportMode === 'HIDE_STATUS'
+                  ? 'bg-emerald-50 border-emerald-400 text-emerald-900 font-semibold'
+                  : 'bg-white border-slate-200 text-slate-600'
+              }`}
+            >
+              <input
+                type="radio"
+                name="takenCardReportModeCardPage"
+                checked={takenCardReportMode === 'HIDE_STATUS'}
+                onChange={() => void handleSetTakenReportMode('HIDE_STATUS')}
+                className="accent-whi-primary"
+              />
+              <span>Tidak Tampilkan Status Kartu</span>
+            </label>
+          </div>
+        )}
       </div>
 
       {/* Filter & Tabel Data Santri */}

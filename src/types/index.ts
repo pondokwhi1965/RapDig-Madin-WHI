@@ -164,6 +164,7 @@ export interface ExamSettings extends BaseTimestamps {
   subject_display_mode?: SubjectDisplayMode;
   red_score_threshold?: number | null;
   show_exam_card_in_report?: boolean;
+  taken_card_report_mode?: 'SHOW_NUMBER' | 'HIDE_STATUS';
   show_uncollected_card_label?: boolean;
   enable_score_visibility_control?: boolean;
   hidden_score_color?: 'GRAY' | 'RED';

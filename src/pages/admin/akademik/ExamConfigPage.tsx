@@ -49,6 +49,9 @@ export const ExamConfigPage: React.FC = () => {
   const [hiddenScoreDisplay, setHiddenScoreDisplay] = useState<'DASH' | 'ZERO'>('DASH');
   const [hiddenScoreCalculation, setHiddenScoreCalculation] = useState<'INCLUDE' | 'EXCLUDE' | 'ZERO'>('INCLUDE');
   const [showExamCardInReport, setShowExamCardInReport] = useState(false);
+  const [takenCardReportMode, setTakenCardReportMode] = useState<'SHOW_NUMBER' | 'HIDE_STATUS'>(
+    'SHOW_NUMBER'
+  );
   const [showUncollectedCardLabel, setShowUncollectedCardLabel] = useState(false);
   const [uncollectedHiddenComponents, setUncollectedHiddenComponents] = useState<string[]>([]);
   const [targetAspects, setTargetAspects] = useState<TargetAspectConfig[]>(
@@ -80,6 +83,7 @@ export const ExamConfigPage: React.FC = () => {
       setHiddenScoreDisplay(currentPeriodSetting.hidden_score_display ?? 'DASH');
       setHiddenScoreCalculation(currentPeriodSetting.hidden_score_calculation ?? 'INCLUDE');
       setShowExamCardInReport(currentPeriodSetting.show_exam_card_in_report ?? false);
+      setTakenCardReportMode(currentPeriodSetting.taken_card_report_mode ?? 'SHOW_NUMBER');
       setShowUncollectedCardLabel(currentPeriodSetting.show_uncollected_card_label ?? false);
       setUncollectedHiddenComponents(
         currentPeriodSetting.uncollected_card_hidden_components ?? []
@@ -102,6 +106,7 @@ export const ExamConfigPage: React.FC = () => {
       setHiddenScoreDisplay(fallback?.hidden_score_display ?? 'DASH');
       setHiddenScoreCalculation(fallback?.hidden_score_calculation ?? 'INCLUDE');
       setShowExamCardInReport(fallback?.show_exam_card_in_report ?? false);
+      setTakenCardReportMode(fallback?.taken_card_report_mode ?? 'SHOW_NUMBER');
       setShowUncollectedCardLabel(fallback?.show_uncollected_card_label ?? false);
       setUncollectedHiddenComponents(fallback?.uncollected_card_hidden_components ?? []);
     }
@@ -307,6 +312,7 @@ export const ExamConfigPage: React.FC = () => {
           hidden_score_display: hiddenScoreDisplay,
           hidden_score_calculation: hiddenScoreCalculation,
           show_exam_card_in_report: showExamCardInReport,
+          taken_card_report_mode: takenCardReportMode,
           show_uncollected_card_label: showUncollectedCardLabel,
           uncollected_card_hidden_components: uncollectedHiddenComponents,
         });
@@ -324,6 +330,7 @@ export const ExamConfigPage: React.FC = () => {
           hidden_score_display: hiddenScoreDisplay,
           hidden_score_calculation: hiddenScoreCalculation,
           show_exam_card_in_report: showExamCardInReport,
+          taken_card_report_mode: takenCardReportMode,
           show_uncollected_card_label: showUncollectedCardLabel,
           uncollected_card_hidden_components: uncollectedHiddenComponents,
         });
@@ -1055,6 +1062,48 @@ export const ExamConfigPage: React.FC = () => {
                   <span>Tampilkan label &quot;Belum Ambil Kartu&quot; saat input nilai</span>
                 </label>
               </div>
+
+              {showExamCardInReport && (
+                <div className="pt-2 border-t border-amber-200/60 flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-slate-700 mr-1">
+                    Jika santri Sudah Mengambil Kartu (di Rapor):
+                  </span>
+                  <label
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs cursor-pointer ${
+                      takenCardReportMode === 'SHOW_NUMBER'
+                        ? 'bg-emerald-50 border-emerald-400 text-emerald-900 font-semibold'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="takenCardReportModeConfig"
+                      checked={takenCardReportMode === 'SHOW_NUMBER'}
+                      disabled={!isSuperAdmin}
+                      onChange={() => setTakenCardReportMode('SHOW_NUMBER')}
+                      className="accent-whi-primary"
+                    />
+                    <span>Tampilkan Nomor Ujian</span>
+                  </label>
+                  <label
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs cursor-pointer ${
+                      takenCardReportMode === 'HIDE_STATUS'
+                        ? 'bg-emerald-50 border-emerald-400 text-emerald-900 font-semibold'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="takenCardReportModeConfig"
+                      checked={takenCardReportMode === 'HIDE_STATUS'}
+                      disabled={!isSuperAdmin}
+                      onChange={() => setTakenCardReportMode('HIDE_STATUS')}
+                      className="accent-whi-primary"
+                    />
+                    <span>Tidak Tampilkan Status Kartu</span>
+                  </label>
+                </div>
+              )}
 
               <div className="pt-2.5 border-t border-amber-200/60 space-y-2">
                 <p className="text-xs font-semibold text-slate-700">

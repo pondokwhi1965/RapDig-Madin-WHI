@@ -4,6 +4,7 @@ import {
   Clock,
   CreditCard,
   FileDown,
+  FileSpreadsheet,
   FileUp,
   Search,
   Settings2,
@@ -50,6 +51,7 @@ export const ExamCardPage: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [cardNumberDrafts, setCardNumberDrafts] = useState<Record<string, string>>({});
   const importInputRef = useRef<HTMLInputElement>(null);
+  const [showIoModal, setShowIoModal] = useState(false);
   const [importPreview, setImportPreview] = useState<ExamCardImportPreviewRow[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -512,35 +514,20 @@ export const ExamCardPage: React.FC = () => {
             ref={importInputRef}
             type="file"
             accept=".xlsx,.xls,.csv"
-            onChange={handleImportFileChange}
+            onChange={(e) => {
+              setShowIoModal(false);
+              void handleImportFileChange(e);
+            }}
             className="hidden"
           />
           <button
             type="button"
-            disabled={saving || sortedStudents.length === 0}
-            onClick={() => handleExportExamCards('xlsx')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#1b7e3c]/40 bg-white hover:bg-[#e8f4e8] text-[#0f4624] text-xs font-semibold shadow-2xs disabled:opacity-50"
-          >
-            <FileDown className="w-4 h-4 text-[#1b7e3c]" />
-            <span>Ekspor XLSX</span>
-          </button>
-          <button
-            type="button"
-            disabled={saving || sortedStudents.length === 0}
-            onClick={() => handleExportExamCards('csv')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs disabled:opacity-50"
-          >
-            <FileDown className="w-4 h-4 text-slate-600" />
-            <span>Ekspor CSV</span>
-          </button>
-          <button
-            type="button"
             disabled={saving}
-            onClick={() => importInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold shadow-xs disabled:opacity-50"
+            onClick={() => setShowIoModal(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#1b7e3c]/40 bg-white hover:bg-[#e8f4e8] text-[#0f4624] text-xs sm:text-sm font-semibold shadow-2xs transition-all duration-200 disabled:opacity-50"
           >
-            <FileUp className="w-4 h-4" />
-            <span>Impor Excel / CSV</span>
+            <FileSpreadsheet className="w-4 h-4 text-[#1b7e3c]" />
+            <span>Impor / Ekspor</span>
           </button>
         </div>
       </div>
@@ -854,6 +841,64 @@ export const ExamCardPage: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {/* Modal Pop-up Impor & Ekspor Nomor Ujian & Status */}
+      <EcoModal
+        open={showIoModal}
+        onClose={() => setShowIoModal(false)}
+        title="Impor & Ekspor Nomor Ujian & Status"
+        subtitle={`Data yang tampil saat ini: ${sortedStudents.length} santri`}
+        icon={<FileSpreadsheet className="w-5 h-5 text-[#a6f94b] shrink-0" />}
+        maxWidthClass="max-w-lg"
+      >
+        <div className="space-y-4">
+          <div className="rounded-xl bg-[#f6fbf6] border border-[#d5e8d8] p-4 space-y-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#0f4624]">
+              Ekspor Data / Template ({sortedStudents.length} Santri)
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={saving || sortedStudents.length === 0}
+                onClick={() => handleExportExamCards('xlsx')}
+                className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold disabled:opacity-50"
+              >
+                <FileDown className="w-4 h-4" />
+                <span>Unduh XLSX</span>
+              </button>
+              <button
+                type="button"
+                disabled={saving || sortedStudents.length === 0}
+                onClick={() => handleExportExamCards('csv')}
+                className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#d5e8d8] hover:bg-[#e8f4e8] text-[#0f4624] text-xs font-semibold disabled:opacity-50"
+              >
+                <FileDown className="w-4 h-4 text-[#1b7e3c]" />
+                <span>Unduh CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[#f6fbf6] border border-[#d5e8d8] p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#0f4624]">
+                Impor Massal (.XLSX / .CSV)
+              </p>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => importInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] text-white text-xs font-semibold shadow-xs disabled:opacity-50"
+              >
+                <FileUp className="w-4 h-4" />
+                <span>Pilih File Excel / CSV</span>
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-600">
+              Gunakan file hasil ekspor di atas agar kolom NIS, Nomor Ujian, dan Status Kartu Ujian langsung sesuai.
+            </p>
+          </div>
+        </div>
+      </EcoModal>
 
       {/* Modal Pratinjau Impor Nomor Ujian & Status */}
       <EcoModal

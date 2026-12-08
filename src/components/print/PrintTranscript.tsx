@@ -217,8 +217,12 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                 }`}
               >
                 {record?.exam_card_taken
-                  ? 'Sudah Mengambil Kartu Ujian'
-                  : 'Belum Mengambil Kartu Ujian'}
+                  ? record.exam_card_number
+                    ? `Sudah Mengambil Kartu Ujian (No. ${record.exam_card_number})`
+                    : 'Sudah Mengambil Kartu Ujian'
+                  : record?.exam_card_number
+                    ? `Belum Mengambil Kartu Ujian (No. ${record.exam_card_number})`
+                    : 'Belum Mengambil Kartu Ujian'}
               </span>
             </div>
           )}

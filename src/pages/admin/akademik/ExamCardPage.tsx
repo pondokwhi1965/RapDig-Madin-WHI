@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
   CreditCard,
+  FileDown,
+  FileUp,
   Search,
   Settings2,
 } from 'lucide-react';
@@ -13,8 +15,14 @@ import {
 import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
+import { EcoModal } from '../../../components/shared/EcoModal';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
+import {
+  exportExamCardsToSpreadsheet,
+  parseExamCardsImportFile,
+  type ExamCardImportPreviewRow,
+} from '../../../utils/excelHelper';
 import { calculateFinalScore, resolvePredicate } from '../../../utils/gradeCalculator';
 import type { Student, StudentReportRecord } from '../../../types';
 
@@ -40,12 +48,15 @@ export const ExamCardPage: React.FC = () => {
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'TAKEN' | 'UNTAKEN'>('ALL');
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [cardNumberDrafts, setCardNumberDrafts] = useState<Record<string, string>>({});
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const [importPreview, setImportPreview] = useState<ExamCardImportPreviewRow[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const { sortKey, sortDir, toggleSort } = useTableSort<
-    'taken' | 'nis' | 'full_name' | 'gender' | 'class_name' | 'status'
+    'taken' | 'nis' | 'full_name' | 'gender' | 'class_name' | 'card_number' | 'status'
   >('full_name', 'asc');
 
   const visibleClasses = useMemo(
@@ -87,23 +98,35 @@ export const ExamCardPage: React.FC = () => {
       if (filterStatus === 'TAKEN' && !isTaken) return false;
       if (filterStatus === 'UNTAKEN' && isTaken) return false;
       if (q) {
+        const cardNo = (recordMap.get(st.id)?.exam_card_number ?? '').toLowerCase();
         const hit =
           st.full_name.toLowerCase().includes(q) ||
-          st.nis.toLowerCase().includes(q);
+          st.nis.toLowerCase().includes(q) ||
+          cardNo.includes(q);
         if (!hit) return false;
       }
       return true;
     });
   }, [activeStudents, selectedClassId, filterGender, filterStatus, search, recordMap]);
 
+  useEffect(() => {
+    const next: Record<string, string> = {};
+    for (const st of activeStudents) {
+      next[st.id] = recordMap.get(st.id)?.exam_card_number ?? '';
+    }
+    setCardNumberDrafts(next);
+  }, [activeStudents, recordMap]);
+
   const sortedStudents = useMemo(
     () =>
       sortRowsBy(filteredStudents, sortDir, (st) => {
-        const isTaken = recordMap.get(st.id)?.exam_card_taken ? 1 : 0;
+        const rec = recordMap.get(st.id);
+        const isTaken = rec?.exam_card_taken ? 1 : 0;
         if (sortKey === 'taken' || sortKey === 'status') return isTaken;
         if (sortKey === 'nis') return st.nis;
         if (sortKey === 'gender') return st.gender;
         if (sortKey === 'class_name') return classNameMap.get(st.class_id) ?? '';
+        if (sortKey === 'card_number') return rec?.exam_card_number ?? '';
         return st.full_name;
       }),
     [filteredStudents, sortDir, sortKey, recordMap, classNameMap]
@@ -164,7 +187,8 @@ export const ExamCardPage: React.FC = () => {
   const buildRecordPayload = (
     st: Student,
     existing: StudentReportRecord | undefined,
-    taken: boolean
+    taken: boolean,
+    cardNumberOverride?: string | null
   ): Partial<StudentReportRecord> => ({
     period_id: activePeriod!.id,
     class_id: st.class_id,
@@ -185,6 +209,10 @@ export const ExamCardPage: React.FC = () => {
     promotion_decision: existing?.promotion_decision ?? null,
     is_validated: existing?.is_validated ?? false,
     exam_card_taken: taken,
+    exam_card_number:
+      cardNumberOverride !== undefined
+        ? cardNumberOverride
+        : (existing?.exam_card_number ?? null),
     release_status_code: existing?.release_status_code ?? 'TERBIT',
     wa_sent_at: existing?.wa_sent_at ?? null,
   });
@@ -336,6 +364,130 @@ export const ExamCardPage: React.FC = () => {
     }
   };
 
+  const handleSaveCardNumber = async (st: Student) => {
+    if (!activePeriod) return;
+    const existing = recordMap.get(st.id);
+    const currentSaved = (existing?.exam_card_number ?? '').trim();
+    const draftVal = (cardNumberDrafts[st.id] ?? '').trim();
+    if (draftVal === currentSaved) return;
+
+    setSaving(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const payload = buildRecordPayload(
+        st,
+        existing,
+        Boolean(existing?.exam_card_taken),
+        draftVal || null
+      );
+      await dataRepository.batchUpsert(
+        'student_report_records',
+        [payload],
+        (ex, inc) => ex.period_id === inc.period_id && ex.student_id === inc.student_id
+      );
+      await dataRepository.logActivity(
+        'UPDATE_EXAM_CARD_NUMBER',
+        `Memperbarui nomor ujian ${st.full_name} (${st.nis}) menjadi "${draftVal || '-'}".`
+      );
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan nomor ujian.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleExportExamCards = (format: 'xlsx' | 'csv') => {
+    exportExamCardsToSpreadsheet(
+      sortedStudents.map((st) => {
+        const rec = recordMap.get(st.id);
+        return {
+          student: st,
+          className: classNameMap.get(st.class_id) ?? '',
+          examCardNumber: rec?.exam_card_number ?? '',
+          examCardTaken: Boolean(rec?.exam_card_taken),
+        };
+      }),
+      format
+    );
+  };
+
+  const handleImportFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setFeedback(null);
+    try {
+      const rows = await parseExamCardsImportFile(file, activeStudents);
+      if (rows.length === 0) {
+        setError('File tidak berisi baris data yang dapat dibaca. Gunakan template hasil Ekspor.');
+      } else {
+        setImportPreview(rows);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal membaca file impor kartu ujian.');
+    }
+    e.target.value = '';
+  };
+
+  const handleCommitImport = async () => {
+    if (!activePeriod || !importPreview) return;
+    const validRows = importPreview.filter((r) => r.validToImport && r.studentId);
+    if (validRows.length === 0) return;
+
+    setSaving(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const studentMap = new Map(activeStudents.map((s) => [s.id, s]));
+      const payloads: Array<Partial<StudentReportRecord>> = [];
+      const takenTrueIds: string[] = [];
+      const takenFalseIds: string[] = [];
+
+      for (const row of validRows) {
+        const st = studentMap.get(row.studentId!);
+        if (!st) continue;
+        const existing = recordMap.get(st.id);
+        const nextTaken =
+          row.examCardTaken !== null ? row.examCardTaken : Boolean(existing?.exam_card_taken);
+        const nextCardNumber =
+          row.examCardNumber !== null
+            ? row.examCardNumber || null
+            : (existing?.exam_card_number ?? null);
+
+        payloads.push(buildRecordPayload(st, existing, nextTaken, nextCardNumber));
+        if (nextTaken !== Boolean(existing?.exam_card_taken)) {
+          if (nextTaken) takenTrueIds.push(st.id);
+          else takenFalseIds.push(st.id);
+        }
+      }
+
+      await dataRepository.batchUpsert(
+        'student_report_records',
+        payloads,
+        (ex, inc) => ex.period_id === inc.period_id && ex.student_id === inc.student_id
+      );
+      if (takenTrueIds.length > 0) {
+        await recalculateGradesForStudents(takenTrueIds, true);
+      }
+      if (takenFalseIds.length > 0) {
+        await recalculateGradesForStudents(takenFalseIds, false);
+      }
+      await dataRepository.logActivity(
+        'IMPORT_EXAM_CARDS',
+        `Mengimpor ${payloads.length} data nomor ujian / status kartu ujian santri.`
+      );
+      setImportPreview(null);
+      await refresh();
+      setFeedback(`Berhasil mengimpor ${payloads.length} data nomor ujian & status kartu ujian.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan hasil impor kartu ujian.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -353,6 +505,43 @@ export const ExamCardPage: React.FC = () => {
             </strong>
             . ({totalTakenCount}/{activeStudents.length} sudah mengambil)
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            onChange={handleImportFileChange}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={saving || sortedStudents.length === 0}
+            onClick={() => handleExportExamCards('xlsx')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#1b7e3c]/40 bg-white hover:bg-[#e8f4e8] text-[#0f4624] text-xs font-semibold shadow-2xs disabled:opacity-50"
+          >
+            <FileDown className="w-4 h-4 text-[#1b7e3c]" />
+            <span>Ekspor XLSX</span>
+          </button>
+          <button
+            type="button"
+            disabled={saving || sortedStudents.length === 0}
+            onClick={() => handleExportExamCards('csv')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs disabled:opacity-50"
+          >
+            <FileDown className="w-4 h-4 text-slate-600" />
+            <span>Ekspor CSV</span>
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => importInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold shadow-xs disabled:opacity-50"
+          >
+            <FileUp className="w-4 h-4" />
+            <span>Impor Excel / CSV</span>
+          </button>
         </div>
       </div>
 
@@ -430,7 +619,7 @@ export const ExamCardPage: React.FC = () => {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari Nama atau NIS santri..."
+                placeholder="Cari Nama, NIS, atau Nomor Ujian..."
                 className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm"
               />
             </div>
@@ -554,6 +743,14 @@ export const ExamCardPage: React.FC = () => {
                 </th>
                 <th className="py-2.5 px-3">
                   <SortableHeader
+                    label="Nomor Ujian"
+                    active={sortKey === 'card_number'}
+                    dir={sortDir}
+                    onClick={() => toggleSort('card_number')}
+                  />
+                </th>
+                <th className="py-2.5 px-3">
+                  <SortableHeader
                     label="Status"
                     active={sortKey === 'status'}
                     dir={sortDir}
@@ -565,7 +762,7 @@ export const ExamCardPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {sortedStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-500">
+                  <td colSpan={7} className="py-8 text-center text-slate-500">
                     Tidak ada data santri aktif yang sesuai filter.
                   </td>
                 </tr>
@@ -604,6 +801,27 @@ export const ExamCardPage: React.FC = () => {
                       <td className="py-2.5 px-3 text-xs text-slate-600">
                         {classNameMap.get(st.class_id) ?? '—'}
                       </td>
+                      <td className="py-2 px-3">
+                        <input
+                          type="text"
+                          disabled={saving}
+                          value={cardNumberDrafts[st.id] ?? ''}
+                          onChange={(e) =>
+                            setCardNumberDrafts((prev) => ({
+                              ...prev,
+                              [st.id]: e.target.value,
+                            }))
+                          }
+                          onBlur={() => void handleSaveCardNumber(st)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.currentTarget.blur();
+                            }
+                          }}
+                          placeholder="No. Ujian..."
+                          className="w-36 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-whi-primary disabled:opacity-50"
+                        />
+                      </td>
                       <td className="py-2.5 px-3">
                         <button
                           type="button"
@@ -636,6 +854,86 @@ export const ExamCardPage: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {/* Modal Pratinjau Impor Nomor Ujian & Status */}
+      <EcoModal
+        open={Boolean(importPreview)}
+        onClose={() => setImportPreview(null)}
+        title="Pratinjau Impor Nomor Ujian & Status"
+        subtitle={
+          importPreview
+            ? `Siap impor: ${importPreview.filter((r) => r.validToImport).length} • Bermasalah: ${
+                importPreview.filter((r) => !r.validToImport).length
+              }`
+            : ''
+        }
+        maxWidthClass="max-w-3xl"
+      >
+        {importPreview && (
+          <div className="space-y-4">
+            <div className="max-h-72 overflow-y-auto border border-slate-200 rounded-lg">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                  <tr>
+                    <th className="py-2 px-3">Baris</th>
+                    <th className="py-2 px-3">NIS</th>
+                    <th className="py-2 px-3">Nama Santri</th>
+                    <th className="py-2 px-3">Nomor Ujian</th>
+                    <th className="py-2 px-3">Status</th>
+                    <th className="py-2 px-3">Keterangan</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {importPreview.map((r) => (
+                    <tr key={r.rowNumber} className={r.validToImport ? '' : 'bg-rose-50/60'}>
+                      <td className="py-2 px-3">{r.rowNumber}</td>
+                      <td className="py-2 px-3 font-mono">{r.nis}</td>
+                      <td className="py-2 px-3 font-semibold">{r.studentName}</td>
+                      <td className="py-2 px-3 font-mono">
+                        {r.examCardNumber === null ? '(Tetap)' : r.examCardNumber || '—'}
+                      </td>
+                      <td className="py-2 px-3">
+                        {r.examCardTaken === null
+                          ? '(Tetap)'
+                          : r.examCardTaken
+                            ? 'Sudah Mengambil'
+                            : 'Belum Mengambil'}
+                      </td>
+                      <td className="py-2 px-3">
+                        {r.validToImport ? (
+                          <span className="text-emerald-700 font-semibold">Siap Impor</span>
+                        ) : (
+                          <span className="text-rose-700">{r.errors.join(' ')}</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setImportPreview(null)}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={
+                  saving || importPreview.filter((r) => r.validToImport).length === 0
+                }
+                onClick={() => void handleCommitImport()}
+                className="px-4 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {saving ? 'Menyimpan...' : 'Simpan Hasil Impor'}
+              </button>
+            </div>
+          </div>
+        )}
+      </EcoModal>
     </div>
   );
 };

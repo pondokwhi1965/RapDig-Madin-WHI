@@ -1395,3 +1395,198 @@ export function exportClassLedgerToExcel(params: {
   const safeClass = className.replace(/[^a-zA-Z0-9_-]/g, '_');
   XLSX.writeFile(wb, `Leger_Nilai_${safeClass}_${academicYear.replace('/', '-')}_Smt${semester}.xlsx`);
 }
+
+// ============================================================
+// IMPOR & EKSPOR NOMOR UJIAN & STATUS KARTU UJIAN (XLSX / CSV)
+// ============================================================
+
+export interface ExamCardExportRowInput {
+  student: Student;
+  className: string;
+  examCardNumber: string;
+  examCardTaken: boolean;
+}
+
+export interface ExamCardImportPreviewRow {
+  rowNumber: number;
+  nis: string;
+  studentId: string | null;
+  studentName: string;
+  examCardNumber: string | null;
+  examCardTaken: boolean | null;
+  validToImport: boolean;
+  errors: string[];
+}
+
+function formatExportTimestampYyyymmddHm(d = new Date()): string {
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${yyyy}${mm}${dd}-${hh}${min}`;
+}
+
+export function exportExamCardsToSpreadsheet(
+  rows: ExamCardExportRowInput[],
+  format: 'xlsx' | 'csv' = 'xlsx'
+): void {
+  const headers = [
+    'NO',
+    'NIS',
+    'NAMA SANTRI',
+    'L/P',
+    'KELAS',
+    'NOMOR UJIAN',
+    'STATUS KARTU UJIAN',
+  ];
+  const body = rows.map((r, idx) => [
+    idx + 1,
+    r.student.nis,
+    r.student.full_name,
+    r.student.gender,
+    r.className,
+    r.examCardNumber,
+    r.examCardTaken ? 'Sudah Mengambil Kartu Ujian' : 'Belum Mengambil Kartu Ujian',
+  ]);
+
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...body]);
+  ws['!cols'] = [
+    { wch: 6 },
+    { wch: 14 },
+    { wch: 32 },
+    { wch: 6 },
+    { wch: 22 },
+    { wch: 20 },
+    { wch: 30 },
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Kartu Ujian');
+  const fileName = `Kartu_Ujian_${formatExportTimestampYyyymmddHm()}`;
+  if (format === 'csv') {
+    XLSX.writeFile(wb, `${fileName}.csv`, { bookType: 'csv' });
+  } else {
+    XLSX.writeFile(wb, `${fileName}.xlsx`);
+  }
+}
+
+export async function parseExamCardsImportFile(
+  file: File,
+  activeStudents: Student[]
+): Promise<ExamCardImportPreviewRow[]> {
+  const buffer = await file.arrayBuffer();
+  const wb = XLSX.read(buffer, { type: 'array' });
+  const firstSheet = wb.SheetNames[0];
+  if (!firstSheet) return [];
+
+  const rows = trimSheetToUsedRows(wb.Sheets[firstSheet], false);
+  if (rows.length <= 1) return [];
+
+  const headerIdx = Math.max(
+    0,
+    rows.findIndex(
+      (r) =>
+        Array.isArray(r) &&
+        r.some((cell) => {
+          const up = String(cell ?? '').trim().toUpperCase();
+          return up === 'NIS' || up === 'NO. INDUK' || up === 'NAMA SANTRI' || up === 'NAMA';
+        })
+    )
+  );
+  if (headerIdx >= rows.length - 1) return [];
+
+  const headerRow = rows[headerIdx].map((h) => String(h ?? '').trim().toUpperCase());
+  const nisCol = headerRow.findIndex((h) => h === 'NIS' || h === 'NO. INDUK');
+  const nameCol = headerRow.findIndex((h) => h === 'NAMA SANTRI' || h === 'NAMA LENGKAP' || h === 'NAMA');
+  const cardNoCol = headerRow.findIndex(
+    (h) =>
+      h === 'NOMOR UJIAN' ||
+      h === 'NO UJIAN' ||
+      h === 'NO. UJIAN' ||
+      h === 'NOMOR KARTU' ||
+      h === 'NOMOR KARTU UJIAN'
+  );
+  const statusCol = headerRow.findIndex(
+    (h) => h === 'STATUS KARTU UJIAN' || h === 'STATUS' || h === 'STATUS KARTU'
+  );
+
+  const studentByNis = new Map(activeStudents.map((s) => [s.nis.trim(), s]));
+  const studentByNormalizedNis = new Map(
+    activeStudents.map((s) => [s.nis.trim().replace(/^0+/, ''), s])
+  );
+  const studentByName = new Map(
+    activeStudents.map((s) => [s.full_name.trim().replace(/\s+/g, ' ').toUpperCase(), s])
+  );
+
+  const parsed: ExamCardImportPreviewRow[] = [];
+  for (let r = headerIdx + 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row.every((cell) => String(cell ?? '').trim() === '')) continue;
+
+    const rawNis = nisCol >= 0 ? normalizeNisValue(row[nisCol]) : '';
+    const rawName = nameCol >= 0 ? String(row[nameCol] ?? '').trim() : '';
+    const rawNameUpper = rawName.replace(/\s+/g, ' ').toUpperCase();
+    const student =
+      (rawNis ? studentByNis.get(rawNis) : undefined) ??
+      (rawNis ? studentByNormalizedNis.get(rawNis.replace(/^0+/, '')) : undefined) ??
+      (rawNameUpper ? studentByName.get(rawNameUpper) : undefined) ??
+      null;
+
+    const errors: string[] = [];
+    if (!student) {
+      errors.push(`Santri dengan NIS "${rawNis || '-'}" tidak ditemukan.`);
+    }
+
+    const rawCardNo = cardNoCol >= 0 ? String(row[cardNoCol] ?? '').trim() : '';
+    const examCardNumber = cardNoCol >= 0 ? (rawCardNo === '-' ? '' : rawCardNo) : null;
+
+    let examCardTaken: boolean | null = null;
+    if (statusCol >= 0) {
+      const rawStatus = String(row[statusCol] ?? '').trim().toUpperCase();
+      if (rawStatus !== '' && rawStatus !== '-') {
+        if (
+          rawStatus === 'SUDAH' ||
+          rawStatus === 'SUDAH AMBIL' ||
+          rawStatus === 'SUDAH MENGAMBIL' ||
+          rawStatus === 'SUDAH MENGAMBIL KARTU UJIAN' ||
+          rawStatus === 'YA' ||
+          rawStatus === 'Y' ||
+          rawStatus === 'TRUE' ||
+          rawStatus === '1'
+        ) {
+          examCardTaken = true;
+        } else if (
+          rawStatus === 'BELUM' ||
+          rawStatus === 'BELUM AMBIL' ||
+          rawStatus === 'BELUM MENGAMBIL' ||
+          rawStatus === 'BELUM MENGAMBIL KARTU UJIAN' ||
+          rawStatus === 'TIDAK' ||
+          rawStatus === 'T' ||
+          rawStatus === 'FALSE' ||
+          rawStatus === '0'
+        ) {
+          examCardTaken = false;
+        } else {
+          errors.push(`Status "${row[statusCol]}" tidak dikenali (gunakan Sudah / Belum).`);
+        }
+      }
+    }
+
+    if (cardNoCol < 0 && statusCol < 0) {
+      errors.push('Kolom NOMOR UJIAN atau STATUS KARTU UJIAN tidak ditemukan.');
+    }
+
+    parsed.push({
+      rowNumber: r + 1,
+      nis: student?.nis ?? rawNis,
+      studentId: student?.id ?? null,
+      studentName: student?.full_name ?? (rawName || 'TIDAK DIKENAL'),
+      examCardNumber,
+      examCardTaken,
+      validToImport: errors.length === 0 && Boolean(student),
+      errors,
+    });
+  }
+
+  return parsed;
+}

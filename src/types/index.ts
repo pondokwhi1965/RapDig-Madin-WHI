@@ -207,6 +207,7 @@ export interface StudentReportRecord extends BaseTimestamps {
   promotion_decision: string | null;
   is_validated: boolean;
   exam_card_taken?: boolean;
+  exam_card_number?: string | null;
   release_status_code: string;
   wa_sent_at: string | null;
 }

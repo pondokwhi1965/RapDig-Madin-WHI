@@ -791,6 +791,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           promotion_decision: existing?.promotion_decision ?? null,
           is_validated: existing?.is_validated ?? false,
           exam_card_taken: existing?.exam_card_taken ?? false,
+          exam_card_number: existing?.exam_card_number ?? null,
           release_status_code: existing?.release_status_code ?? 'TERBIT',
           wa_sent_at: existing?.wa_sent_at ?? null,
           ...builder(st.id, existing),

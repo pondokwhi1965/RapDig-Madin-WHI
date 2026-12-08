@@ -2044,6 +2044,36 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
             </div>
           )}
 
+          {/* Kolom Pencarian Santri untuk Input Aspek Target, Catatan, & Kenaikan/Kelulusan */}
+          {activeTab !== 'grades' && (
+            <div className="bg-white rounded-xl border border-emerald-100 p-3 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+              <div className="relative flex-1 min-w-[220px] sm:max-w-sm">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={studentSearch}
+                  onChange={(e) => setStudentSearch(e.target.value)}
+                  placeholder="Cari nama atau NIS santri..."
+                  className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary"
+                />
+                {studentSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setStudentSearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    title="Hapus pencarian"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+              <span className="text-xs text-slate-500">
+                Menampilkan <strong>{filteredActiveStudents.length}</strong> dari{' '}
+                <strong>{activeStudents.length}</strong> santri aktif
+              </span>
+            </div>
+          )}
+
           {/* TAB 2: ASPEK NILAI TARGET (WAJIB SEMUA KELAS) */}
           {activeTab === 'targets' && (
             <div className="space-y-4">
@@ -2052,7 +2082,12 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
               </div>
 
               <div className="space-y-4">
-                {activeStudents.map((st, idx) => {
+                {filteredActiveStudents.length === 0 ? (
+                  <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+                    Santri tidak ditemukan sesuai kata kunci pencarian.
+                  </div>
+                ) : (
+                  filteredActiveStudents.map((st, idx) => {
                   const d = targetDrafts[st.id] ?? DEFAULT_TARGET_DRAFT;
                   const updateField = <K extends keyof TargetDraft>(key: K, val: TargetDraft[K]) =>
                     setTargetDrafts((prev) => ({
@@ -2294,7 +2329,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                       </div>
                     </div>
                   );
-                })}
+                })
+                )}
               </div>
             </div>
           )}
@@ -2371,7 +2407,12 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
               </div>
 
               <div className="divide-y divide-slate-100">
-                {activeStudents.map((st, idx) => {
+                {filteredActiveStudents.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-500">
+                    Santri tidak ditemukan sesuai kata kunci pencarian.
+                  </div>
+                ) : (
+                  filteredActiveStudents.map((st, idx) => {
                   const stStyle = noteStyleDrafts[st.id] ?? {
                     color: '#1e293b',
                     bold: false,
@@ -2475,7 +2516,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                       </div>
                     </div>
                   );
-                })}
+                })
+                )}
               </div>
             </div>
           )}
@@ -2539,7 +2581,12 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
               </div>
 
               <div className="divide-y divide-slate-100">
-                {activeStudents.map((st, idx) => (
+                {filteredActiveStudents.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-500">
+                    Santri tidak ditemukan sesuai kata kunci pencarian.
+                  </div>
+                ) : (
+                  filteredActiveStudents.map((st, idx) => (
                   <div
                     key={st.id}
                     className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
@@ -2619,7 +2666,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                       )}
                     </div>
                   </div>
-                ))}
+                ))
+                )}
               </div>
             </div>
           )}

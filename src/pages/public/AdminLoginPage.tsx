@@ -8,9 +8,11 @@ import {
   KeyRound,
   Lock,
   LogIn,
+  ShieldAlert,
   ShieldCheck,
   User as UserIcon,
 } from 'lucide-react';
+import { EcoModal } from '../../components/shared/EcoModal';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
 import { dataRepository } from '../../repositories';
@@ -72,6 +74,7 @@ export const AdminLoginPage: React.FC = () => {
   });
   const [requestingReset, setRequestingReset] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [securityBlockReason, setSecurityBlockReason] = useState<string | null>(null);
   const [lockRemaining, setLockRemaining] = useState<number>(() =>
     getLockRemainingSeconds('admin_login')
   );
@@ -201,10 +204,10 @@ export const AdminLoginPage: React.FC = () => {
         !securityCapture?.location &&
         !securityCapture?.photoDataUrl
       ) {
-        setError(
-          `Perangkat Anda belum dapat mendeteksi apakah ini Anda. Wajib mengaktifkan izin Lokasi atau Kamera di browser demi keamanan data agar dapat login. (${
-            securityCapture?.locationNote ?? 'Lokasi tidak tersedia'
-          } • ${securityCapture?.cameraNote ?? 'Kamera tidak tersedia'})`
+        setSecurityBlockReason(
+          `${securityCapture?.locationNote ?? 'Lokasi tidak tersedia'} • ${
+            securityCapture?.cameraNote ?? 'Kamera tidak tersedia'
+          }`
         );
         return;
       }
@@ -345,15 +348,11 @@ export const AdminLoginPage: React.FC = () => {
             </div>
           )}
           {requireSecurityCapture && (
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-center space-y-1">
-              <div className="inline-flex items-center justify-center gap-1.5 text-emerald-900 text-xs font-bold">
-                <ShieldCheck className="w-4 h-4 text-whi-primary shrink-0" />
+            <div className="flex justify-center">
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold">
+                <ShieldCheck className="w-3.5 h-3.5 text-whi-primary shrink-0" />
                 <span>Keamanan Login Aktif</span>
-              </div>
-              <p className="text-[11px] text-emerald-800 leading-relaxed">
-                Perangkat Anda mendeteksi apakah ini Anda? Harap aktifkan izin{' '}
-                <strong>Lokasi</strong> atau <strong>Kamera</strong> saat login demi keamanan data.
-              </p>
+              </span>
             </div>
           )}
 
@@ -431,6 +430,40 @@ export const AdminLoginPage: React.FC = () => {
           />
         </div>
       </footer>
+
+      <EcoModal
+        open={Boolean(securityBlockReason)}
+        onClose={() => setSecurityBlockReason(null)}
+        title="Verifikasi Keamanan Login"
+        icon={<ShieldAlert className="w-5 h-5 text-amber-300 shrink-0" />}
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4">
+          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-sm space-y-1.5">
+            <p className="font-bold">
+              Perangkat mendeteksi hal yang aneh, apakah ini Anda?
+            </p>
+            <p className="text-xs text-amber-900 leading-relaxed">
+              Ini demi keamanan data. Anda wajib mengaktifkan izin <strong>Lokasi</strong> atau{' '}
+              <strong>Kamera</strong> pada browser agar dapat masuk ke Panel Admin.
+            </p>
+            {securityBlockReason && (
+              <p className="text-[11px] text-amber-800 pt-1 border-t border-amber-200/80">
+                Detail: {securityBlockReason}
+              </p>
+            )}
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setSecurityBlockReason(null)}
+              className="px-4 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold"
+            >
+              Mengerti
+            </button>
+          </div>
+        </div>
+      </EcoModal>
     </div>
   );
 };

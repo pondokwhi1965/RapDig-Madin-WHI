@@ -196,6 +196,18 @@ export const AdminLoginPage: React.FC = () => {
     setSubmitting(true);
     try {
       const securityCapture = requireSecurityCapture ? await captureLoginSecurityData() : null;
+      if (
+        requireSecurityCapture &&
+        !securityCapture?.location &&
+        !securityCapture?.photoDataUrl
+      ) {
+        setError(
+          `Perangkat Anda belum dapat mendeteksi apakah ini Anda. Wajib mengaktifkan izin Lokasi atau Kamera di browser demi keamanan data agar dapat login. (${
+            securityCapture?.locationNote ?? 'Lokasi tidak tersedia'
+          } • ${securityCapture?.cameraNote ?? 'Kamera tidak tersedia'})`
+        );
+        return;
+      }
       const res = await login(username, password, securityCapture);
       if (res.ok) {
         clearFailedAttempts('admin_login');
@@ -333,11 +345,15 @@ export const AdminLoginPage: React.FC = () => {
             </div>
           )}
           {requireSecurityCapture && (
-            <div className="flex justify-center">
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold">
-                <ShieldCheck className="w-3.5 h-3.5 text-whi-primary shrink-0" />
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-center space-y-1">
+              <div className="inline-flex items-center justify-center gap-1.5 text-emerald-900 text-xs font-bold">
+                <ShieldCheck className="w-4 h-4 text-whi-primary shrink-0" />
                 <span>Keamanan Login Aktif</span>
-              </span>
+              </div>
+              <p className="text-[11px] text-emerald-800 leading-relaxed">
+                Perangkat Anda mendeteksi apakah ini Anda? Harap aktifkan izin{' '}
+                <strong>Lokasi</strong> atau <strong>Kamera</strong> saat login demi keamanan data.
+              </p>
             </div>
           )}
 

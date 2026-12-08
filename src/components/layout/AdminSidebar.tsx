@@ -193,7 +193,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
               },
               {
                 key: 'catatan' as const,
-                label: 'Input Catatan Wali Kelas',
+                label: 'Input Catatan',
                 basePath: '/admin/input-catatan',
                 icon: MessageSquareText,
               },

@@ -486,18 +486,23 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
         </div>
       </div>
 
-      {/* C. Catatan Wali Kelas & Keputusan Semester 2 */}
+      {/* C. Catatan & Keputusan Semester 2 */}
       <div className="grid grid-cols-1 gap-3 break-inside-avoid">
         <div className="border border-slate-300 rounded-lg p-3 bg-slate-50/40">
           <p
             className="uppercase text-whi-dark mb-1"
             style={cssOf('transcript_section_title')}
           >
-            C. Catatan Wali Kelas
+            C. Catatan
           </p>
           <p
-            className="text-slate-800 leading-relaxed whitespace-pre-line"
-            style={cssOf('transcript_table_body')}
+            className="leading-relaxed whitespace-pre-line"
+            style={{
+              ...cssOf('transcript_table_body'),
+              color: record?.homeroom_note_color || '#1e293b',
+              fontWeight: record?.homeroom_note_bold ? '700' : cssOf('transcript_table_body').fontWeight,
+              fontStyle: record?.homeroom_note_italic ? 'italic' : 'normal',
+            }}
           >
             {record?.homeroom_note?.trim() || '—'}
           </p>

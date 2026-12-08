@@ -206,8 +206,14 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
   // Draft Tab 2: studentId -> TargetDraft
   const [targetDrafts, setTargetDrafts] = useState<Record<string, TargetDraft>>({});
 
-  // Draft Tab 3: studentId -> string
+  // Draft Tab 3: studentId -> string & style
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [noteStyleDrafts, setNoteStyleDrafts] = useState<
+    Record<string, { color: string; bold: boolean; italic: boolean }>
+  >({});
+  const [bulkNoteColor, setBulkNoteColor] = useState('#1e293b');
+  const [bulkNoteBold, setBulkNoteBold] = useState(false);
+  const [bulkNoteItalic, setBulkNoteItalic] = useState(false);
 
   // Draft Tab 4: studentId -> string
   const [decisionDrafts, setDecisionDrafts] = useState<Record<string, string>>({});
@@ -284,6 +290,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
     if (!activePeriod) return;
     const nextTargets: Record<string, TargetDraft> = {};
     const nextNotes: Record<string, string> = {};
+    const nextNoteStyles: Record<string, { color: string; bold: boolean; italic: boolean }> = {};
     const nextDecisions: Record<string, string> = {};
 
     for (const st of activeStudents) {
@@ -305,11 +312,17 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
         custom_target_values: { ...(rec?.custom_target_values ?? {}) },
       };
       nextNotes[st.id] = rec?.homeroom_note ?? '';
+      nextNoteStyles[st.id] = {
+        color: rec?.homeroom_note_color || '#1e293b',
+        bold: Boolean(rec?.homeroom_note_bold),
+        italic: Boolean(rec?.homeroom_note_italic),
+      };
       nextDecisions[st.id] = rec?.promotion_decision ?? '';
     }
 
     setTargetDrafts(nextTargets);
     setNoteDrafts(nextNotes);
+    setNoteStyleDrafts(nextNoteStyles);
     setDecisionDrafts(nextDecisions);
   }, [activePeriod?.id, activeStudents, reportRecords]);
 
@@ -788,6 +801,9 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           target_discipline_note: existing?.target_discipline_note ?? null,
           custom_target_values: existing?.custom_target_values ?? {},
           homeroom_note: existing?.homeroom_note ?? null,
+          homeroom_note_color: existing?.homeroom_note_color ?? null,
+          homeroom_note_bold: existing?.homeroom_note_bold ?? false,
+          homeroom_note_italic: existing?.homeroom_note_italic ?? false,
           promotion_decision: existing?.promotion_decision ?? null,
           is_validated: existing?.is_validated ?? false,
           exam_card_taken: existing?.exam_card_taken ?? false,
@@ -842,12 +858,22 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
 
   const handleSaveHomeroomNotes = () =>
     upsertReportRecords(
-      (studentId) => ({
-        homeroom_note: noteDrafts[studentId]?.trim() || null,
-      }),
+      (studentId) => {
+        const stStyle = noteStyleDrafts[studentId] ?? {
+          color: '#1e293b',
+          bold: false,
+          italic: false,
+        };
+        return {
+          homeroom_note: noteDrafts[studentId]?.trim() || null,
+          homeroom_note_color: stStyle.color || '#1e293b',
+          homeroom_note_bold: Boolean(stStyle.bold),
+          homeroom_note_italic: Boolean(stStyle.italic),
+        };
+      },
       'UPDATE_HOMEROOM_NOTE',
-      `Menyimpan Catatan Wali Kelas ${currentClass.name}.`,
-      `Catatan Wali Kelas untuk ${activeStudents.length} santri berhasil disimpan.`
+      `Menyimpan Catatan ${currentClass.name}.`,
+      `Catatan untuk ${activeStudents.length} santri berhasil disimpan.`
     );
 
   const handleSaveDecisions = () =>
@@ -946,8 +972,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
       await upsertReportRecords(
         (sid) => ({ homeroom_note: merged[sid]?.trim() || null }),
         'IMPORT_HOMEROOM_NOTES',
-        `Impor Catatan Wali Kelas ${currentClass.name} (${valid.length} santri).`,
-        `Impor Catatan Wali Kelas untuk ${valid.length} santri berhasil disimpan.`
+        `Impor Catatan ${currentClass.name} (${valid.length} santri).`,
+        `Impor Catatan untuk ${valid.length} santri berhasil disimpan.`
       );
       setTextImportPreview(null);
       setShowRecordIoModal(false);
@@ -974,7 +1000,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
     activeTab === 'targets'
       ? 'Input Aspek Target'
       : activeTab === 'homeroom'
-        ? 'Input Catatan Wali Kelas'
+        ? 'Input Catatan'
         : activeTab === 'decision'
           ? 'Input Kenaikan & Kelulusan'
           : 'Input Nilai Ujian';
@@ -1061,7 +1087,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                     activeTab === 'targets'
                       ? 'Aspek Target'
                       : activeTab === 'homeroom'
-                        ? 'Catatan Wali Kelas'
+                        ? 'Catatan'
                         : 'Keputusan Kenaikan / Kelulusan';
                   setConfirmDialog({
                     title: `Konfirmasi Simpan ${tabLabel}`,
@@ -1197,7 +1223,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                   if (activeTab === 'targets') {
                     exportTargetAspectsToSpreadsheet(activeStudents, targetDrafts, currentClass.name, fmt, false);
                   } else if (activeTab === 'homeroom') {
-                    exportSimpleStudentTextSpreadsheet(activeStudents, noteDrafts, 'Catatan Wali Kelas', `catatan_wali_${slug}`, fmt, false);
+                    exportSimpleStudentTextSpreadsheet(activeStudents, noteDrafts, 'Catatan', `catatan_${slug}`, fmt, false);
                   } else {
                     exportSimpleStudentTextSpreadsheet(activeStudents, decisionDrafts, 'Keputusan Kenaikan/Kelulusan', `keputusan_akhir_${slug}`, fmt, false);
                   }
@@ -1217,7 +1243,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                   if (activeTab === 'targets') {
                     exportTargetAspectsToSpreadsheet(activeStudents, targetDrafts, currentClass.name, fmt, true);
                   } else if (activeTab === 'homeroom') {
-                    exportSimpleStudentTextSpreadsheet(activeStudents, noteDrafts, 'Catatan Wali Kelas', `template_catatan_wali_${slug}`, fmt, true);
+                    exportSimpleStudentTextSpreadsheet(activeStudents, noteDrafts, 'Catatan', `template_catatan_${slug}`, fmt, true);
                   } else {
                     exportSimpleStudentTextSpreadsheet(activeStudents, decisionDrafts, 'Keputusan Kenaikan/Kelulusan', `template_keputusan_${slug}`, fmt, true);
                   }
@@ -2273,36 +2299,183 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
             </div>
           )}
 
-          {/* TAB 3: CATATAN WALI KELAS */}
+          {/* TAB 3: CATATAN */}
           {activeTab === 'homeroom' && (
             <div className="bg-white rounded-xl border border-emerald-100 shadow-xs overflow-hidden">
-              <div className="divide-y divide-slate-100">
-                {activeStudents.map((st, idx) => (
-                  <div key={st.id} className="p-4 flex flex-col md:flex-row md:items-start gap-3">
-                    <div className="md:w-64 shrink-0">
-                      <p className="text-xs text-slate-500 font-mono">
-                        #{idx + 1} • {st.nis}
-                      </p>
-                      <p className="font-bold text-slate-900 text-sm flex flex-wrap items-center gap-1.5">
-                        <span>{st.full_name}</span>
-                        {showUncollectedCardLabel && !examCardTakenByStudentId.get(st.id) && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                            Belum Ambil Kartu
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                    <textarea
-                      rows={2}
-                      value={noteDrafts[st.id] ?? ''}
-                      onChange={(e) =>
-                        setNoteDrafts((prev) => ({ ...prev, [st.id]: e.target.value }))
-                      }
-                      placeholder="Tulis catatan pembinaan, motivasi, dan evaluasi sikap/belajar santri..."
-                      className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary"
+              <div className="px-4 py-3 bg-emerald-50/60 border-b border-emerald-100 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#0f4624]">
+                  Gaya Teks Catatan (Terapkan ke Semua):
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1">
+                    {['#1e293b', '#0f4624', '#1d4ed8', '#dc2626', '#b45309'].map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        onClick={() => setBulkNoteColor(hex)}
+                        title={`Pilih warna ${hex}`}
+                        style={{ backgroundColor: hex }}
+                        className={`w-5 h-5 rounded-full border-2 cursor-pointer ${
+                          bulkNoteColor === hex ? 'border-slate-900 scale-110' : 'border-white shadow-xs'
+                        }`}
+                      />
+                    ))}
+                    <input
+                      type="color"
+                      value={bulkNoteColor}
+                      onChange={(e) => setBulkNoteColor(e.target.value)}
+                      title="Pilih warna font bebas"
+                      className="w-6 h-6 rounded border border-slate-300 bg-white cursor-pointer p-0.5"
                     />
                   </div>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => setBulkNoteBold((b) => !b)}
+                    className={`px-2.5 py-1 rounded-lg border text-xs font-bold ${
+                      bulkNoteBold
+                        ? 'bg-whi-primary text-white border-whi-primary'
+                        : 'bg-white text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    B
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBulkNoteItalic((i) => !i)}
+                    className={`px-2.5 py-1 rounded-lg border text-xs italic font-semibold ${
+                      bulkNoteItalic
+                        ? 'bg-whi-primary text-white border-whi-primary'
+                        : 'bg-white text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    I
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next: Record<string, { color: string; bold: boolean; italic: boolean }> = {};
+                      for (const st of activeStudents) {
+                        next[st.id] = {
+                          color: bulkNoteColor,
+                          bold: bulkNoteBold,
+                          italic: bulkNoteItalic,
+                        };
+                      }
+                      setNoteStyleDrafts(next);
+                    }}
+                    className="px-3 py-1 rounded-lg bg-[#0f4624] hover:bg-[#0b351b] text-white text-xs font-semibold"
+                  >
+                    Terapkan ke Semua
+                  </button>
+                </div>
+              </div>
+
+              <div className="divide-y divide-slate-100">
+                {activeStudents.map((st, idx) => {
+                  const stStyle = noteStyleDrafts[st.id] ?? {
+                    color: '#1e293b',
+                    bold: false,
+                    italic: false,
+                  };
+                  return (
+                    <div key={st.id} className="p-4 flex flex-col md:flex-row md:items-start gap-3">
+                      <div className="md:w-64 shrink-0">
+                        <p className="text-xs text-slate-500 font-mono">
+                          #{idx + 1} • {st.nis}
+                        </p>
+                        <p className="font-bold text-slate-900 text-sm flex flex-wrap items-center gap-1.5">
+                          <span>{st.full_name}</span>
+                          {showUncollectedCardLabel && !examCardTakenByStudentId.get(st.id) && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                              Belum Ambil Kartu
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {['#1e293b', '#0f4624', '#1d4ed8', '#dc2626', '#b45309'].map((hex) => (
+                            <button
+                              key={hex}
+                              type="button"
+                              onClick={() =>
+                                setNoteStyleDrafts((prev) => ({
+                                  ...prev,
+                                  [st.id]: { ...stStyle, color: hex },
+                                }))
+                              }
+                              style={{ backgroundColor: hex }}
+                              className={`w-4 h-4 rounded-full border cursor-pointer ${
+                                stStyle.color === hex ? 'border-slate-900 scale-110' : 'border-white shadow-2xs'
+                              }`}
+                              title={`Warna ${hex}`}
+                            />
+                          ))}
+                          <input
+                            type="color"
+                            value={stStyle.color}
+                            onChange={(e) =>
+                              setNoteStyleDrafts((prev) => ({
+                                ...prev,
+                                [st.id]: { ...stStyle, color: e.target.value },
+                              }))
+                            }
+                            title="Pilih warna font"
+                            className="w-5 h-5 rounded border border-slate-300 bg-white cursor-pointer p-0"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setNoteStyleDrafts((prev) => ({
+                                ...prev,
+                                [st.id]: { ...stStyle, bold: !stStyle.bold },
+                              }))
+                            }
+                            className={`px-2 py-0.5 rounded border text-xs font-bold ${
+                              stStyle.bold
+                                ? 'bg-whi-primary text-white border-whi-primary'
+                                : 'bg-white text-slate-600 border-slate-300'
+                            }`}
+                            title="Tebal (Bold)"
+                          >
+                            B
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setNoteStyleDrafts((prev) => ({
+                                ...prev,
+                                [st.id]: { ...stStyle, italic: !stStyle.italic },
+                              }))
+                            }
+                            className={`px-2 py-0.5 rounded border text-xs italic font-semibold ${
+                              stStyle.italic
+                                ? 'bg-whi-primary text-white border-whi-primary'
+                                : 'bg-white text-slate-600 border-slate-300'
+                            }`}
+                            title="Miring (Italic)"
+                          >
+                            I
+                          </button>
+                        </div>
+                        <textarea
+                          rows={2}
+                          value={noteDrafts[st.id] ?? ''}
+                          onChange={(e) =>
+                            setNoteDrafts((prev) => ({ ...prev, [st.id]: e.target.value }))
+                          }
+                          style={{
+                            color: stStyle.color,
+                            fontWeight: stStyle.bold ? '700' : '400',
+                            fontStyle: stStyle.italic ? 'italic' : 'normal',
+                          }}
+                          placeholder="Tulis catatan pembinaan, motivasi, dan evaluasi sikap/belajar santri..."
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

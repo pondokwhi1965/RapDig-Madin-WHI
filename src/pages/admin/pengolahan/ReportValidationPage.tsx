@@ -97,6 +97,9 @@ export const ReportValidationPage: React.FC = () => {
         target_attendance_alpa: existing?.target_attendance_alpa ?? 0,
         target_discipline_note: existing?.target_discipline_note ?? null,
         homeroom_note: existing?.homeroom_note ?? null,
+        homeroom_note_color: existing?.homeroom_note_color ?? null,
+        homeroom_note_bold: existing?.homeroom_note_bold ?? false,
+        homeroom_note_italic: existing?.homeroom_note_italic ?? false,
         promotion_decision: existing?.promotion_decision ?? null,
         release_status_code: existing?.release_status_code ?? 'TERBIT',
         wa_sent_at: existing?.wa_sent_at ?? null,
@@ -143,6 +146,9 @@ export const ReportValidationPage: React.FC = () => {
         target_attendance_alpa: ev.record?.target_attendance_alpa ?? 0,
         target_discipline_note: ev.record?.target_discipline_note ?? null,
         homeroom_note: ev.record?.homeroom_note ?? null,
+        homeroom_note_color: ev.record?.homeroom_note_color ?? null,
+        homeroom_note_bold: ev.record?.homeroom_note_bold ?? false,
+        homeroom_note_italic: ev.record?.homeroom_note_italic ?? false,
         promotion_decision: ev.record?.promotion_decision ?? null,
         release_status_code: ev.record?.release_status_code ?? 'TERBIT',
         wa_sent_at: ev.record?.wa_sent_at ?? null,
@@ -177,7 +183,7 @@ export const ReportValidationPage: React.FC = () => {
             <span>Validasi Data & Kelayakan Rapor</span>
           </h1>
           <p className="text-sm text-slate-500">
-            Pemeriksaan kelengkapan nilai mapel, Aspek Target, Catatan Wali Kelas
+            Pemeriksaan kelengkapan nilai mapel, Aspek Target, Catatan
             {activePeriod?.semester === '2' ? ', serta Keputusan Kenaikan/Kelulusan (Smt 2)' : ''}.
           </p>
         </div>

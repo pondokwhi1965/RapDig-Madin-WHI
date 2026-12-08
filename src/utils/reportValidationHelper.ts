@@ -64,7 +64,7 @@ export function evaluateStudentReportCompleteness(
     missingReasons.push('Aspek Nilai Target belum diisi');
   }
   if (!hasHomeroomNote) {
-    missingReasons.push('Catatan Wali Kelas kosong');
+    missingReasons.push('Catatan kosong');
   }
   if (needsPromotionDecision && !hasPromotionDecision) {
     missingReasons.push('Keputusan Kenaikan/Kelulusan (Smt 2) belum diisi');

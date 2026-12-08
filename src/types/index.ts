@@ -205,6 +205,9 @@ export interface StudentReportRecord extends BaseTimestamps {
   target_discipline_note: string | null;
   custom_target_values?: Record<string, string>;
   homeroom_note: string | null;
+  homeroom_note_color?: string | null;
+  homeroom_note_bold?: boolean;
+  homeroom_note_italic?: boolean;
   promotion_decision: string | null;
   is_validated: boolean;
   exam_card_taken?: boolean;

@@ -185,6 +185,12 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
   const [visSelectedCompCodes, setVisSelectedCompCodes] = useState<string[]>([]);
   const [visSelectedStudentIds, setVisSelectedStudentIds] = useState<string[]>([]);
   const [visStudentSearch, setVisStudentSearch] = useState('');
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => void | Promise<void>;
+  } | null>(null);
   const {
     sortKey: gradeSortKey,
     sortDir: gradeSortDir,
@@ -1005,7 +1011,18 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                 <button
                   type="button"
                   disabled={saving || cutOffLocked}
-                  onClick={handleSaveSubjectGrades}
+                  onClick={() => {
+                    const subLabel = selectedSubject ? formatSubjectDisplayName(selectedSubject) : 'ini';
+                    const isRequest = isGradeLocked && role === 'ADMIN_CLASS';
+                    setConfirmDialog({
+                      title: isRequest ? 'Konfirmasi Ajukan Perubahan Nilai' : 'Konfirmasi Simpan Nilai',
+                      message: isRequest
+                        ? `Nilai mapel "${subLabel}" sedang dikunci. Kirim pengajuan perubahan nilai untuk kelas ${currentClass.name}?`
+                        : `Simpan nilai mapel "${subLabel}" untuk ${activeStudents.length} santri kelas ${currentClass.name}?`,
+                      confirmLabel: isRequest ? 'Ya, Ajukan Perubahan' : 'Ya, Simpan Nilai',
+                      onConfirm: handleSaveSubjectGrades,
+                    });
+                  }}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold shadow-sm transition-all duration-200 disabled:opacity-60"
                 >
                   <Check className="w-4 h-4" />
@@ -1039,9 +1056,22 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                 type="button"
                 disabled={saving || cutOffLocked || (activeTab === 'decision' && !isSemester2)}
                 onClick={() => {
-                  if (activeTab === 'targets') void handleSaveTargets();
-                  else if (activeTab === 'homeroom') void handleSaveHomeroomNotes();
-                  else if (activeTab === 'decision') void handleSaveDecisions();
+                  const tabLabel =
+                    activeTab === 'targets'
+                      ? 'Aspek Target'
+                      : activeTab === 'homeroom'
+                        ? 'Catatan Wali Kelas'
+                        : 'Keputusan Kenaikan / Kelulusan';
+                  setConfirmDialog({
+                    title: `Konfirmasi Simpan ${tabLabel}`,
+                    message: `Simpan perubahan ${tabLabel} untuk ${activeStudents.length} santri kelas ${currentClass.name}?`,
+                    confirmLabel: 'Ya, Simpan',
+                    onConfirm: () => {
+                      if (activeTab === 'targets') return handleSaveTargets();
+                      if (activeTab === 'homeroom') return handleSaveHomeroomNotes();
+                      return handleSaveDecisions();
+                    },
+                  });
                 }}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold shadow-sm transition-all duration-200 disabled:opacity-60"
               >
@@ -1534,7 +1564,15 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                             saving ||
                             gradeImportPreview.rows.filter((r) => r.validToImport).length === 0
                           }
-                          onClick={handleCommitGradeImport}
+                          onClick={() => {
+                            const validCount = gradeImportPreview.rows.filter((r) => r.validToImport).length;
+                            setConfirmDialog({
+                              title: 'Konfirmasi Simpan Impor Nilai',
+                              message: `Simpan hasil impor nilai Excel untuk ${validCount} santri yang valid?`,
+                              confirmLabel: 'Ya, Simpan Hasil Impor',
+                              onConfirm: handleCommitGradeImport,
+                            });
+                          }}
                           className="px-4 py-2 rounded-lg bg-whi-primary text-white text-sm font-semibold disabled:opacity-50"
                         >
                           {saving ? 'Menyimpan...' : 'Simpan Hasil Impor Nilai'}
@@ -1582,7 +1620,20 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                         />
                         <button
                           type="button"
-                          onClick={handleApplyAllForExam}
+                          onClick={() => {
+                            const compLabel =
+                              activeComponents.find((c) => c.code === bulkExamCode)?.label ?? bulkExamCode;
+                            const valText =
+                              bulkExamScore.trim() === ''
+                                ? 'kosong (reset)'
+                                : `"${bulkExamScore.trim()}"`;
+                            setConfirmDialog({
+                              title: 'Konfirmasi Set Semua Nilai',
+                              message: `Terapkan nilai ${compLabel} menjadi ${valText} untuk semua (${activeStudents.length}) santri?`,
+                              confirmLabel: 'Ya, Terapkan',
+                              onConfirm: handleApplyAllForExam,
+                            });
+                          }}
                           title="Kosongkan angka lalu klik Set Semua untuk mereset kolom ujian tersebut"
                           className="px-3 py-1.5 rounded-lg bg-[#0f4624] hover:bg-[#0b351b] text-white text-xs font-semibold"
                         >
@@ -2530,6 +2581,37 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
               className="px-4 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold disabled:opacity-50"
             >
               Terapkan ke Tabel Nilai
+            </button>
+          </div>
+        </div>
+      </EcoModal>
+      {/* Modal Konfirmasi Set / Simpan */}
+      <EcoModal
+        open={Boolean(confirmDialog)}
+        onClose={() => setConfirmDialog(null)}
+        title={confirmDialog?.title ?? 'Konfirmasi'}
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-700">{confirmDialog?.message}</p>
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setConfirmDialog(null)}
+              className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const fn = confirmDialog?.onConfirm;
+                setConfirmDialog(null);
+                if (fn) void fn();
+              }}
+              className="px-4 py-2 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs font-semibold"
+            >
+              {confirmDialog?.confirmLabel ?? 'Ya, Lanjutkan'}
             </button>
           </div>
         </div>

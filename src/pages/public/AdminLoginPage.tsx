@@ -201,8 +201,7 @@ export const AdminLoginPage: React.FC = () => {
       const securityCapture = requireSecurityCapture ? await captureLoginSecurityData() : null;
       if (
         requireSecurityCapture &&
-        !securityCapture?.location &&
-        !securityCapture?.photoDataUrl
+        (!securityCapture?.location || !securityCapture?.photoDataUrl)
       ) {
         setSecurityBlockReason(
           `${securityCapture?.locationNote ?? 'Lokasi tidak tersedia'} • ${
@@ -444,7 +443,7 @@ export const AdminLoginPage: React.FC = () => {
               Perangkat mendeteksi hal yang aneh, apakah ini Anda?
             </p>
             <p className="text-xs text-amber-900 leading-relaxed">
-              Ini demi keamanan data. Anda wajib mengaktifkan izin <strong>Lokasi</strong> atau{' '}
+              Ini demi keamanan data. Anda wajib mengaktifkan izin <strong>Lokasi</strong> dan{' '}
               <strong>Kamera</strong> pada browser agar dapat masuk ke Panel Admin.
             </p>
             {securityBlockReason && (

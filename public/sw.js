@@ -1,5 +1,5 @@
-const CACHE_NAME = 'rapdig-whi-cache-v6';
-const APP_SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg'];
+const CACHE_NAME = 'rapdig-whi-cache-v7';
+const APP_SHELL_URLS = ['/manifest.webmanifest', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -26,32 +26,42 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first untuk navigasi halaman agar selalu mendapat pembaruan terbaru
+  // Selalu ambil HTML navigasi terbaru dari jaringan (jangan sajikan index.html lama yang hash asetnya sudah berubah)
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/', copy)).catch(() => undefined);
-          return res;
-        })
-        .catch(() => caches.match('/') || caches.match('/index.html'))
+      fetch(request, { cache: 'no-store' }).catch(
+        () => caches.match('/') || caches.match('/index.html')
+      )
     );
     return;
   }
 
-  // Cache-first untuk aset statis
+  // Untuk aset statis (/assets/*, gambar), jangan pernah cache respons text/html (SPA fallback)
   event.respondWith(
-    caches.match(request).then(
-      (cached) =>
-        cached ||
-        fetch(request).then((res) => {
-          if (res.ok && (url.pathname.startsWith('/assets/') || url.pathname.endsWith('.png') || url.pathname.endsWith('.svg'))) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => undefined);
-          }
-          return res;
-        })
-    )
+    caches.match(request).then((cached) => {
+      if (cached) {
+        const cachedType = cached.headers.get('content-type') || '';
+        if (url.pathname.startsWith('/assets/') && cachedType.includes('text/html')) {
+          caches.open(CACHE_NAME).then((cache) => cache.delete(request)).catch(() => undefined);
+        } else {
+          return cached;
+        }
+      }
+      return fetch(request).then((res) => {
+        const contentType = res.headers.get('content-type') || '';
+        const isHtmlFallback = contentType.includes('text/html');
+        if (
+          res.ok &&
+          !isHtmlFallback &&
+          (url.pathname.startsWith('/assets/') ||
+            url.pathname.endsWith('.png') ||
+            url.pathname.endsWith('.svg'))
+        ) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => undefined);
+        }
+        return res;
+      });
+    })
   );
 });

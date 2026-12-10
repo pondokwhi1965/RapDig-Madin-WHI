@@ -348,7 +348,14 @@ export class CloudRepository implements IDataRepository {
       }
     }
 
-    if (!seedMeta?.seeded) {
+    const isBrandNewDb =
+      !seedMeta?.seeded &&
+      users.length === 0 &&
+      appSettings.length === 0 &&
+      layoutSettings.length === 0 &&
+      examSettings.length === 0;
+
+    if (isBrandNewDb) {
       if (institutions.length === 0) {
         const inst: Institution = {
           id: 'inst-whi-default',
@@ -918,6 +925,16 @@ export class CloudRepository implements IDataRepository {
     if (ops.length > 0) {
       await this.commitOperations(ops);
     }
+    const seedMetaRef = doc(this.db, 'rapdig_meta', 'seed_state');
+    const now = new Date().toISOString();
+    await withQuotaGuard(() =>
+      setDoc(seedMetaRef, {
+        seeded: true,
+        katabah_migrated: true,
+        seeded_at: now,
+        updated_at: now,
+      })
+    );
   }
 
   async exportAllSnapshot(): Promise<string> {
@@ -958,6 +975,16 @@ export class CloudRepository implements IDataRepository {
     if (ops.length > 0) {
       await this.commitOperations(ops);
     }
+    const seedMetaRef = doc(this.db, 'rapdig_meta', 'seed_state');
+    const now = new Date().toISOString();
+    await withQuotaGuard(() =>
+      setDoc(seedMetaRef, {
+        seeded: true,
+        katabah_migrated: true,
+        seeded_at: now,
+        updated_at: now,
+      })
+    );
   }
 
   async formatGradesOnly(): Promise<void> {

@@ -24,6 +24,7 @@ import { ecoAlert, ecoConfirm } from '../../../components/shared/EcoDialog';
 import { BulkDeleteProgressModal } from '../../../components/shared/BulkDeleteProgressModal';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
+import { DEFAULT_SUBJECTS } from '../../../constants/initialSubjects';
 import { hasFilledSubjectGrade } from '../../../utils/gradeCalculator';
 import type { Subject } from '../../../types';
 import {
@@ -105,59 +106,67 @@ export const SubjectMasterPage: React.FC = () => {
       .replace(/\s+/g, ' ')
       .toUpperCase()}`;
 
-  const duplicateSubjectIds = useMemo(() => {
-    const seen = new Set<string>();
-    const dupIds: string[] = [];
-    const sorted = [...subjects].sort((a, b) =>
-      (a.created_at ?? '').localeCompare(b.created_at ?? '')
-    );
-    for (const s of sorted) {
-      const key = normalizeSubjectKey(s.class_id, s.subject_name, s.kitab_name);
-      if (seen.has(key)) {
-        dupIds.push(s.id);
-      } else {
-        seen.add(key);
-      }
-    }
-    return dupIds;
-  }, [subjects]);
+  const seedSubjectIdsSet = useMemo(
+    () => new Set(DEFAULT_SUBJECTS.map((d) => d.id)),
+    []
+  );
 
-  const handleCleanupDuplicates = async () => {
-    if (duplicateSubjectIds.length === 0) return;
+  const seedSubjects = useMemo(
+    () => subjects.filter((s) => seedSubjectIdsSet.has(s.id)),
+    [subjects, seedSubjectIdsSet]
+  );
+
+  const handleDeleteSeedSubjects = async () => {
+    if (seedSubjects.length === 0) return;
+    setFeedback(null);
+    setErrorMsg(null);
+    const deletableSeeds = seedSubjects.filter(
+      (s) => !subjectGrades.some((g) => g.subject_id === s.id && hasFilledSubjectGrade(g))
+    );
+    if (deletableSeeds.length === 0) {
+      const msg =
+        'Semua mata pelajaran bawaan seed yang tersisa masih memiliki nilai yang terisi. Kosongkan nilainya terlebih dahulu hingga "-" sebelum menghapus.';
+      setErrorMsg(msg);
+      await ecoAlert({
+        title: 'Tidak Dapat Menghapus Mapel Seed',
+        message: msg,
+        variant: 'warning',
+      });
+      return;
+    }
     if (
       !(await ecoConfirm({
-        title: 'Hapus Mapel Dobel',
-        message: `Ditemukan ${duplicateSubjectIds.length} mata pelajaran dobel (kelas, mapel, & kitab sama). Hapus data dobel tersebut dan pertahankan 1 data asli?`,
-        confirmLabel: 'Ya, Hapus Dobel',
+        title: 'Hapus Mapel Bawaan Seed',
+        message: `Ditemukan ${seedSubjects.length} mata pelajaran bawaan seed (${deletableSeeds.length} siap dihapus, ${seedSubjects.length - deletableSeeds.length} masih memiliki nilai). Hapus mapel bawaan seed yang belum bernilai?`,
+        confirmLabel: 'Ya, Hapus Mapel Seed',
       }))
     ) {
       return;
     }
     setBulkBusy(true);
-    setFeedback(null);
-    setErrorMsg(null);
     let removedCount = 0;
-    const blockedCount = { count: 0 };
-    let lastBlockedMsg = '';
+    let blockedCount = 0;
     try {
-      for (const id of duplicateSubjectIds) {
+      for (const s of deletableSeeds) {
         try {
-          await dataRepository.delete('subjects', id);
+          await dataRepository.delete('subjects', s.id);
           removedCount += 1;
-        } catch (err) {
-          blockedCount.count += 1;
-          lastBlockedMsg = err instanceof Error ? err.message : 'Mapel masih memiliki nilai.';
+        } catch {
+          blockedCount += 1;
         }
       }
       if (removedCount > 0) {
         await dataRepository.logActivity(
-          'CLEANUP_DUPLICATE_SUBJECTS',
-          `Membersihkan ${removedCount} mata pelajaran dobel.`
+          'CLEANUP_SEED_SUBJECTS',
+          `Menghapus ${removedCount} mata pelajaran bawaan seed.`
         );
-        setFeedback(`${removedCount} mata pelajaran dobel berhasil dihapus.`);
+        setFeedback(`${removedCount} mata pelajaran bawaan seed berhasil dihapus.`);
       }
-      if (blockedCount.count > 0) {
-        setErrorMsg(`${blockedCount.count} mapel dobel tidak dapat dihapus: ${lastBlockedMsg}`);
+      const totalBlocked = seedSubjects.length - deletableSeeds.length + blockedCount;
+      if (totalBlocked > 0) {
+        setErrorMsg(
+          `${totalBlocked} mapel seed tidak dapat dihapus karena masih memiliki nilai yang terisi.`
+        );
       }
       await refresh();
     } finally {
@@ -506,15 +515,15 @@ export const SubjectMasterPage: React.FC = () => {
             <span>Import / Ekspor</span>
           </button>
 
-          {isSuperAdmin && duplicateSubjectIds.length > 0 && (
+          {isSuperAdmin && seedSubjects.length > 0 && (
             <button
               type="button"
               disabled={bulkBusy}
-              onClick={() => void handleCleanupDuplicates()}
+              onClick={() => void handleDeleteSeedSubjects()}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs sm:text-sm font-semibold shadow-2xs disabled:opacity-50"
             >
               <Trash2 className="w-4 h-4" />
-              <span>Hapus Mapel Dobel ({duplicateSubjectIds.length})</span>
+              <span>Hapus Mapel Seed ({seedSubjects.length})</span>
             </button>
           )}
 

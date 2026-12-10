@@ -870,7 +870,7 @@ export const ExamCardPage: React.FC = () => {
                           {st.gender}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 text-xs text-slate-600">
+                      <td className="py-2.5 px-3 text-xs text-slate-600 whitespace-nowrap">
                         {classNameMap.get(st.class_id) ?? '—'}
                       </td>
                       <td className="py-2 px-3">

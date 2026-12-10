@@ -16,6 +16,7 @@ import {
 import { firebaseApp } from '../lib/firebase';
 import { withQuotaGuard } from '../utils/dbQuotaHelper';
 import type {
+  AcademicPeriod,
   ActivityLog,
   BackupCategory,
   ClassRoom,
@@ -29,6 +30,7 @@ import type {
   User,
 } from '../types';
 import { generateUuid, hashPassword } from '../utils/crypto';
+import { hasFilledSubjectGrade } from '../utils/gradeCalculator';
 import { canUserAccessClass } from '../utils/roleHelper';
 import type { IDataRepository, ListFilter } from './IDataRepository';
 
@@ -489,17 +491,30 @@ export class CloudRepository implements IDataRepository {
     const ops: BatchOp[] = [];
 
     if (entity === 'classes') {
-      const [studentsSnap, subjectsSnap, homeroomsSnap] = await withQuotaGuard(() =>
+      const [studentsSnap, subjectsSnap, homeroomsSnap, classGradesSnap] = await withQuotaGuard(() =>
         Promise.all([
           getDocs(query(collection(this.db, this.colName('students')), where('class_id', '==', id))),
           getDocs(query(collection(this.db, this.colName('subjects')), where('class_id', '==', id))),
           getDocs(
             query(collection(this.db, this.colName('homeroom_teachers')), where('class_id', '==', id))
           ),
+          getDocs(
+            query(collection(this.db, this.colName('subject_grades')), where('class_id', '==', id))
+          ),
         ])
       );
       if (!studentsSnap.empty) {
         throw new Error('Kelas masih memiliki santri. Pindahkan atau hapus santri terlebih dahulu.');
+      }
+      const classSubjectIds = new Set(subjectsSnap.docs.map((s) => s.id));
+      for (const gDoc of classGradesSnap.docs) {
+        const gradeData = gDoc.data() as unknown as SubjectGrade;
+        if (classSubjectIds.has(gradeData.subject_id) && hasFilledSubjectGrade(gradeData)) {
+          throw new Error(
+            'Kelas masih memiliki mata pelajaran yang sudah terisi nilai. Kosongkan nilai mapel pada kelas ini terlebih dahulu sebelum menghapus kelas.'
+          );
+        }
+        ops.push({ type: 'delete', entity: 'subject_grades', id: gDoc.id });
       }
       for (const s of subjectsSnap.docs) {
         ops.push({ type: 'delete', entity: 'subjects', id: s.id });
@@ -538,7 +553,49 @@ export class CloudRepository implements IDataRepository {
         )
       );
       for (const g of gradesSnap.docs) {
+        const gradeData = g.data() as unknown as SubjectGrade;
+        if (hasFilledSubjectGrade(gradeData)) {
+          throw new Error(
+            'Mata pelajaran ini masih memiliki nilai yang terisi. Hapus atau kosongkan nilainya terlebih dahulu hingga kosong ("-") sebelum menghapus mata pelajaran.'
+          );
+        }
         ops.push({ type: 'delete', entity: 'subject_grades', id: g.id });
+      }
+    }
+
+    if (entity === 'academic_periods') {
+      if ((existing as AcademicPeriod).is_active) {
+        throw new Error('Periode yang sedang aktif tidak dapat dihapus.');
+      }
+      const [gradesSnap, recordsSnap, examsSnap] = await withQuotaGuard(() =>
+        Promise.all([
+          getDocs(
+            query(collection(this.db, this.colName('subject_grades')), where('period_id', '==', id))
+          ),
+          getDocs(
+            query(
+              collection(this.db, this.colName('student_report_records')),
+              where('period_id', '==', id)
+            )
+          ),
+          getDocs(
+            query(collection(this.db, this.colName('exam_settings')), where('period_id', '==', id))
+          ),
+        ])
+      );
+      const hasFilledGrades = gradesSnap.docs.some((g) =>
+        hasFilledSubjectGrade(g.data() as unknown as SubjectGrade)
+      );
+      if (hasFilledGrades || !recordsSnap.empty) {
+        throw new Error(
+          'Periode ini masih memiliki data nilai atau catatan rapor. Kosongkan atau arsipkan terlebih dahulu sebelum menghapus periode.'
+        );
+      }
+      for (const g of gradesSnap.docs) {
+        ops.push({ type: 'delete', entity: 'subject_grades', id: g.id });
+      }
+      for (const es of examsSnap.docs) {
+        ops.push({ type: 'delete', entity: 'exam_settings', id: es.id });
       }
     }
 

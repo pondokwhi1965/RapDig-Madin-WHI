@@ -192,6 +192,10 @@ export const ClassMasterPage: React.FC = () => {
 
   const handleDelete = async (c: ClassRoom) => {
     setError(null);
+    if (students.some((s) => s.class_id === c.id)) {
+      setError(`Kelas "${c.name}" masih memiliki santri. Pindahkan atau hapus santri terlebih dahulu.`);
+      return;
+    }
     if (!window.confirm(`Hapus kelas "${c.name}"?`)) return;
     try {
       await dataRepository.delete('classes', c.id);

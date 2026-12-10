@@ -46,6 +46,7 @@ export const SubjectMasterPage: React.FC = () => {
   const [sortOrder, setSortOrder] = useState(1);
   const [isActive, setIsActive] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Bulk checklist state
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -127,15 +128,31 @@ export const SubjectMasterPage: React.FC = () => {
       return;
     }
     setBulkBusy(true);
+    setFeedback(null);
+    setErrorMsg(null);
+    let removedCount = 0;
+    const blockedCount = { count: 0 };
+    let lastBlockedMsg = '';
     try {
       for (const id of duplicateSubjectIds) {
-        await dataRepository.delete('subjects', id);
+        try {
+          await dataRepository.delete('subjects', id);
+          removedCount += 1;
+        } catch (err) {
+          blockedCount.count += 1;
+          lastBlockedMsg = err instanceof Error ? err.message : 'Mapel masih memiliki nilai.';
+        }
       }
-      await dataRepository.logActivity(
-        'CLEANUP_DUPLICATE_SUBJECTS',
-        `Membersihkan ${duplicateSubjectIds.length} mata pelajaran dobel.`
-      );
-      setFeedback(`${duplicateSubjectIds.length} mata pelajaran dobel berhasil dihapus.`);
+      if (removedCount > 0) {
+        await dataRepository.logActivity(
+          'CLEANUP_DUPLICATE_SUBJECTS',
+          `Membersihkan ${removedCount} mata pelajaran dobel.`
+        );
+        setFeedback(`${removedCount} mata pelajaran dobel berhasil dihapus.`);
+      }
+      if (blockedCount.count > 0) {
+        setErrorMsg(`${blockedCount.count} mapel dobel tidak dapat dihapus: ${lastBlockedMsg}`);
+      }
       await refresh();
     } finally {
       setBulkBusy(false);
@@ -188,11 +205,23 @@ export const SubjectMasterPage: React.FC = () => {
   };
 
   const handleDelete = async (s: Subject) => {
+    setFeedback(null);
+    setErrorMsg(null);
     if (!window.confirm(`Hapus mapel "${s.subject_name}"?`)) return;
-    await dataRepository.delete('subjects', s.id);
-    await dataRepository.logActivity('DELETE_SUBJECT', `Menghapus mapel ${s.subject_name}.`);
-    setSelectedIds((prev) => prev.filter((id) => id !== s.id));
-    await refresh();
+    try {
+      await dataRepository.delete('subjects', s.id);
+      await dataRepository.logActivity('DELETE_SUBJECT', `Menghapus mapel ${s.subject_name}.`);
+      setSelectedIds((prev) => prev.filter((id) => id !== s.id));
+      setFeedback(`Mapel "${s.subject_name}" berhasil dihapus.`);
+      await refresh();
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Mata pelajaran tidak dapat dihapus karena masih memiliki nilai.';
+      setErrorMsg(msg);
+      window.alert(msg);
+    }
   };
 
   const classMap = new Map(classes.map((c) => [c.id, c.name]));
@@ -311,9 +340,11 @@ export const SubjectMasterPage: React.FC = () => {
 
   const handleBulkDelete = async () => {
     if (selectedInFilter.length === 0) return;
+    setFeedback(null);
+    setErrorMsg(null);
     if (
       !window.confirm(
-        `Hapus ${selectedInFilter.length} mata pelajaran terpilih? Nilai ujian terkait juga akan terhapus.`
+        `Hapus ${selectedInFilter.length} mata pelajaran terpilih? (Mapel yang masih memiliki nilai tidak akan dihapus.)`
       )
     ) {
       return;
@@ -328,17 +359,23 @@ export const SubjectMasterPage: React.FC = () => {
       cancelling: false,
     });
     let deletedCount = 0;
+    const blockedNames: string[] = [];
     try {
       for (let i = 0; i < selectedInFilter.length; i += 1) {
         if (cancelBulkDeleteRef.current) break;
         const s = selectedInFilter[i];
+        const label = s.kitab_name ? `${s.subject_name} - ${s.kitab_name}` : s.subject_name;
         setDeleteProgress((prev) => ({
           ...prev,
           current: i,
-          currentLabel: s.kitab_name ? `${s.subject_name} - ${s.kitab_name}` : s.subject_name,
+          currentLabel: label,
         }));
-        await dataRepository.delete('subjects', s.id);
-        deletedCount += 1;
+        try {
+          await dataRepository.delete('subjects', s.id);
+          deletedCount += 1;
+        } catch {
+          blockedNames.push(label);
+        }
         setDeleteProgress((prev) => ({ ...prev, current: i + 1 }));
       }
       if (deletedCount > 0) {
@@ -349,11 +386,18 @@ export const SubjectMasterPage: React.FC = () => {
             : `Menghapus ${deletedCount} mapel secara massal.`
         );
       }
-      setFeedback(
-        cancelBulkDeleteRef.current
-          ? `Penghapusan dibatalkan (${deletedCount} mapel sempat terhapus).`
-          : `${deletedCount} mapel berhasil dihapus.`
-      );
+      if (deletedCount > 0 || cancelBulkDeleteRef.current) {
+        setFeedback(
+          cancelBulkDeleteRef.current
+            ? `Penghapusan dibatalkan (${deletedCount} mapel sempat terhapus).`
+            : `${deletedCount} mapel berhasil dihapus.`
+        );
+      }
+      if (blockedNames.length > 0) {
+        setErrorMsg(
+          `${blockedNames.length} mapel tidak dapat dihapus karena masih memiliki nilai (${blockedNames.slice(0, 3).join(', ')}${blockedNames.length > 3 ? ', ...' : ''}). Kosongkan nilainya terlebih dahulu hingga "-".`
+        );
+      }
       setSelectedIds([]);
       await refresh();
     } finally {
@@ -610,6 +654,12 @@ export const SubjectMasterPage: React.FC = () => {
                 </div>
               )}
       </EcoModal>
+
+      {errorMsg && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-medium animate-scale-in">
+          {errorMsg}
+        </div>
+      )}
 
       {feedback && (
         <div className="p-3.5 rounded-xl bg-[#e4f7d3] border border-[#d5e8d8] text-[#0f4624] text-sm font-medium animate-scale-in">

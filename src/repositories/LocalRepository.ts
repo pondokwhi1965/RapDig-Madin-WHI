@@ -6,6 +6,7 @@ import {
   IDB_STORE_NAME,
 } from '../constants';
 import type {
+  AcademicPeriod,
   ActivityLog,
   BackupCategory,
   ClassRoom,
@@ -19,6 +20,7 @@ import type {
   User,
 } from '../types';
 import { generateUuid, hashPassword } from '../utils/crypto';
+import { hasFilledSubjectGrade } from '../utils/gradeCalculator';
 import { canUserAccessClass } from '../utils/roleHelper';
 import type { IDataRepository, ListFilter } from './IDataRepository';
 
@@ -502,16 +504,29 @@ export class LocalRepository implements IDataRepository {
       if (cid) this.assertCanAccessClass(db, cid);
     }
 
-    // Cascade sesuai DDL Blueprint §4.1
+    // Integritas referensial: cegah hapus jika data terikat masih terisi
     if (entity === 'classes') {
-      db.data.subjects = db.data.subjects.filter((s) => s.class_id !== id);
-      db.data.homeroom_teachers = db.data.homeroom_teachers.filter((h) => h.class_id !== id);
-      const studentIdsInClass = new Set(
-        db.data.students.filter((st) => st.class_id === id).map((st) => st.id)
-      );
-      if (studentIdsInClass.size > 0) {
+      const hasStudents = db.data.students.some((st) => st.class_id === id);
+      if (hasStudents) {
         throw new Error('Kelas masih memiliki santri. Pindahkan atau hapus santri terlebih dahulu.');
       }
+      const classSubjectIds = new Set(
+        db.data.subjects.filter((s) => s.class_id === id).map((s) => s.id)
+      );
+      if (
+        db.data.subject_grades.some(
+          (g) => classSubjectIds.has(g.subject_id) && hasFilledSubjectGrade(g)
+        )
+      ) {
+        throw new Error(
+          'Kelas masih memiliki mata pelajaran yang sudah terisi nilai. Kosongkan nilai mapel pada kelas ini terlebih dahulu sebelum menghapus kelas.'
+        );
+      }
+      db.data.subject_grades = db.data.subject_grades.filter(
+        (g) => !classSubjectIds.has(g.subject_id)
+      );
+      db.data.subjects = db.data.subjects.filter((s) => s.class_id !== id);
+      db.data.homeroom_teachers = db.data.homeroom_teachers.filter((h) => h.class_id !== id);
     }
 
     if (entity === 'students') {
@@ -522,7 +537,32 @@ export class LocalRepository implements IDataRepository {
     }
 
     if (entity === 'subjects') {
+      const hasFilledGrades = db.data.subject_grades.some(
+        (g) => g.subject_id === id && hasFilledSubjectGrade(g)
+      );
+      if (hasFilledGrades) {
+        throw new Error(
+          'Mata pelajaran ini masih memiliki nilai yang terisi. Hapus atau kosongkan nilainya terlebih dahulu hingga kosong ("-") sebelum menghapus mata pelajaran.'
+        );
+      }
       db.data.subject_grades = db.data.subject_grades.filter((g) => g.subject_id !== id);
+    }
+
+    if (entity === 'academic_periods') {
+      if ((existing as AcademicPeriod).is_active) {
+        throw new Error('Periode yang sedang aktif tidak dapat dihapus.');
+      }
+      const hasFilledGrades = db.data.subject_grades.some(
+        (g) => g.period_id === id && hasFilledSubjectGrade(g)
+      );
+      const hasReportRecords = db.data.student_report_records.some((r) => r.period_id === id);
+      if (hasFilledGrades || hasReportRecords) {
+        throw new Error(
+          'Periode ini masih memiliki data nilai atau catatan rapor. Kosongkan atau arsipkan terlebih dahulu sebelum menghapus periode.'
+        );
+      }
+      db.data.subject_grades = db.data.subject_grades.filter((g) => g.period_id !== id);
+      db.data.exam_settings = db.data.exam_settings.filter((e) => e.period_id !== id);
     }
 
     (db.data as Record<EntityName, unknown[]>)[entity] = db.data[entity].filter(

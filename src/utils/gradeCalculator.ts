@@ -23,6 +23,15 @@ export function formatSubjectDisplayName(
     : subject.subject_name;
 }
 
+export function hasFilledSubjectGrade(
+  grade: Pick<SubjectGrade, 'component_scores' | 'final_score'>
+): boolean {
+  if (grade.final_score !== null && grade.final_score !== undefined) return true;
+  return Object.values(grade.component_scores ?? {}).some(
+    (v) => v !== null && v !== undefined
+  );
+}
+
 export interface CalculateFinalScoreOptions {
   hiddenComponents?: Record<string, boolean>;
   hiddenCalculation?: 'INCLUDE' | 'EXCLUDE' | 'ZERO';

@@ -130,14 +130,19 @@ export const AcademicPeriodPage: React.FC = () => {
   };
 
   const handleDelete = async (p: AcademicPeriod) => {
+    setError(null);
     if (p.is_active) {
       setError('Periode yang sedang aktif tidak dapat dihapus.');
       return;
     }
     if (!window.confirm(`Hapus periode TP ${p.academic_year} Semester ${p.semester}?`)) return;
-    await dataRepository.delete('academic_periods', p.id);
-    await dataRepository.logActivity('DELETE_PERIOD', `Menghapus TP ${p.academic_year} Smt ${p.semester}.`);
-    await refresh();
+    try {
+      await dataRepository.delete('academic_periods', p.id);
+      await dataRepository.logActivity('DELETE_PERIOD', `Menghapus TP ${p.academic_year} Smt ${p.semester}.`);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus periode.');
+    }
   };
 
   return (

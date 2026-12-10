@@ -304,4 +304,88 @@ describe('LocalRepository — Integritas, Cascade & RBAC', () => {
     expect(students.length).toBe(0);
     expect(subjects.length).toBe(0);
   });
+
+  it('menolak hapus mapel yang masih memiliki nilai terisi serta kelas yang masih memiliki santri', async () => {
+    const period = await repo.create('academic_periods', {
+      academic_year: '2026/2027',
+      semester: '1',
+      exam_title_label: 'Imtihan',
+      is_active: true,
+    });
+    const cls = await repo.create('classes', {
+      name: '1 TSANAWIYAH',
+      level_group: 'TSANAWIYAH',
+      grade_number: 1,
+      gender_category: 'CAMPUR',
+      is_final_grade: false,
+      sort_order: 1,
+      is_active: true,
+    });
+    const st = await repo.create('students', {
+      ...EXTRA_STUDENT_FIELDS,
+      e_id: null,
+      nis: '20260001',
+      nik: null,
+      kk_number: null,
+      nisn: null,
+      full_name: 'SANTRI UJI',
+      gender: 'L',
+      birth_place: null,
+      birth_date: null,
+      child_order: null,
+      siblings_count: null,
+      entry_date: null,
+      previous_school: null,
+      address_street: null,
+      address_rt: null,
+      address_rw: null,
+      address_village: null,
+      address_district: null,
+      address_city: null,
+      address_province: null,
+      address_postal_code: null,
+      father_name: null,
+      mother_name: null,
+      guardian_name: null,
+      guardian_wa: null,
+      class_id: cls.id,
+      active_status: 'AKTIF',
+      validation_status: 'VALID',
+      document_verified: false,
+    });
+    const sub = await repo.create('subjects', {
+      class_id: cls.id,
+      subject_name: 'Fiqih',
+      kitab_name: 'Safinah',
+      teacher_name: null,
+      sort_order: 1,
+      is_active: true,
+    });
+    const grade = await repo.create('subject_grades', {
+      period_id: period.id,
+      class_id: cls.id,
+      student_id: st.id,
+      subject_id: sub.id,
+      component_scores: { MUSYAFAHAH: 0 },
+      final_score: 0,
+      predicate: 'D',
+      description: null,
+      updated_by: null,
+    });
+
+    // Tidak bisa hapus mapel selama nilai masih terisi (termasuk 0)
+    await expect(repo.delete('subjects', sub.id)).rejects.toThrow(/nilai yang terisi/i);
+
+    // Tidak bisa hapus kelas selama masih ada santri
+    await expect(repo.delete('classes', cls.id)).rejects.toThrow(/memiliki santri/i);
+
+    // Kosongkan nilai menjadi null ("-"), lalu mapel bisa dihapus
+    await repo.update('subject_grades', grade.id, {
+      component_scores: { MUSYAFAHAH: null },
+      final_score: null,
+      predicate: null,
+    });
+    await repo.delete('subjects', sub.id);
+    expect(await repo.get('subjects', sub.id)).toBeNull();
+  });
 });

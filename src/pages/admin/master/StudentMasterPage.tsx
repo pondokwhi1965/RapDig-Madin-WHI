@@ -23,6 +23,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
 import { EcoModal } from '../../../components/shared/EcoModal';
+import { ecoConfirm } from '../../../components/shared/EcoDialog';
 import { BulkDeleteProgressModal } from '../../../components/shared/BulkDeleteProgressModal';
 import { ValidationBadge } from '../../../components/shared/ValidationBadge';
 import type { ActiveStatus, Gender, Student } from '../../../types';
@@ -404,7 +405,13 @@ export const StudentMasterPage: React.FC = () => {
   };
 
   const handleDelete = async (s: Student) => {
-    if (!window.confirm(`Hapus santri "${s.full_name}" (NIS ${s.nis})? Nilai dan catatan rapornya juga akan terhapus.`)) {
+    if (
+      !(await ecoConfirm({
+        title: 'Hapus Data Santri',
+        message: `Hapus santri "${s.full_name}" (NIS ${s.nis})? Nilai dan catatan rapornya juga akan terhapus.`,
+        confirmLabel: 'Ya, Hapus',
+      }))
+    ) {
       return;
     }
     await dataRepository.delete('students', s.id);
@@ -672,9 +679,11 @@ export const StudentMasterPage: React.FC = () => {
   const handleBulkDelete = async () => {
     if (selectedInFilter.length === 0) return;
     if (
-      !window.confirm(
-        `Hapus ${selectedInFilter.length} santri terpilih? Nilai dan catatan rapor terkait juga akan terhapus.`
-      )
+      !(await ecoConfirm({
+        title: 'Hapus Santri Massal',
+        message: `Hapus ${selectedInFilter.length} santri terpilih? Nilai dan catatan rapor terkait juga akan terhapus.`,
+        confirmLabel: 'Ya, Hapus Terpilih',
+      }))
     ) {
       return;
     }

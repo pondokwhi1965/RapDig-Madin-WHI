@@ -3,6 +3,7 @@ import { CheckCircle2, ClipboardCheck, Clock, Trash2, XCircle } from 'lucide-rea
 import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
+import { ecoConfirm } from '../../../components/shared/EcoDialog';
 import type { ApprovalRequest, Student, SubjectGrade, UserRole } from '../../../types';
 import { isUnitApproverRole } from '../../../utils/roleHelper';
 
@@ -152,7 +153,14 @@ export const ApprovalRequestsPage: React.FC = () => {
       canApprove ||
       (req.requested_by_user_id === user?.id && req.status === 'PENDING');
     if (!canDeleteThis) return;
-    if (!window.confirm(`Hapus pengajuan "${req.title}"?`)) return;
+    if (
+      !(await ecoConfirm({
+        title: 'Hapus Pengajuan',
+        message: `Hapus pengajuan "${req.title}"?`,
+        confirmLabel: 'Ya, Hapus',
+      }))
+    )
+      return;
     setBusyId(req.id);
     setError(null);
     setFeedback(null);

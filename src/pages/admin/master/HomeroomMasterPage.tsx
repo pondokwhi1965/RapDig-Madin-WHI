@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Check, Plus, Trash2, UserCheck, X } from 'lucide-react';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
+import { ecoConfirm } from '../../../components/shared/EcoDialog';
 import type { HomeroomTeacher } from '../../../types';
 
 export const HomeroomMasterPage: React.FC = () => {
@@ -39,7 +40,14 @@ export const HomeroomMasterPage: React.FC = () => {
   };
 
   const handleDelete = async (h: HomeroomTeacher) => {
-    if (!window.confirm('Hapus pemetaan wali kelas ini?')) return;
+    if (
+      !(await ecoConfirm({
+        title: 'Hapus Wali Kelas',
+        message: 'Hapus pemetaan wali kelas ini?',
+        confirmLabel: 'Ya, Hapus',
+      }))
+    )
+      return;
     await dataRepository.delete('homeroom_teachers', h.id);
     await refresh();
   };

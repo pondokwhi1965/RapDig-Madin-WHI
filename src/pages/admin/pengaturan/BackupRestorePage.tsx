@@ -23,6 +23,7 @@ import {
   type DatabaseBackendMode,
 } from '../../../repositories/MysqlRepository';
 import { EcoModal } from '../../../components/shared/EcoModal';
+import { ecoConfirm } from '../../../components/shared/EcoDialog';
 import type { BackupCategory, RestorePoint } from '../../../types';
 
 type DbTab = 'backup' | 'restore' | 'format' | 'database';
@@ -216,7 +217,15 @@ export const BackupRestorePage: React.FC = () => {
   };
 
   const handleRestoreFromPoint = async (rp: RestorePoint) => {
-    if (!window.confirm(`Pulihkan seluruh database ke kondisi Restore Point "${rp.label}"?`)) return;
+    if (
+      !(await ecoConfirm({
+        title: 'Pulihkan Database',
+        message: `Pulihkan seluruh database ke kondisi Restore Point "${rp.label}"?`,
+        confirmLabel: 'Ya, Pulihkan',
+        variant: 'warning',
+      }))
+    )
+      return;
     setBusy(true);
     setError(null);
     setFeedback(null);
@@ -233,7 +242,14 @@ export const BackupRestorePage: React.FC = () => {
   };
 
   const handleDeleteRestorePoint = async (rp: RestorePoint) => {
-    if (!window.confirm(`Hapus Restore Point "${rp.label}"?`)) return;
+    if (
+      !(await ecoConfirm({
+        title: 'Hapus Restore Point',
+        message: `Hapus Restore Point "${rp.label}"?`,
+        confirmLabel: 'Ya, Hapus',
+      }))
+    )
+      return;
     await dataRepository.delete('restore_points', rp.id);
     await refresh();
   };

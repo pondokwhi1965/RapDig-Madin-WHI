@@ -21,6 +21,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
 import { EcoModal } from '../../../components/shared/EcoModal';
+import { ecoConfirm } from '../../../components/shared/EcoDialog';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
 import type { ClassGenderCategory, ClassRoom } from '../../../types';
@@ -196,7 +197,14 @@ export const ClassMasterPage: React.FC = () => {
       setError(`Kelas "${c.name}" masih memiliki santri. Pindahkan atau hapus santri terlebih dahulu.`);
       return;
     }
-    if (!window.confirm(`Hapus kelas "${c.name}"?`)) return;
+    if (
+      !(await ecoConfirm({
+        title: 'Hapus Kelas',
+        message: `Hapus kelas "${c.name}"?`,
+        confirmLabel: 'Ya, Hapus',
+      }))
+    )
+      return;
     try {
       await dataRepository.delete('classes', c.id);
       await dataRepository.logActivity('DELETE_CLASS', `Menghapus kelas "${c.name}".`);

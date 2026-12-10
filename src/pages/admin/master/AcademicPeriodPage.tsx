@@ -6,6 +6,7 @@ import { useAppData } from '../../../context/AppDataContext';
 import { useAuth } from '../../../context/AuthContext';
 import { dataRepository } from '../../../repositories';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
+import { ecoConfirm } from '../../../components/shared/EcoDialog';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
 import type { AcademicPeriod, Semester } from '../../../types';
 
@@ -135,7 +136,14 @@ export const AcademicPeriodPage: React.FC = () => {
       setError('Periode yang sedang aktif tidak dapat dihapus.');
       return;
     }
-    if (!window.confirm(`Hapus periode TP ${p.academic_year} Semester ${p.semester}?`)) return;
+    if (
+      !(await ecoConfirm({
+        title: 'Hapus Periode Akademik',
+        message: `Hapus periode TP ${p.academic_year} Semester ${p.semester}?`,
+        confirmLabel: 'Ya, Hapus',
+      }))
+    )
+      return;
     try {
       await dataRepository.delete('academic_periods', p.id);
       await dataRepository.logActivity('DELETE_PERIOD', `Menghapus TP ${p.academic_year} Smt ${p.semester}.`);

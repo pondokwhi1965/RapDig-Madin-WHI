@@ -22,6 +22,7 @@ import { useAppData } from '../../context/AppDataContext';
 import { useAuth } from '../../context/AuthContext';
 import { dataRepository } from '../../repositories';
 import { EcoModal } from '../../components/shared/EcoModal';
+import { ecoConfirm } from '../../components/shared/EcoDialog';
 import { SortableHeader } from '../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../hooks/useTableSort';
 import type { ActivityLog, ApprovalRequest, User, UserRole } from '../../types';
@@ -263,7 +264,14 @@ export const UserManagementPage: React.FC = () => {
       setError('Akun Super Admin bawaan tidak dapat dihapus.');
       return;
     }
-    if (!window.confirm(`Hapus akun "${u.username}"?`)) return;
+    if (
+      !(await ecoConfirm({
+        title: 'Hapus Akun',
+        message: `Hapus akun "${u.username}"?`,
+        confirmLabel: 'Ya, Hapus',
+      }))
+    )
+      return;
     await dataRepository.delete('users', u.id);
     await dataRepository.logActivity('DELETE_USER', `Menghapus akun "${u.username}".`);
     await refresh();
@@ -409,7 +417,15 @@ export const UserManagementPage: React.FC = () => {
   };
 
   const handleRejectResetRequest = async (req: ApprovalRequest) => {
-    if (!window.confirm(`Tolak permintaan reset password untuk "${req.requested_by_name}"?`)) return;
+    if (
+      !(await ecoConfirm({
+        title: 'Tolak Permintaan Reset',
+        message: `Tolak permintaan reset password untuk "${req.requested_by_name}"?`,
+        confirmLabel: 'Ya, Tolak',
+        variant: 'warning',
+      }))
+    )
+      return;
     await dataRepository.update('approval_requests', req.id, {
       status: 'REJECTED',
       reviewed_by_user_id: currentUser?.id ?? null,
@@ -425,7 +441,14 @@ export const UserManagementPage: React.FC = () => {
   };
 
   const handleDeleteSingleSecurityLog = async (log: ActivityLog) => {
-    if (!window.confirm(`Hapus rekaman lokasi & foto login milik "${log.actor_name}"?`)) return;
+    if (
+      !(await ecoConfirm({
+        title: 'Hapus Rekaman Keamanan',
+        message: `Hapus rekaman lokasi & foto login milik "${log.actor_name}"?`,
+        confirmLabel: 'Ya, Hapus',
+      }))
+    )
+      return;
     setDeletingHistory(true);
     try {
       await dataRepository.update('activity_logs', log.id, {
@@ -442,9 +465,11 @@ export const UserManagementPage: React.FC = () => {
   const handleClearAllSecurityLogs = async () => {
     if (securityLogs.length === 0) return;
     if (
-      !window.confirm(
-        `Hapus seluruh ${securityLogs.length} riwayat rekam login dengan lokasi dan foto? Log aktivitas login tetap tersimpan, hanya data foto & lokasinya yang dihapus.`
-      )
+      !(await ecoConfirm({
+        title: 'Hapus Semua Riwayat Keamanan',
+        message: `Hapus seluruh ${securityLogs.length} riwayat rekam login dengan lokasi dan foto? Log aktivitas login tetap tersimpan, hanya data foto & lokasinya yang dihapus.`,
+        confirmLabel: 'Ya, Hapus Semua',
+      }))
     ) {
       return;
     }

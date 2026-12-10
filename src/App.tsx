@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppDataProvider } from './context/AppDataContext';
 import { isUnitApproverRole } from './utils/roleHelper';
 import { AdminLayout } from './components/layout/AdminLayout';
+import { EcoDialogHost } from './components/shared/EcoDialog';
 import { PublicPortalPage } from './pages/public/PublicPortalPage';
 
 const QrVerificationPage = lazy(() =>
@@ -343,6 +344,7 @@ export const App: React.FC = () => {
             </Routes>
           </Suspense>
           </AppErrorBoundary>
+          <EcoDialogHost />
         </BrowserRouter>
       </AppDataProvider>
     </AuthProvider>

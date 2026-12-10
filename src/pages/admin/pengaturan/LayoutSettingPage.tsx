@@ -31,6 +31,7 @@ import {
 } from '../../../constants/reportTypography';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
+import { ecoConfirm } from '../../../components/shared/EcoDialog';
 import { ImageUploadDropzone } from '../../../components/shared/ImageUploadDropzone';
 import { QrSignerBlock } from '../../../components/print/QrSignerBlock';
 import { DEFAULT_FOOTER_TEXT_STYLE } from '../../../components/print/ReportFooterBlock';
@@ -379,7 +380,13 @@ export const LayoutSettingPage: React.FC = () => {
   };
 
   const handleDeleteSigner = async (q: QrSigner) => {
-    if (!window.confirm(`Hapus penandatangan QR "${q.full_name}" (/ttd/${q.custom_slug})?`)) {
+    if (
+      !(await ecoConfirm({
+        title: 'Hapus Penandatangan QR',
+        message: `Hapus penandatangan QR "${q.full_name}" (/ttd/${q.custom_slug})?`,
+        confirmLabel: 'Ya, Hapus',
+      }))
+    ) {
       return;
     }
     await dataRepository.delete('qr_signers', q.id);

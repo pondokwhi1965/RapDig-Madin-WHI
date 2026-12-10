@@ -19,6 +19,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
 import { EcoModal } from '../../../components/shared/EcoModal';
+import { ecoAlert, ecoConfirm } from '../../../components/shared/EcoDialog';
 import { BulkDeleteProgressModal } from '../../../components/shared/BulkDeleteProgressModal';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
@@ -121,9 +122,11 @@ export const SubjectMasterPage: React.FC = () => {
   const handleCleanupDuplicates = async () => {
     if (duplicateSubjectIds.length === 0) return;
     if (
-      !window.confirm(
-        `Ditemukan ${duplicateSubjectIds.length} mata pelajaran dobel (kelas, mapel, & kitab sama). Hapus data dobel tersebut dan pertahankan 1 data asli?`
-      )
+      !(await ecoConfirm({
+        title: 'Hapus Mapel Dobel',
+        message: `Ditemukan ${duplicateSubjectIds.length} mata pelajaran dobel (kelas, mapel, & kitab sama). Hapus data dobel tersebut dan pertahankan 1 data asli?`,
+        confirmLabel: 'Ya, Hapus Dobel',
+      }))
     ) {
       return;
     }
@@ -207,7 +210,14 @@ export const SubjectMasterPage: React.FC = () => {
   const handleDelete = async (s: Subject) => {
     setFeedback(null);
     setErrorMsg(null);
-    if (!window.confirm(`Hapus mapel "${s.subject_name}"?`)) return;
+    if (
+      !(await ecoConfirm({
+        title: 'Hapus Mata Pelajaran',
+        message: `Hapus mapel "${s.subject_name}"?`,
+        confirmLabel: 'Ya, Hapus',
+      }))
+    )
+      return;
     try {
       await dataRepository.delete('subjects', s.id);
       await dataRepository.logActivity('DELETE_SUBJECT', `Menghapus mapel ${s.subject_name}.`);
@@ -220,7 +230,7 @@ export const SubjectMasterPage: React.FC = () => {
           ? err.message
           : 'Mata pelajaran tidak dapat dihapus karena masih memiliki nilai.';
       setErrorMsg(msg);
-      window.alert(msg);
+      await ecoAlert({ title: 'Tidak Dapat Menghapus Mapel', message: msg, variant: 'warning' });
     }
   };
 
@@ -343,9 +353,11 @@ export const SubjectMasterPage: React.FC = () => {
     setFeedback(null);
     setErrorMsg(null);
     if (
-      !window.confirm(
-        `Hapus ${selectedInFilter.length} mata pelajaran terpilih? (Mapel yang masih memiliki nilai tidak akan dihapus.)`
-      )
+      !(await ecoConfirm({
+        title: 'Hapus Mapel Massal',
+        message: `Hapus ${selectedInFilter.length} mata pelajaran terpilih? (Mapel yang masih memiliki nilai tidak akan dihapus.)`,
+        confirmLabel: 'Ya, Hapus Terpilih',
+      }))
     ) {
       return;
     }

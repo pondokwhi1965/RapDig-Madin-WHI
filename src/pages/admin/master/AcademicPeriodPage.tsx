@@ -6,8 +6,9 @@ import { useAppData } from '../../../context/AppDataContext';
 import { useAuth } from '../../../context/AuthContext';
 import { dataRepository } from '../../../repositories';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
-import { ecoConfirm } from '../../../components/shared/EcoDialog';
+import { ecoAlert, ecoConfirm } from '../../../components/shared/EcoDialog';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
+import { hasFilledSubjectGrade } from '../../../utils/gradeCalculator';
 import type { AcademicPeriod, Semester } from '../../../types';
 
 export const AcademicPeriodPage: React.FC = () => {
@@ -133,7 +134,20 @@ export const AcademicPeriodPage: React.FC = () => {
   const handleDelete = async (p: AcademicPeriod) => {
     setError(null);
     if (p.is_active) {
-      setError('Periode yang sedang aktif tidak dapat dihapus.');
+      const msg = 'Periode yang sedang aktif tidak dapat dihapus.';
+      setError(msg);
+      await ecoAlert({ title: 'Tidak Dapat Menghapus Periode', message: msg, variant: 'warning' });
+      return;
+    }
+    const [periodGrades, periodRecords] = await Promise.all([
+      dataRepository.list('subject_grades', { period_id: p.id }),
+      dataRepository.list('student_report_records', { period_id: p.id }),
+    ]);
+    if (periodGrades.some((g) => hasFilledSubjectGrade(g)) || periodRecords.length > 0) {
+      const msg =
+        'Periode ini masih memiliki data nilai atau catatan rapor. Kosongkan atau arsipkan terlebih dahulu sebelum menghapus periode.';
+      setError(msg);
+      await ecoAlert({ title: 'Tidak Dapat Menghapus Periode', message: msg, variant: 'warning' });
       return;
     }
     if (
@@ -149,7 +163,9 @@ export const AcademicPeriodPage: React.FC = () => {
       await dataRepository.logActivity('DELETE_PERIOD', `Menghapus TP ${p.academic_year} Smt ${p.semester}.`);
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menghapus periode.');
+      const msg = err instanceof Error ? err.message : 'Gagal menghapus periode.';
+      setError(msg);
+      await ecoAlert({ title: 'Tidak Dapat Menghapus Periode', message: msg, variant: 'warning' });
     }
   };
 

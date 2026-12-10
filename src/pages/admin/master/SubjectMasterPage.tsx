@@ -23,6 +23,7 @@ import { ecoAlert, ecoConfirm } from '../../../components/shared/EcoDialog';
 import { BulkDeleteProgressModal } from '../../../components/shared/BulkDeleteProgressModal';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
+import { hasFilledSubjectGrade } from '../../../utils/gradeCalculator';
 import type { Subject } from '../../../types';
 import {
   downloadSubjectTemplate,
@@ -33,7 +34,7 @@ import {
 
 export const SubjectMasterPage: React.FC = () => {
   const { role } = useAuth();
-  const { classes, subjects, refresh } = useAppData();
+  const { classes, subjects, subjectGrades, refresh } = useAppData();
   const isSuperAdmin = role === 'SUPER_ADMIN';
 
   const [filterClassId, setFilterClassId] = useState<string>('ALL');
@@ -210,6 +211,13 @@ export const SubjectMasterPage: React.FC = () => {
   const handleDelete = async (s: Subject) => {
     setFeedback(null);
     setErrorMsg(null);
+    if (subjectGrades.some((g) => g.subject_id === s.id && hasFilledSubjectGrade(g))) {
+      const msg =
+        'Mata pelajaran ini masih memiliki nilai yang terisi. Hapus atau kosongkan nilainya terlebih dahulu hingga kosong ("-") sebelum menghapus mata pelajaran.';
+      setErrorMsg(msg);
+      await ecoAlert({ title: 'Tidak Dapat Menghapus Mapel', message: msg, variant: 'warning' });
+      return;
+    }
     if (
       !(await ecoConfirm({
         title: 'Hapus Mata Pelajaran',
@@ -352,6 +360,16 @@ export const SubjectMasterPage: React.FC = () => {
     if (selectedInFilter.length === 0) return;
     setFeedback(null);
     setErrorMsg(null);
+    const deletableInFilter = selectedInFilter.filter(
+      (s) => !subjectGrades.some((g) => g.subject_id === s.id && hasFilledSubjectGrade(g))
+    );
+    if (deletableInFilter.length === 0) {
+      const msg =
+        'Semua mata pelajaran yang dipilih masih memiliki nilai yang terisi. Hapus atau kosongkan nilainya terlebih dahulu hingga kosong ("-") sebelum menghapus mata pelajaran.';
+      setErrorMsg(msg);
+      await ecoAlert({ title: 'Tidak Dapat Menghapus Mapel', message: msg, variant: 'warning' });
+      return;
+    }
     if (
       !(await ecoConfirm({
         title: 'Hapus Mapel Massal',

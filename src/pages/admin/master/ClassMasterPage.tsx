@@ -21,9 +21,10 @@ import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
 import { EcoModal } from '../../../components/shared/EcoModal';
-import { ecoConfirm } from '../../../components/shared/EcoDialog';
+import { ecoAlert, ecoConfirm } from '../../../components/shared/EcoDialog';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
+import { hasFilledSubjectGrade } from '../../../utils/gradeCalculator';
 import type { ClassGenderCategory, ClassRoom } from '../../../types';
 import {
   downloadStudentTemplate,
@@ -79,7 +80,7 @@ const GENDER_BADGE_MAP: Record<ClassGenderCategory, { label: string; className: 
 
 export const ClassMasterPage: React.FC = () => {
   const { role } = useAuth();
-  const { activePeriod, classes, students, subjects, homeroomTeachers, refresh } = useAppData();
+  const { activePeriod, classes, students, subjects, subjectGrades, homeroomTeachers, refresh } = useAppData();
   const isSuperAdmin = role === 'SUPER_ADMIN';
 
   const { sortKey, sortDir, toggleSort } = useTableSort<
@@ -194,7 +195,17 @@ export const ClassMasterPage: React.FC = () => {
   const handleDelete = async (c: ClassRoom) => {
     setError(null);
     if (students.some((s) => s.class_id === c.id)) {
-      setError(`Kelas "${c.name}" masih memiliki santri. Pindahkan atau hapus santri terlebih dahulu.`);
+      const msg = `Kelas "${c.name}" masih memiliki santri. Pindahkan atau hapus santri terlebih dahulu.`;
+      setError(msg);
+      await ecoAlert({ title: 'Tidak Dapat Menghapus Kelas', message: msg, variant: 'warning' });
+      return;
+    }
+    const classSubjectIds = new Set(subjects.filter((s) => s.class_id === c.id).map((s) => s.id));
+    if (subjectGrades.some((g) => classSubjectIds.has(g.subject_id) && hasFilledSubjectGrade(g))) {
+      const msg =
+        'Kelas masih memiliki mata pelajaran yang sudah terisi nilai. Kosongkan nilai mapel pada kelas ini terlebih dahulu sebelum menghapus kelas.';
+      setError(msg);
+      await ecoAlert({ title: 'Tidak Dapat Menghapus Kelas', message: msg, variant: 'warning' });
       return;
     }
     if (
@@ -211,7 +222,9 @@ export const ClassMasterPage: React.FC = () => {
       if (selectedClass?.id === c.id) setSelectedClass(null);
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menghapus kelas.');
+      const msg = err instanceof Error ? err.message : 'Gagal menghapus kelas.';
+      setError(msg);
+      await ecoAlert({ title: 'Tidak Dapat Menghapus Kelas', message: msg, variant: 'warning' });
     }
   };
 

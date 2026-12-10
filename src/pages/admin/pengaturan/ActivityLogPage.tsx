@@ -1,7 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
+import * as XLSX from 'xlsx';
 import {
   Activity,
   Camera,
+  Download,
   Filter,
   Globe,
   MapPin,
@@ -195,6 +197,60 @@ export const ActivityLogPage: React.FC = () => {
     }
   };
 
+  const formatLogDate = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    const ss = String(d.getSeconds()).padStart(2, '0');
+    return `${dd}/${mm}/${yyyy} ${hh}:${mi}:${ss}`;
+  };
+
+  const handleExportLogs = () => {
+    if (sortedLogs.length === 0) return;
+    const rows =
+      activeTab === 'public'
+        ? sortedLogs.map((l, idx) => ({
+            No: idx + 1,
+            Waktu: formatLogDate(l.created_at),
+            NIS: l.public_nis ?? '-',
+            'Nama Santri': l.public_student_name ?? '-',
+            Kelas: l.public_class_name ?? '-',
+            Deskripsi: l.description,
+          }))
+        : sortedLogs.map((l, idx) => ({
+            No: idx + 1,
+            Waktu: formatLogDate(l.created_at),
+            Pelaku: l.actor_name,
+            Aksi: l.action_type,
+            Deskripsi: l.description,
+            Lokasi: l.security_location
+              ? `${l.security_location.lat}, ${l.security_location.lng}`
+              : '-',
+            'Foto Login': l.security_photo_data_url ? 'Ada' : '-',
+          }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      wb,
+      ws,
+      activeTab === 'public' ? 'Log_Publik' : 'Log_Admin'
+    );
+    const now = new Date();
+    const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(
+      now.getDate()
+    ).padStart(2, '0')}-${String(now.getHours()).padStart(2, '0')}${String(
+      now.getMinutes()
+    ).padStart(2, '0')}`;
+    XLSX.writeFile(
+      wb,
+      `Log_Aktivitas_${activeTab === 'public' ? 'Publik' : 'Admin'}_${stamp}.xlsx`
+    );
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -207,8 +263,17 @@ export const ActivityLogPage: React.FC = () => {
             Rekam jejak aktivitas admin dan pengecekan rapor publik oleh wali santri.
           </p>
         </div>
-        {isSuperAdmin && selectedLogs.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={sortedLogs.length === 0}
+            onClick={handleExportLogs}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#1b7e3c]/40 bg-white hover:bg-[#e8f4e8] text-[#0f4624] text-xs font-semibold shadow-2xs transition-colors disabled:opacity-50"
+          >
+            <Download className="w-4 h-4 text-[#1b7e3c]" />
+            <span>Ekspor Excel ({sortedLogs.length})</span>
+          </button>
+          {isSuperAdmin && selectedLogs.length > 0 && (
             <button
               type="button"
               disabled={deleting}
@@ -218,8 +283,8 @@ export const ActivityLogPage: React.FC = () => {
               <Trash2 className="w-4 h-4" />
               <span>Hapus Terpilih ({selectedLogs.length})</span>
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* 2 Tab: Aktivitas Admin & Aktivitas Publik */}

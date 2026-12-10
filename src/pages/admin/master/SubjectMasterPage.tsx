@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   FileUp,
   Plus,
+  Search,
   Trash2,
   UserPen,
   X,
@@ -38,6 +39,7 @@ export const SubjectMasterPage: React.FC = () => {
   const isSuperAdmin = role === 'SUPER_ADMIN';
 
   const [filterClassId, setFilterClassId] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Subject | null>(null);
 
@@ -249,9 +251,18 @@ export const SubjectMasterPage: React.FC = () => {
   >('sort_order', 'asc');
 
   const filtered = useMemo(() => {
-    const base = subjects.filter((s) =>
-      filterClassId === 'ALL' ? true : s.class_id === filterClassId
-    );
+    const q = searchQuery.trim().toLowerCase();
+    const base = subjects.filter((s) => {
+      if (filterClassId !== 'ALL' && s.class_id !== filterClassId) return false;
+      if (!q) return true;
+      const clsName = classes.find((c) => c.id === s.class_id)?.name ?? '';
+      return (
+        s.subject_name.toLowerCase().includes(q) ||
+        (s.kitab_name ?? '').toLowerCase().includes(q) ||
+        (s.teacher_name ?? '').toLowerCase().includes(q) ||
+        clsName.toLowerCase().includes(q)
+      );
+    });
     return sortRowsBy(base, sortDir, (s) => {
       if (sortKey === 'class_id') return classes.find((c) => c.id === s.class_id)?.name ?? s.class_id;
       if (sortKey === 'subject_name') return s.subject_name;
@@ -260,7 +271,7 @@ export const SubjectMasterPage: React.FC = () => {
       if (sortKey === 'is_active') return s.is_active ? 1 : 0;
       return s.sort_order;
     });
-  }, [subjects, filterClassId, classes, sortKey, sortDir]);
+  }, [subjects, filterClassId, searchQuery, classes, sortKey, sortDir]);
 
   const selectedInFilter = useMemo(
     () => filtered.filter((s) => selectedIds.includes(s.id)),
@@ -802,20 +813,32 @@ export const SubjectMasterPage: React.FC = () => {
 
       <div className="bg-white rounded-2xl border border-emerald-100/90 p-4 sm:p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <label className="text-xs font-semibold text-slate-600">Filter Kelas:</label>
-            <select
-              value={filterClassId}
-              onChange={(e) => setFilterClassId(e.target.value)}
-              className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-whi-accent/40"
-            >
-              <option value="ALL">Semua Kelas</option>
-              {classes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+          <div className="flex flex-wrap items-center gap-3 flex-1 min-w-0">
+            <div className="relative flex-1 min-w-[200px] max-w-xs">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari mapel, kitab, pengampu, atau kelas..."
+                className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-whi-accent/40"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-slate-600">Filter Kelas:</label>
+              <select
+                value={filterClassId}
+                onChange={(e) => setFilterClassId(e.target.value)}
+                className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-whi-accent/40"
+              >
+                <option value="ALL">Semua Kelas</option>
+                {classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
           <span className="text-xs text-slate-500 font-medium">
             Menampilkan {filtered.length} mata pelajaran

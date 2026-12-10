@@ -1,26 +1,16 @@
 import {
   DB_SCHEMA_VERSION,
   DB_STORAGE_KEY,
-  DEFAULT_EXAM_COMPONENTS,
   DEFAULT_IDENTITY_FIELDS_CONFIG,
-  DEFAULT_INSTITUTION,
-  DEFAULT_PREDICATE_RULES,
-  DEFAULT_REPORT_STATUSES,
-  DEFAULT_TARGET_ASPECTS_CONFIG,
   IDB_NAME,
   IDB_STORE_NAME,
 } from '../constants';
 import type {
-  AcademicPeriod,
   ActivityLog,
-  AppSettings,
   BackupCategory,
   ClassRoom,
   EntityMap,
   EntityName,
-  ExamSettings,
-  Institution,
-  LayoutSettings,
   QrSigner,
   ReportStatusMaster,
   Student,
@@ -365,119 +355,6 @@ export class LocalRepository implements IDataRepository {
       this.writeDb(db);
     }
 
-    if (db.seeded && db.data.users.length > 0) {
-      return;
-    }
-
-    if (db.seeded) {
-      const defaultPassHash = await hashPassword('superadmin123');
-      const superAdmin: User = {
-        id: 'user-super-admin',
-        username: 'superadmin',
-        password_hash: defaultPassHash,
-        plain_password: 'superadmin123',
-        full_name: 'Super Admin',
-        role: 'SUPER_ADMIN',
-        assigned_class_ids: null,
-        is_active: true,
-        created_at: now,
-        updated_at: now,
-      };
-      db.data.users.push(superAdmin);
-      this.writeDb(db);
-      return;
-    }
-
-    if (db.data.institutions.length === 0) {
-      const inst: Institution = {
-        id: 'inst-whi-default',
-        ...DEFAULT_INSTITUTION,
-        created_at: now,
-        updated_at: now,
-      };
-      db.data.institutions.push(inst);
-    }
-
-    if (db.data.academic_periods.length === 0) {
-      const period: AcademicPeriod = {
-        id: 'period-2026-2027-s1',
-        academic_year: '2026/2027',
-        semester: '1',
-        exam_title_label: 'UJIAN SEMESTER GANJIL',
-        is_active: true,
-        created_at: now,
-        updated_at: now,
-      };
-      db.data.academic_periods.push(period);
-    }
-
-    const activePeriod = db.data.academic_periods.find((p) => p.is_active) ?? db.data.academic_periods[0];
-
-    if (db.data.exam_settings.length === 0 && activePeriod) {
-      const examSetting: ExamSettings = {
-        id: 'exam-setting-default',
-        period_id: activePeriod.id,
-        calculation_mode: 'AVERAGE',
-        components: DEFAULT_EXAM_COMPONENTS,
-        predicate_rules: DEFAULT_PREDICATE_RULES,
-        created_at: now,
-        updated_at: now,
-      };
-      db.data.exam_settings.push(examSetting);
-    }
-
-    if (db.data.report_status_masters.length === 0) {
-      for (const status of DEFAULT_REPORT_STATUSES) {
-        db.data.report_status_masters.push({
-          ...status,
-          id: status.code,
-          created_at: now,
-          updated_at: now,
-        });
-      }
-    }
-
-    if (db.data.layout_settings.length === 0) {
-      const layout: LayoutSettings = {
-        id: 'layout-default',
-        kop_image_ref: null,
-        logo_image_ref: null,
-        footer_image_ref: null,
-        footer_placement: {
-          cover: true,
-          identity: true,
-          transcript: true,
-          portal: true,
-        },
-        paper_size: 'A4',
-        print_margin_mm: 12,
-        show_class_ledger_in_portal: true,
-        identity_fields_config: DEFAULT_IDENTITY_FIELDS_CONFIG,
-        target_aspects_config: DEFAULT_TARGET_ASPECTS_CONFIG,
-        created_at: now,
-        updated_at: now,
-      };
-      db.data.layout_settings.push(layout);
-    }
-
-    if (db.data.app_settings.length === 0) {
-      const defaultAppSetting: AppSettings = {
-        id: 'app-settings-default',
-        app_name: 'Rapor Digital',
-        app_subtitle: 'Madin PP. Wahyu Hidayatul Islam',
-        secretariat_wa: '6285854772280',
-        bg_image_ref: null,
-        bg_target: 'NONE',
-        logo_size_px: 85,
-        show_footer_text: false,
-        enable_portal_manual: true,
-        enable_portal_qr_scan: true,
-        created_at: now,
-        updated_at: now,
-      };
-      db.data.app_settings.push(defaultAppSetting);
-    }
-
     if (db.data.users.length === 0) {
       const defaultPassHash = await hashPassword('superadmin123');
       const superAdmin: User = {
@@ -493,10 +370,15 @@ export class LocalRepository implements IDataRepository {
         updated_at: now,
       };
       db.data.users.push(superAdmin);
+      db.seeded = true;
+      this.writeDb(db);
+      return;
     }
 
-    db.seeded = true;
-    this.writeDb(db);
+    if (!db.seeded) {
+      db.seeded = true;
+      this.writeDb(db);
+    }
   }
 
   async get<K extends EntityName>(entity: K, id: string): Promise<EntityMap[K] | null> {

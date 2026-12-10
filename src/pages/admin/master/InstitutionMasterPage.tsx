@@ -23,13 +23,20 @@ export const InstitutionMasterPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!institution) return;
-    await dataRepository.update('institutions', institution.id, {
+    const payload = {
       foundation_name: foundationName.trim().toUpperCase(),
       foundation_sk: foundationSk.trim().toUpperCase(),
       school_name: schoolName.trim().toUpperCase(),
       address: address.trim(),
-    });
+    };
+    if (institution) {
+      await dataRepository.update('institutions', institution.id, payload);
+    } else {
+      await dataRepository.create('institutions', {
+        ...payload,
+        footer_signature_text: 'Dokumen ini diterbitkan secara resmi oleh Sistem Rapor Digital.',
+      });
+    }
     await dataRepository.logActivity('UPDATE_INSTITUTION', 'Memperbarui profil Identitas Lembaga & Yayasan.');
     setSavedMsg('Profil lembaga berhasil disimpan.');
     await refresh();

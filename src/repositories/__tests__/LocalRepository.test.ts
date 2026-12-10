@@ -43,22 +43,25 @@ describe('LocalRepository — Integritas, Cascade & RBAC', () => {
     await repo.ensureSeeded();
   });
 
-  it('memulai aplikasi tanpa dataset demo (kelas/santri/mapel kosong) dan tetap menyimpan konfigurasi sistem', async () => {
-    const classes = await repo.list('classes');
-    expect(classes.length).toBe(0);
+  it('memulai aplikasi tanpa dataset/seed awal kecuali akun superadmin', async () => {
+    const users = await repo.list('users');
+    expect(users.length).toBe(1);
+    expect(users[0].username).toBe('superadmin');
+    expect(users[0].role).toBe('SUPER_ADMIN');
 
-    const students = await repo.list('students');
-    expect(students.length).toBe(0);
+    expect((await repo.list('classes')).length).toBe(0);
+    expect((await repo.list('students')).length).toBe(0);
+    expect((await repo.list('subjects')).length).toBe(0);
+    expect((await repo.list('academic_periods')).length).toBe(0);
+    expect((await repo.list('institutions')).length).toBe(0);
+    expect((await repo.list('exam_settings')).length).toBe(0);
+    expect((await repo.list('layout_settings')).length).toBe(0);
+    expect((await repo.list('app_settings')).length).toBe(0);
+    expect((await repo.list('report_status_masters')).length).toBe(0);
 
-    const subjects = await repo.list('subjects');
-    expect(subjects.length).toBe(0);
-
-    const periods = await repo.list('academic_periods');
-    expect(periods.length).toBe(1);
-    expect(periods[0].semester).toBe('1');
-
-    // Seed kedua kali tidak memunculkan dataset demo
+    // Seed kedua kali tidak memunculkan dataset atau duplikat akun
     await repo.ensureSeeded();
+    expect((await repo.list('users')).length).toBe(1);
     expect((await repo.list('classes')).length).toBe(0);
     expect((await repo.list('students')).length).toBe(0);
     expect((await repo.list('subjects')).length).toBe(0);

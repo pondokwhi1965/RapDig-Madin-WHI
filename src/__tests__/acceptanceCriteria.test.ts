@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import * as XLSX from 'xlsx';
 import { LocalRepository } from '../repositories/LocalRepository';
+import { DEFAULT_EXAM_COMPONENTS, DEFAULT_PREDICATE_RULES } from '../constants';
 import { hashPassword } from '../utils/crypto';
 import { validateAndNormalizeStudent } from '../utils/validators';
 import {
@@ -197,10 +198,19 @@ describe('Verifikasi Acceptance Criteria PRD §8 — Rapdig MyWHI', () => {
   });
 
   it('AC 5, 7, 8, 9, 10: Ujian bobot/rata-rata, Impor multi-mapel, Target, Smt 2 & QR Signer', async () => {
-    const periods = await repo.list('academic_periods');
-    const smt1 = periods[0];
-    const examList = await repo.list('exam_settings');
-    const exam = examList[0];
+    const smt1 = await repo.create('academic_periods', {
+      academic_year: '2026/2027',
+      semester: '1',
+      exam_title_label: 'Imtihan Nisfu Sanah',
+      is_active: true,
+    });
+    const exam = await repo.create('exam_settings', {
+      period_id: smt1.id,
+      calculation_mode: 'AVERAGE',
+      components: DEFAULT_EXAM_COMPONENTS,
+      predicate_rules: DEFAULT_PREDICATE_RULES,
+      show_components_in_transcript: true,
+    });
 
     // Tambah mapel & santri di kelas 1 TSANAWIYAH (PI)
     const sub1 = await repo.create('subjects', {

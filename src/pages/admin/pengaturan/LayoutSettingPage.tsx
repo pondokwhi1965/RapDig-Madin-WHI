@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_IDENTITY_FIELDS_CONFIG,
+  DEFAULT_TARGET_ASPECTS_CONFIG,
 } from '../../../constants';
 import {
   DEFAULT_REPORT_TYPOGRAPHY,
@@ -38,6 +39,7 @@ import type {
   FooterTextAlign,
   FooterTextStyle,
   IdentityFieldConfig,
+  LayoutSettings,
   PaperSize,
   QrSigner,
   ReportDesignTheme,
@@ -141,16 +143,42 @@ export const LayoutSettingPage: React.FC = () => {
     }
   }, [layoutSettings]);
 
+  const saveLayoutPatch = async (patch: Partial<LayoutSettings>) => {
+    if (layoutSettings) {
+      await dataRepository.update('layout_settings', layoutSettings.id, patch);
+      return;
+    }
+    await dataRepository.create('layout_settings', {
+      kop_image_ref: null,
+      logo_image_ref: null,
+      footer_image_ref: null,
+      footer_placement: footerPlacement,
+      footer_text_style: {
+        ...footerStyle,
+        font_size_px: Math.max(8, Math.min(24, Number(footerStyle.font_size_px) || 11)),
+      },
+      report_typography: reportTypography,
+      paper_size: paperSize,
+      print_margin_mm: Math.max(5, Math.min(35, Number(printMarginMm) || 12)),
+      report_theme: reportTheme,
+      report_font: reportFont,
+      show_kop_border: showKopBorder,
+      show_class_ledger_in_portal: showClassLedger,
+      identity_fields_config: identityFields,
+      target_aspects_config: DEFAULT_TARGET_ASPECTS_CONFIG,
+      ...patch,
+    });
+  };
+
   const handleImageUpload = async (
     field: 'kop_image_ref' | 'logo_image_ref' | 'footer_image_ref',
     assetKey: string,
     label: string,
     dataUrl: string
   ) => {
-    if (!layoutSettings) return;
     setError(null);
     await dataRepository.saveImageAsset(assetKey, dataUrl);
-    await dataRepository.update('layout_settings', layoutSettings.id, {
+    await saveLayoutPatch({
       [field]: assetKey,
     });
     await dataRepository.logActivity('UPDATE_LAYOUT', `Mengunggah aset gambar ${label}.`);
@@ -163,9 +191,8 @@ export const LayoutSettingPage: React.FC = () => {
     assetKey: string,
     label: string
   ) => {
-    if (!layoutSettings) return;
     await dataRepository.deleteImageAsset(assetKey);
-    await dataRepository.update('layout_settings', layoutSettings.id, {
+    await saveLayoutPatch({
       [field]: null,
     });
     await dataRepository.logActivity('UPDATE_LAYOUT', `Menghapus aset gambar ${label}.`);
@@ -175,12 +202,11 @@ export const LayoutSettingPage: React.FC = () => {
 
   const handleSaveVisualSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!layoutSettings) return;
     setSaving(true);
     setError(null);
     setSuccessMsg(null);
     try {
-      await dataRepository.update('layout_settings', layoutSettings.id, {
+      await saveLayoutPatch({
         footer_placement: footerPlacement,
         footer_text_style: {
           ...footerStyle,
@@ -376,11 +402,10 @@ export const LayoutSettingPage: React.FC = () => {
   };
 
   const handleSaveIdentityConfig = async () => {
-    if (!layoutSettings) return;
     setSaving(true);
     setSuccessMsg(null);
     try {
-      await dataRepository.update('layout_settings', layoutSettings.id, {
+      await saveLayoutPatch({
         identity_fields_config: identityFields,
       });
       await dataRepository.logActivity(
@@ -1349,7 +1374,6 @@ export const LayoutSettingPage: React.FC = () => {
               type="button"
               disabled={saving}
               onClick={async () => {
-                if (!layoutSettings) return;
                 setSaving(true);
                 setError(null);
                 setSuccessMsg(null);
@@ -1363,7 +1387,7 @@ export const LayoutSettingPage: React.FC = () => {
                       italic: Boolean(v.italic),
                     };
                   }
-                  await dataRepository.update('layout_settings', layoutSettings.id, {
+                  await saveLayoutPatch({
                     report_typography: clamped,
                   });
                   await dataRepository.logActivity(

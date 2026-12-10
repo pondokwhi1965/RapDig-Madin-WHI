@@ -90,11 +90,75 @@ export const SubjectMasterPage: React.FC = () => {
     setShowForm(true);
   };
 
+  const normalizeSubjectKey = (
+    cId: string,
+    sName: string,
+    kName?: string | null
+  ): string =>
+    `${cId}::${sName.trim().replace(/\s+/g, ' ').toUpperCase()}::${(kName ?? '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .toUpperCase()}`;
+
+  const duplicateSubjectIds = useMemo(() => {
+    const seen = new Set<string>();
+    const dupIds: string[] = [];
+    const sorted = [...subjects].sort((a, b) =>
+      (a.created_at ?? '').localeCompare(b.created_at ?? '')
+    );
+    for (const s of sorted) {
+      const key = normalizeSubjectKey(s.class_id, s.subject_name, s.kitab_name);
+      if (seen.has(key)) {
+        dupIds.push(s.id);
+      } else {
+        seen.add(key);
+      }
+    }
+    return dupIds;
+  }, [subjects]);
+
+  const handleCleanupDuplicates = async () => {
+    if (duplicateSubjectIds.length === 0) return;
+    if (
+      !window.confirm(
+        `Ditemukan ${duplicateSubjectIds.length} mata pelajaran dobel (kelas, mapel, & kitab sama). Hapus data dobel tersebut dan pertahankan 1 data asli?`
+      )
+    ) {
+      return;
+    }
+    setBulkBusy(true);
+    try {
+      for (const id of duplicateSubjectIds) {
+        await dataRepository.delete('subjects', id);
+      }
+      await dataRepository.logActivity(
+        'CLEANUP_DUPLICATE_SUBJECTS',
+        `Membersihkan ${duplicateSubjectIds.length} mata pelajaran dobel.`
+      );
+      setFeedback(`${duplicateSubjectIds.length} mata pelajaran dobel berhasil dihapus.`);
+      await refresh();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!classId || !subjectName.trim()) return;
     setFeedback(null);
     const normalizedTeacher = teacherName.trim() ? teacherName.trim().toUpperCase() : null;
+    const candidateKey = normalizeSubjectKey(classId, subjectName, kitabName);
+    const conflict = subjects.find(
+      (s) =>
+        s.id !== editing?.id &&
+        normalizeSubjectKey(s.class_id, s.subject_name, s.kitab_name) === candidateKey
+    );
+    if (conflict) {
+      setFeedback(
+        `Mapel "${subjectName.trim()}"${kitabName.trim() ? ` (${kitabName.trim()})` : ''} sudah ada pada kelas tersebut.`
+      );
+      return;
+    }
 
     if (editing) {
       await dataRepository.update('subjects', editing.id, {
@@ -357,6 +421,18 @@ export const SubjectMasterPage: React.FC = () => {
             <span>Import / Ekspor</span>
           </button>
 
+          {isSuperAdmin && duplicateSubjectIds.length > 0 && (
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void handleCleanupDuplicates()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs sm:text-sm font-semibold shadow-2xs disabled:opacity-50"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Hapus Mapel Dobel ({duplicateSubjectIds.length})</span>
+            </button>
+          )}
+
           {isSuperAdmin && (
             <button
               type="button"
@@ -436,7 +512,7 @@ export const SubjectMasterPage: React.FC = () => {
                 </div>
               </div>
 
-              {isSuperAdmin && (
+          {isSuperAdmin && (
                 <div className="rounded-xl bg-[#f6fbf6] border border-[#d5e8d8] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-bold uppercase tracking-wider text-[#0f4624]">
@@ -759,7 +835,7 @@ export const SubjectMasterPage: React.FC = () => {
           <table className="w-full text-sm text-left">
             <thead className="bg-slate-50/90 border-b border-slate-200 text-xs uppercase text-slate-500">
               <tr>
-                {isSuperAdmin && (
+          {isSuperAdmin && (
                   <th className="py-3 px-3 w-10">
                     <input
                       type="checkbox"
@@ -808,7 +884,7 @@ export const SubjectMasterPage: React.FC = () => {
                         isSelected ? 'bg-emerald-50/80' : 'hover:bg-whi-soft/45'
                       }`}
                     >
-                      {isSuperAdmin && (
+          {isSuperAdmin && (
                         <td className="py-3 px-3">
                           <input
                             type="checkbox"
@@ -839,7 +915,7 @@ export const SubjectMasterPage: React.FC = () => {
                           {s.is_active ? 'Aktif' : 'Nonaktif'}
                         </span>
                       </td>
-                      {isSuperAdmin && (
+          {isSuperAdmin && (
                         <td className="py-3 px-3 text-right space-x-1">
                           <button
                             type="button"

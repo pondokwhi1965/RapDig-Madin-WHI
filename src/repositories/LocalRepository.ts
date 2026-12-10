@@ -1,7 +1,6 @@
 import {
   DB_SCHEMA_VERSION,
   DB_STORAGE_KEY,
-  DEFAULT_CLASSES,
   DEFAULT_EXAM_COMPONENTS,
   DEFAULT_IDENTITY_FIELDS_CONFIG,
   DEFAULT_INSTITUTION,
@@ -11,8 +10,6 @@ import {
   IDB_NAME,
   IDB_STORE_NAME,
 } from '../constants';
-import { INITIAL_STUDENTS_CSV } from '../constants/initialStudentsCsv';
-import { DEFAULT_SUBJECTS } from '../constants/initialSubjects';
 import type {
   AcademicPeriod,
   ActivityLog,
@@ -28,12 +25,10 @@ import type {
   ReportStatusMaster,
   Student,
   StudentReportRecord,
-  Subject,
   SubjectGrade,
   User,
 } from '../types';
 import { generateUuid, hashPassword } from '../utils/crypto';
-import { parseStudentCsvText } from '../utils/excelHelper';
 import { canUserAccessClass } from '../utils/roleHelper';
 import type { IDataRepository, ListFilter } from './IDataRepository';
 
@@ -136,101 +131,6 @@ export class LocalRepository implements IDataRepository {
     }
   }
 
-  private buildInitialSubjects(now: string): Subject[] {
-    return DEFAULT_SUBJECTS.map((s) => ({
-      ...s,
-      created_at: now,
-      updated_at: now,
-    }));
-  }
-
-  private buildSeedClasses(now: string): ClassRoom[] {
-    return DEFAULT_CLASSES.map((cls) => ({
-      ...cls,
-      created_at: now,
-      updated_at: now,
-    }));
-  }
-
-  private buildInitialStudents(classes: ClassRoom[], now: string): Student[] {
-    const parsedRows = parseStudentCsvText(INITIAL_STUDENTS_CSV, classes);
-    const seenNis = new Set<string>();
-    const students: Student[] = [];
-
-    for (const row of parsedRows) {
-      if (!row.validToImport || !row.normalizedStudent) continue;
-      const n = row.normalizedStudent;
-      if (!n.nis || !n.full_name || !n.class_id) continue;
-      if (seenNis.has(n.nis)) continue;
-      seenNis.add(n.nis);
-
-      students.push({
-        id: `std-${n.nis}`,
-        e_id: n.e_id ?? null,
-        nis: n.nis,
-        nik: n.nik ?? null,
-        kk_number: n.kk_number ?? null,
-        nisn: n.nisn ?? null,
-        full_name: n.full_name,
-        gender: n.gender ?? 'L',
-        birth_place: n.birth_place ?? null,
-        birth_date: n.birth_date ?? null,
-        child_order: n.child_order ?? null,
-        siblings_count: n.siblings_count ?? null,
-        entry_date: n.entry_date ?? null,
-        asrama: n.asrama ?? null,
-        previous_school: n.previous_school ?? null,
-        previous_school_npsn: n.previous_school_npsn ?? null,
-        previous_school_address: n.previous_school_address ?? null,
-        formal_education_level: n.formal_education_level ?? null,
-        formal_class: n.formal_class ?? null,
-        address_street: n.address_street ?? null,
-        address_rt: n.address_rt ?? null,
-        address_rw: n.address_rw ?? null,
-        address_village: n.address_village ?? null,
-        address_district: n.address_district ?? null,
-        address_city: n.address_city ?? null,
-        address_province: n.address_province ?? null,
-        address_postal_code: n.address_postal_code ?? null,
-        father_name: n.father_name ?? null,
-        father_nik: n.father_nik ?? null,
-        father_status: n.father_status ?? null,
-        father_birth_place: n.father_birth_place ?? null,
-        father_birth_date: n.father_birth_date ?? null,
-        father_education: n.father_education ?? null,
-        father_occupation: n.father_occupation ?? null,
-        father_income: n.father_income ?? null,
-        father_phone: n.father_phone ?? null,
-        mother_name: n.mother_name ?? null,
-        mother_nik: n.mother_nik ?? null,
-        mother_status: n.mother_status ?? null,
-        mother_birth_place: n.mother_birth_place ?? null,
-        mother_birth_date: n.mother_birth_date ?? null,
-        mother_education: n.mother_education ?? null,
-        mother_occupation: n.mother_occupation ?? null,
-        mother_income: n.mother_income ?? null,
-        mother_phone: n.mother_phone ?? null,
-        guardian_name: n.guardian_name ?? null,
-        guardian_nik: n.guardian_nik ?? null,
-        guardian_birth_place: n.guardian_birth_place ?? null,
-        guardian_birth_date: n.guardian_birth_date ?? null,
-        guardian_education: n.guardian_education ?? null,
-        guardian_occupation: n.guardian_occupation ?? null,
-        guardian_income: n.guardian_income ?? null,
-        guardian_phone: n.guardian_phone ?? null,
-        guardian_wa: n.guardian_wa ?? null,
-        email: n.email ?? null,
-        class_id: n.class_id,
-        active_status: n.active_status ?? 'AKTIF',
-        validation_status: n.validation_status ?? 'RESIDU',
-        document_verified: n.document_verified ?? false,
-        created_at: now,
-        updated_at: now,
-      });
-    }
-    return students;
-  }
-
   private migrateDb(oldDb: LocalDbSchema): LocalDbSchema {
     const empty = createEmptyDb();
     const now = new Date().toISOString();
@@ -240,30 +140,6 @@ export class LocalRepository implements IDataRepository {
     };
 
     if (!oldDb.version || oldDb.version < 2) {
-      const legacySeedClassIds = new Set([
-        'cls-1-mts-putri',
-        'cls-2-mts-putri',
-        'cls-3-mts-putri',
-        'cls-1-mts-putra',
-        'cls-1-ma',
-        'cls-2-ma',
-        'cls-3-ma',
-      ]);
-      const seedClasses = this.buildSeedClasses(now);
-      const seedClassIds = new Set(seedClasses.map((c) => c.id));
-      const customClasses = (migratedData.classes ?? [])
-        .filter((c) => !legacySeedClassIds.has(c.id) && !seedClassIds.has(c.id))
-        .map((c) => ({
-          ...c,
-          gender_category: c.gender_category ?? ('CAMPUR' as const),
-        }));
-      migratedData.classes = [...seedClasses, ...customClasses];
-
-      const existingNis = new Set((migratedData.students ?? []).map((s) => s.nis));
-      const seededStudents = this.buildInitialStudents(migratedData.classes, now);
-      const newStudents = seededStudents.filter((s) => !existingNis.has(s.nis));
-      migratedData.students = [...(migratedData.students ?? []), ...newStudents];
-
       migratedData.layout_settings = (migratedData.layout_settings ?? []).map((layout) => {
         const existingKeys = new Set(layout.identity_fields_config.map((f) => f.key));
         const extraFields = DEFAULT_IDENTITY_FIELDS_CONFIG.filter((f) => !existingKeys.has(f.key));
@@ -319,53 +195,6 @@ export class LocalRepository implements IDataRepository {
           updated_at: h.updated_at,
         };
       });
-    }
-
-    if (!oldDb.version || oldDb.version < 4) {
-      const existingKeys = new Set(
-        (migratedData.subjects ?? []).map(
-          (s) => `${s.class_id}::${s.subject_name.toUpperCase()}::${(s.kitab_name ?? '').toUpperCase()}`
-        )
-      );
-      const seedSubjects = this.buildInitialSubjects(now).filter(
-        (s) =>
-          !existingKeys.has(
-            `${s.class_id}::${s.subject_name.toUpperCase()}::${(s.kitab_name ?? '').toUpperCase()}`
-          )
-      );
-      migratedData.subjects = [...(migratedData.subjects ?? []), ...seedSubjects];
-    }
-
-    if (!oldDb.version || oldDb.version < 5) {
-      const seedClasses = this.buildSeedClasses(now);
-      const classById = new Set((migratedData.classes ?? []).map((c) => c.id));
-      const missingClasses = seedClasses.filter((c) => !classById.has(c.id));
-      if (missingClasses.length > 0) {
-        migratedData.classes = [...(migratedData.classes ?? []), ...missingClasses];
-      }
-
-      const existingNis = new Set((migratedData.students ?? []).map((s) => s.nis));
-      const missingStudents = this.buildInitialStudents(migratedData.classes, now).filter(
-        (s) => !existingNis.has(s.nis)
-      );
-      if (missingStudents.length > 0) {
-        migratedData.students = [...(migratedData.students ?? []), ...missingStudents];
-      }
-
-      const existingSubKeys = new Set(
-        (migratedData.subjects ?? []).map(
-          (s) => `${s.class_id}::${s.subject_name.toUpperCase()}::${(s.kitab_name ?? '').toUpperCase()}`
-        )
-      );
-      const missingSubjects = this.buildInitialSubjects(now).filter(
-        (s) =>
-          !existingSubKeys.has(
-            `${s.class_id}::${s.subject_name.toUpperCase()}::${(s.kitab_name ?? '').toUpperCase()}`
-          )
-      );
-      if (missingSubjects.length > 0) {
-        migratedData.subjects = [...(migratedData.subjects ?? []), ...missingSubjects];
-      }
     }
 
     if (!oldDb.version || oldDb.version < 6) {
@@ -536,13 +365,26 @@ export class LocalRepository implements IDataRepository {
       this.writeDb(db);
     }
 
-    if (
-      db.seeded &&
-      db.data.classes.length > 0 &&
-      db.data.students.length > 0 &&
-      db.data.subjects.length > 0 &&
-      db.data.users.length > 0
-    ) {
+    if (db.seeded && db.data.users.length > 0) {
+      return;
+    }
+
+    if (db.seeded) {
+      const defaultPassHash = await hashPassword('superadmin123');
+      const superAdmin: User = {
+        id: 'user-super-admin',
+        username: 'superadmin',
+        password_hash: defaultPassHash,
+        plain_password: 'superadmin123',
+        full_name: 'Super Admin',
+        role: 'SUPER_ADMIN',
+        assigned_class_ids: null,
+        is_active: true,
+        created_at: now,
+        updated_at: now,
+      };
+      db.data.users.push(superAdmin);
+      this.writeDb(db);
       return;
     }
 
@@ -554,18 +396,6 @@ export class LocalRepository implements IDataRepository {
         updated_at: now,
       };
       db.data.institutions.push(inst);
-    }
-
-    if (db.data.classes.length === 0) {
-      db.data.classes.push(...this.buildSeedClasses(now));
-    }
-
-    if (db.data.students.length === 0) {
-      db.data.students.push(...this.buildInitialStudents(db.data.classes, now));
-    }
-
-    if (db.data.subjects.length === 0) {
-      db.data.subjects.push(...this.buildInitialSubjects(now));
     }
 
     if (db.data.academic_periods.length === 0) {

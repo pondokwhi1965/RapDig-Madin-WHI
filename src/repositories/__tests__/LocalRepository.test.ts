@@ -43,38 +43,25 @@ describe('LocalRepository — Integritas, Cascade & RBAC', () => {
     await repo.ensureSeeded();
   });
 
-  it('melakukan seed data bawaan (10 kelas + data santri CSV) secara idempoten', async () => {
+  it('memulai aplikasi tanpa dataset demo (kelas/santri/mapel kosong) dan tetap menyimpan konfigurasi sistem', async () => {
     const classes = await repo.list('classes');
-    expect(classes.length).toBe(10);
-    expect(classes.map((c) => c.name)).toEqual([
-      '1 TSANAWIYAH (PA)',
-      '2 TSANAWIYAH (PA)',
-      '3 TSANAWIYAH (PA)',
-      '1 TSANAWIYAH (PI)',
-      '2 TSANAWIYAH (PI)',
-      '3 TSANAWIYAH (PI)',
-      '1 ALIYAH',
-      '2 ALIYAH',
-      '3 ALIYAH - A',
-      '3 ALIYAH - B',
-    ]);
+    expect(classes.length).toBe(0);
 
     const students = await repo.list('students');
-    expect(students.length).toBeGreaterThan(200);
+    expect(students.length).toBe(0);
 
     const subjects = await repo.list('subjects');
-    expect(subjects.length).toBe(84);
+    expect(subjects.length).toBe(0);
 
     const periods = await repo.list('academic_periods');
     expect(periods.length).toBe(1);
     expect(periods[0].semester).toBe('1');
 
-    // Seed kedua kali tidak menggandakan data
+    // Seed kedua kali tidak memunculkan dataset demo
     await repo.ensureSeeded();
-    const classesAfter = await repo.list('classes');
-    expect(classesAfter.length).toBe(10);
-    const studentsAfter = await repo.list('students');
-    expect(studentsAfter.length).toBe(students.length);
+    expect((await repo.list('classes')).length).toBe(0);
+    expect((await repo.list('students')).length).toBe(0);
+    expect((await repo.list('subjects')).length).toBe(0);
   });
 
   it('menolak NIS santri duplikat dan username duplikat', async () => {
@@ -277,7 +264,7 @@ describe('LocalRepository — Integritas, Cascade & RBAC', () => {
     const backupMaster = await repo.exportCategory('MASTER_DATA');
     expect(Array.isArray(backupMaster.subjects)).toBe(true);
     const initialCount = backupMaster.subjects.length;
-    expect(initialCount).toBeGreaterThanOrEqual(85);
+    expect(initialCount).toBe(1);
 
     await repo.delete('subjects', subject.id);
     expect((await repo.list('subjects')).length).toBe(initialCount - 1);
@@ -291,7 +278,7 @@ describe('LocalRepository — Integritas, Cascade & RBAC', () => {
     expect(logs.some((l) => l.action_type === 'CREATE_SUBJECT')).toBe(true);
   });
 
-  it('memigrasikan database v1 lama ke v5 dengan 10 kelas, santri CSV, dan 84 mapel', async () => {
+  it('tidak menyuntikkan ulang dataset demo saat database lama yang sudah seeded dimuat ulang', async () => {
     localStorage.setItem(
       'rapdig_whi_db_v1',
       JSON.stringify({
@@ -310,8 +297,8 @@ describe('LocalRepository — Integritas, Cascade & RBAC', () => {
     const classes = await migratedRepo.list('classes');
     const students = await migratedRepo.list('students');
     const subjects = await migratedRepo.list('subjects');
-    expect(classes.length).toBe(10);
-    expect(students.length).toBeGreaterThan(200);
-    expect(subjects.length).toBe(84);
+    expect(classes.length).toBe(1);
+    expect(students.length).toBe(0);
+    expect(subjects.length).toBe(0);
   });
 });

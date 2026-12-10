@@ -58,6 +58,32 @@ describe('Verifikasi Acceptance Criteria PRD §8 — Rapdig MyWHI', () => {
     localStorage.clear();
     repo = new LocalRepository();
     await repo.ensureSeeded();
+    await repo.batchUpsert(
+      'classes',
+      [
+        {
+          id: 'cls-1-tsanawiyah-pi',
+          name: '1 TSANAWIYAH (PI)',
+          level_group: 'TSANAWIYAH',
+          grade_number: 1,
+          gender_category: 'PUTRI',
+          is_final_grade: false,
+          sort_order: 4,
+          is_active: true,
+        },
+        {
+          id: 'cls-2-tsanawiyah-pi',
+          name: '2 TSANAWIYAH (PI)',
+          level_group: 'TSANAWIYAH',
+          grade_number: 2,
+          gender_category: 'PUTRI',
+          is_final_grade: false,
+          sort_order: 5,
+          is_active: true,
+        },
+      ],
+      (a, b) => a.id === b.id
+    );
   });
 
   it('AC 4 & AC 6: RBAC Admin Kelas terbatas pada kelas binaan & No. WA opsional sementara', async () => {

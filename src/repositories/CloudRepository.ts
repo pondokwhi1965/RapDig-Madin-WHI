@@ -12,7 +12,6 @@ import {
 } from 'firebase/firestore';
 import {
   DB_SCHEMA_VERSION,
-  DEFAULT_CLASSES,
   DEFAULT_EXAM_COMPONENTS,
   DEFAULT_IDENTITY_FIELDS_CONFIG,
   DEFAULT_INSTITUTION,
@@ -20,8 +19,6 @@ import {
   DEFAULT_REPORT_STATUSES,
   DEFAULT_TARGET_ASPECTS_CONFIG,
 } from '../constants';
-import { INITIAL_STUDENTS_CSV } from '../constants/initialStudentsCsv';
-import { DEFAULT_SUBJECTS } from '../constants/initialSubjects';
 import { firebaseApp } from '../lib/firebase';
 import { withQuotaGuard } from '../utils/dbQuotaHelper';
 import type {
@@ -38,12 +35,10 @@ import type {
   ReportStatusMaster,
   Student,
   StudentReportRecord,
-  Subject,
   SubjectGrade,
   User,
 } from '../types';
 import { generateUuid, hashPassword } from '../utils/crypto';
-import { parseStudentCsvText } from '../utils/excelHelper';
 import { canUserAccessClass } from '../utils/roleHelper';
 import type { IDataRepository, ListFilter } from './IDataRepository';
 
@@ -176,102 +171,6 @@ export class CloudRepository implements IDataRepository {
     }
   }
 
-  private buildSeedClasses(now: string): ClassRoom[] {
-    return DEFAULT_CLASSES.map((cls) => ({
-      ...cls,
-      created_at: now,
-      updated_at: now,
-    }));
-  }
-
-  private buildInitialSubjects(now: string): Subject[] {
-    return DEFAULT_SUBJECTS.map((s) => ({
-      ...s,
-      created_at: now,
-      updated_at: now,
-    }));
-  }
-
-  private buildInitialStudents(classes: ClassRoom[], now: string): Student[] {
-    const parsedRows = parseStudentCsvText(INITIAL_STUDENTS_CSV, classes);
-    const seenNis = new Set<string>();
-    const students: Student[] = [];
-
-    for (const row of parsedRows) {
-      if (!row.validToImport || !row.normalizedStudent) continue;
-      const n = row.normalizedStudent;
-      if (!n.nis || !n.full_name || !n.class_id) continue;
-      if (seenNis.has(n.nis)) continue;
-      seenNis.add(n.nis);
-
-      students.push({
-        id: `std-${n.nis}`,
-        e_id: n.e_id ?? null,
-        nis: n.nis,
-        nik: n.nik ?? null,
-        kk_number: n.kk_number ?? null,
-        nisn: n.nisn ?? null,
-        full_name: n.full_name,
-        gender: n.gender ?? 'L',
-        birth_place: n.birth_place ?? null,
-        birth_date: n.birth_date ?? null,
-        child_order: n.child_order ?? null,
-        siblings_count: n.siblings_count ?? null,
-        entry_date: n.entry_date ?? null,
-        asrama: n.asrama ?? null,
-        previous_school: n.previous_school ?? null,
-        previous_school_npsn: n.previous_school_npsn ?? null,
-        previous_school_address: n.previous_school_address ?? null,
-        formal_education_level: n.formal_education_level ?? null,
-        formal_class: n.formal_class ?? null,
-        address_street: n.address_street ?? null,
-        address_rt: n.address_rt ?? null,
-        address_rw: n.address_rw ?? null,
-        address_village: n.address_village ?? null,
-        address_district: n.address_district ?? null,
-        address_city: n.address_city ?? null,
-        address_province: n.address_province ?? null,
-        address_postal_code: n.address_postal_code ?? null,
-        father_name: n.father_name ?? null,
-        father_nik: n.father_nik ?? null,
-        father_status: n.father_status ?? null,
-        father_birth_place: n.father_birth_place ?? null,
-        father_birth_date: n.father_birth_date ?? null,
-        father_education: n.father_education ?? null,
-        father_occupation: n.father_occupation ?? null,
-        father_income: n.father_income ?? null,
-        father_phone: n.father_phone ?? null,
-        mother_name: n.mother_name ?? null,
-        mother_nik: n.mother_nik ?? null,
-        mother_status: n.mother_status ?? null,
-        mother_birth_place: n.mother_birth_place ?? null,
-        mother_birth_date: n.mother_birth_date ?? null,
-        mother_education: n.mother_education ?? null,
-        mother_occupation: n.mother_occupation ?? null,
-        mother_income: n.mother_income ?? null,
-        mother_phone: n.mother_phone ?? null,
-        guardian_name: n.guardian_name ?? null,
-        guardian_nik: n.guardian_nik ?? null,
-        guardian_birth_place: n.guardian_birth_place ?? null,
-        guardian_birth_date: n.guardian_birth_date ?? null,
-        guardian_education: n.guardian_education ?? null,
-        guardian_occupation: n.guardian_occupation ?? null,
-        guardian_income: n.guardian_income ?? null,
-        guardian_phone: n.guardian_phone ?? null,
-        guardian_wa: n.guardian_wa ?? null,
-        email: n.email ?? null,
-        class_id: n.class_id,
-        active_status: n.active_status ?? 'AKTIF',
-        validation_status: n.validation_status ?? 'RESIDU',
-        document_verified: n.document_verified ?? false,
-        created_at: now,
-        updated_at: now,
-      });
-    }
-
-    return students;
-  }
-
   private async assertCanAccessClass(classId: string): Promise<void> {
     if (!this.actor) return;
     if (this.actor.role === 'SUPER_ADMIN' || this.actor.role === 'ADMIN_UNIT') return;
@@ -393,9 +292,6 @@ export class CloudRepository implements IDataRepository {
 
     const [
       institutions,
-      classes,
-      students,
-      subjects,
       periods,
       examSettings,
       statusMasters,
@@ -404,9 +300,6 @@ export class CloudRepository implements IDataRepository {
       users,
     ] = await Promise.all([
       this.fetchAll('institutions'),
-      this.fetchAll('classes'),
-      this.fetchAll('students'),
-      this.fetchAll('subjects'),
       this.fetchAll('academic_periods'),
       this.fetchAll('exam_settings'),
       this.fetchAll('report_status_masters'),
@@ -469,43 +362,6 @@ export class CloudRepository implements IDataRepository {
           id: inst.id,
           data: inst as unknown as Record<string, unknown>,
         });
-      }
-
-      let seedClasses = classes;
-      if (classes.length === 0) {
-        seedClasses = this.buildSeedClasses(now);
-        for (const cls of seedClasses) {
-          ops.push({
-            type: 'set',
-            entity: 'classes',
-            id: cls.id,
-            data: cls as unknown as Record<string, unknown>,
-          });
-        }
-      }
-
-      if (students.length === 0) {
-        const initialStudents = this.buildInitialStudents(seedClasses, now);
-        for (const st of initialStudents) {
-          ops.push({
-            type: 'set',
-            entity: 'students',
-            id: st.id,
-            data: st as unknown as Record<string, unknown>,
-          });
-        }
-      }
-
-      if (subjects.length === 0) {
-        const initialSubjects = this.buildInitialSubjects(now);
-        for (const subj of initialSubjects) {
-          ops.push({
-            type: 'set',
-            entity: 'subjects',
-            id: subj.id,
-            data: subj as unknown as Record<string, unknown>,
-          });
-        }
       }
 
       let activePeriod = periods.find((p) => p.is_active) ?? periods[0];
@@ -1159,6 +1015,15 @@ export class CloudRepository implements IDataRepository {
     });
 
     await this.commitOperations(ops);
+    const seedMetaRef = doc(this.db, 'rapdig_meta', 'seed_state');
+    await withQuotaGuard(() =>
+      setDoc(seedMetaRef, {
+        seeded: true,
+        katabah_migrated: true,
+        seeded_at: now,
+        updated_at: now,
+      })
+    );
     this.seededPromise = null;
   }
 }

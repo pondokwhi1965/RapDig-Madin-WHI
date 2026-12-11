@@ -4,14 +4,29 @@ import * as XLSX from 'xlsx';
 import { BarChart3, CheckCircle2, Filter, AlertTriangle, Download, Printer } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
-import { computeClassLedger, formatSubjectDisplayName } from '../../../utils/gradeCalculator';
+import {
+  calculateFinalScore,
+  computeClassLedger,
+  formatSubjectDisplayName,
+  hasFilledSubjectGrade,
+} from '../../../utils/gradeCalculator';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
 
 export const GradeRecapPage: React.FC = () => {
   const { canAccessClass } = useAuth();
-  const { activePeriod, classes, students, subjects, subjectGrades, institution, kopDataUrl, logoDataUrl } =
-    useAppData();
+  const {
+    activePeriod,
+    classes,
+    students,
+    subjects,
+    subjectGrades,
+    reportRecords,
+    examSettings,
+    institution,
+    kopDataUrl,
+    logoDataUrl,
+  } = useAppData();
 
   const visibleClasses = useMemo(
     () => classes.filter((c) => c.is_active && canAccessClass(c.id)),
@@ -52,9 +67,53 @@ export const GradeRecapPage: React.FC = () => {
     [subjectGrades, activePeriod?.id, selectedClassId]
   );
 
+  const syncedPeriodGrades = useMemo(() => {
+    const examCardTakenMap = new Map<string, boolean>();
+    for (const rec of reportRecords) {
+      if (rec.period_id === activePeriod?.id) {
+        examCardTakenMap.set(rec.student_id, Boolean(rec.exam_card_taken));
+      }
+    }
+
+    if (!examSettings) {
+      return periodClassGrades.map((g) =>
+        hasFilledSubjectGrade(g) ? g : { ...g, final_score: null }
+      );
+    }
+
+    const activeComps = examSettings.components.filter((c) => c.active);
+    const uncollectedHidden = examSettings.uncollected_card_hidden_components ?? [];
+    const hideAll = uncollectedHidden.includes('ALL');
+    const hiddenCalc = examSettings.hidden_score_calculation ?? 'INCLUDE';
+
+    return periodClassGrades.map((g) => {
+      if (!hasFilledSubjectGrade(g)) {
+        return { ...g, final_score: null };
+      }
+      const hiddenMap: Record<string, boolean> = { ...(g.hidden_components ?? {}) };
+      if (!examCardTakenMap.get(g.student_id) && uncollectedHidden.length > 0) {
+        for (const comp of activeComps) {
+          if (hideAll || uncollectedHidden.includes(comp.code)) {
+            hiddenMap[comp.code] = true;
+          }
+        }
+      }
+      const liveFinal = calculateFinalScore(
+        g.component_scores,
+        examSettings.components,
+        examSettings.calculation_mode,
+        {
+          hiddenComponents: hiddenMap,
+          hiddenCalculation: hiddenCalc,
+        }
+      );
+      return { ...g, final_score: liveFinal };
+    });
+  }, [periodClassGrades, reportRecords, activePeriod?.id, examSettings]);
+
   const ledgerRows = useMemo(
-    () => computeClassLedger(activeStudents, classSubjects, periodClassGrades),
-    [activeStudents, classSubjects, periodClassGrades]
+    () => computeClassLedger(activeStudents, classSubjects, syncedPeriodGrades),
+    [activeStudents, classSubjects, syncedPeriodGrades]
   );
 
   const displayedRows = useMemo(() => {
@@ -223,7 +282,7 @@ export const GradeRecapPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {classSubjects.map((sub) => {
               const filled = activeStudents.filter((st) =>
-                periodClassGrades.some(
+                syncedPeriodGrades.some(
                   (g) =>
                     g.student_id === st.id &&
                     g.subject_id === sub.id &&

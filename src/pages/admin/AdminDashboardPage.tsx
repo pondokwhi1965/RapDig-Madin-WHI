@@ -18,7 +18,9 @@ import {
   getCutOffRemainingMs,
   isCutOffLocked,
 } from '../../utils/cutoffHelper';
+import { DEFAULT_EXAM_COMPONENTS } from '../../constants';
 import { classifyStudentsResidu } from '../../utils/validators';
+import { hasFilledSubjectGrade } from '../../utils/gradeCalculator';
 import { SortableHeader } from '../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../hooks/useTableSort';
 
@@ -29,6 +31,7 @@ export const AdminDashboardPage: React.FC = () => {
     classes,
     students,
     subjects,
+    examSettings,
     subjectGrades,
     reportRecords,
     appSettings,
@@ -63,8 +66,16 @@ export const AdminDashboardPage: React.FC = () => {
   }).length;
   const heldCount = activeStudents.length - publishedCount;
 
+  const activeComponents = (examSettings?.components ?? DEFAULT_EXAM_COMPONENTS).filter(
+    (c) => c.active
+  );
+
   const periodGrades = subjectGrades.filter(
-    (g) => g.period_id === activePeriod?.id && g.final_score !== null && canAccessClass(g.class_id)
+    (g) =>
+      g.period_id === activePeriod?.id &&
+      g.final_score !== null &&
+      hasFilledSubjectGrade(g) &&
+      canAccessClass(g.class_id)
   );
   const overallAvg =
     periodGrades.length > 0
@@ -231,10 +242,39 @@ export const AdminDashboardPage: React.FC = () => {
                 const classRows = visibleClasses.map((cls) => {
                   const clsStudents = activeStudents.filter((s) => s.class_id === cls.id);
                   const clsSubjects = subjects.filter((s) => s.class_id === cls.id && s.is_active);
-                  const expectedGrades = clsStudents.length * clsSubjects.length;
-                  const filledGrades = periodGrades.filter((g) => g.class_id === cls.id).length;
+                  const gradeMap = new Map<string, (typeof subjectGrades)[number]>();
+                  for (const g of subjectGrades) {
+                    if (g.period_id === activePeriod?.id && g.class_id === cls.id) {
+                      gradeMap.set(`${g.student_id}::${g.subject_id}`, g);
+                    }
+                  }
+                  const expectedEntries =
+                    clsStudents.length * clsSubjects.length * Math.max(1, activeComponents.length);
+                  let filledEntries = 0;
+                  for (const st of clsStudents) {
+                    for (const sub of clsSubjects) {
+                      const g = gradeMap.get(`${st.id}::${sub.id}`);
+                      if (!g) continue;
+                      if (activeComponents.length === 0) {
+                        if (hasFilledSubjectGrade(g)) filledEntries += 1;
+                      } else {
+                        for (const comp of activeComponents) {
+                          const raw =
+                            g.component_scores?.[comp.code] ??
+                            (comp.code === 'KATABAH' ? g.component_scores?.['KITABAH'] : undefined);
+                          if (typeof raw === 'number' && !Number.isNaN(raw)) {
+                            filledEntries += 1;
+                          }
+                        }
+                      }
+                    }
+                  }
                   const pct =
-                    expectedGrades > 0 ? Math.round((filledGrades / expectedGrades) * 100) : 0;
+                    expectedEntries > 0
+                      ? filledEntries >= expectedEntries
+                        ? 100
+                        : Math.min(99, Math.round((filledEntries / expectedEntries) * 100))
+                      : 0;
                   const validatedCount = periodRecords.filter(
                     (r) => r.class_id === cls.id && r.is_validated
                   ).length;

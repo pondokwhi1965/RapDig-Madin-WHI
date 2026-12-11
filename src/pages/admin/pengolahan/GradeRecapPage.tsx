@@ -10,6 +10,7 @@ import {
   formatSubjectDisplayName,
   hasFilledSubjectGrade,
 } from '../../../utils/gradeCalculator';
+import { exportClassLedgerToPdf } from '../../../utils/ledgerPdfExporter';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
 
@@ -194,7 +195,16 @@ export const GradeRecapPage: React.FC = () => {
   };
 
   const handlePrintLegerPdf = () => {
-    window.print();
+    if (displayedRows.length === 0) return;
+    exportClassLedgerToPdf({
+      rows: displayedRows,
+      subjects: classSubjects,
+      className: selectedClass?.name ?? 'Kelas',
+      period: activePeriod,
+      institution,
+      kopDataUrl,
+      logoDataUrl,
+    });
   };
 
   return (
@@ -354,44 +364,42 @@ export const GradeRecapPage: React.FC = () => {
           <table className="w-full text-xs sm:text-sm text-left">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
               <tr>
-                <th className="py-3 px-3 w-14 text-center">
+                <th className="py-3 px-3 whitespace-nowrap text-center">
                   <SortableHeader label="Rank" active={sortKey === 'rank'} dir={sortDir} onClick={() => toggleSort('rank')} />
                 </th>
-                <th className="py-3 px-3 w-24">
+                <th className="py-3 px-3 whitespace-nowrap">
                   <SortableHeader label="NIS" active={sortKey === 'nis'} dir={sortDir} onClick={() => toggleSort('nis')} />
                 </th>
-                <th className="py-3 px-3 min-w-[170px]">
+                <th className="py-3 px-3 whitespace-nowrap">
                   <SortableHeader label="Nama Santri" active={sortKey === 'full_name'} dir={sortDir} onClick={() => toggleSort('full_name')} />
                 </th>
-                <th className="py-3 px-3 text-center w-14">
+                <th className="py-3 px-3 text-center whitespace-nowrap">
                   <SortableHeader label="L/P" active={sortKey === 'gender'} dir={sortDir} onClick={() => toggleSort('gender')} className="mx-auto" />
                 </th>
                 {classSubjects.map((sub) => (
-                  <th key={sub.id} className="py-3 px-2.5 text-center min-w-[90px]">
+                  <th key={sub.id} className="py-3 px-3 text-center whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => toggleSort(`sub:${sub.id}`)}
-                      className="w-full text-center hover:text-whi-dark cursor-pointer"
+                      className="w-full text-center hover:text-whi-dark cursor-pointer whitespace-nowrap"
                       title={`Urutkan ${formatSubjectDisplayName(sub)}`}
                     >
-                      <div className="truncate max-w-[110px] mx-auto">
-                        {sub.subject_name}
-                      </div>
+                      <div className="whitespace-nowrap">{sub.subject_name}</div>
                       {sub.kitab_name && (
-                        <div className="text-[10px] font-normal text-slate-400 truncate max-w-[110px] mx-auto">
+                        <div className="text-[10px] font-normal text-slate-400 whitespace-nowrap">
                           {sub.kitab_name}
                         </div>
                       )}
                     </button>
                   </th>
                 ))}
-                <th className="py-3 px-3 text-center bg-whi-soft/70 font-bold">
+                <th className="py-3 px-3 text-center bg-whi-soft/70 font-bold whitespace-nowrap">
                   <SortableHeader label="Total" active={sortKey === 'total_score'} dir={sortDir} onClick={() => toggleSort('total_score')} />
                 </th>
-                <th className="py-3 px-3 text-center bg-whi-soft/70 font-bold">
+                <th className="py-3 px-3 text-center bg-whi-soft/70 font-bold whitespace-nowrap">
                   <SortableHeader label="Rata-Rata" active={sortKey === 'average_score'} dir={sortDir} onClick={() => toggleSort('average_score')} />
                 </th>
-                <th className="py-3 px-3 text-center">
+                <th className="py-3 px-3 text-center whitespace-nowrap">
                   <SortableHeader label="Status" active={sortKey === 'status'} dir={sortDir} onClick={() => toggleSort('status')} />
                 </th>
               </tr>
@@ -411,16 +419,16 @@ export const GradeRecapPage: React.FC = () => {
                     classSubjects.length > 0 && row.filled_count === classSubjects.length;
                   return (
                     <tr key={row.student.id} className="hover:bg-whi-soft/30">
-                      <td className="py-2.5 px-3 text-center font-bold text-whi-dark">
+                      <td className="py-2.5 px-3 text-center font-bold text-whi-dark whitespace-nowrap">
                         #{row.rank}
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-xs text-slate-600">
+                      <td className="py-2.5 px-3 font-mono text-xs text-slate-600 whitespace-nowrap">
                         {row.student.nis}
                       </td>
-                      <td className="py-2.5 px-3 font-semibold text-slate-900">
+                      <td className="py-2.5 px-3 font-semibold text-slate-900 whitespace-nowrap">
                         {row.student.full_name}
                       </td>
-                      <td className="py-2.5 px-3 text-center">
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
                         <span
                           className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
                             row.student.gender === 'L'
@@ -436,7 +444,7 @@ export const GradeRecapPage: React.FC = () => {
                         return (
                           <td
                             key={sub.id}
-                            className={`py-2.5 px-2.5 text-center ${
+                            className={`py-2.5 px-3 text-center whitespace-nowrap ${
                               score === null ? 'bg-amber-50/70 text-amber-600 font-medium' : 'text-slate-800'
                             }`}
                           >
@@ -444,19 +452,19 @@ export const GradeRecapPage: React.FC = () => {
                           </td>
                         );
                       })}
-                      <td className="py-2.5 px-3 text-center font-bold text-whi-dark bg-whi-soft/40">
+                      <td className="py-2.5 px-3 text-center font-bold text-whi-dark bg-whi-soft/40 whitespace-nowrap">
                         {row.total_score}
                       </td>
-                      <td className="py-2.5 px-3 text-center font-bold text-whi-primary bg-whi-soft/40">
+                      <td className="py-2.5 px-3 text-center font-bold text-whi-primary bg-whi-soft/40 whitespace-nowrap">
                         {row.average_score}
                       </td>
-                      <td className="py-2.5 px-3 text-center">
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
                         {complete ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 whitespace-nowrap">
                             <CheckCircle2 className="w-3 h-3" /> Lengkap
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 whitespace-nowrap">
                             <AlertTriangle className="w-3 h-3" /> {row.filled_count}/
                             {classSubjects.length}
                           </span>

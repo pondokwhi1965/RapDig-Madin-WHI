@@ -2,7 +2,12 @@ import { describe, it, expect } from 'vitest';
 import * as XLSX from 'xlsx';
 import { DEFAULT_EXAM_COMPONENTS, DEFAULT_PREDICATE_RULES } from '../../constants';
 import type { ExamSettings, Student, Subject } from '../../types';
-import { calculateFinalScore, computeClassLedger, resolvePredicate } from '../gradeCalculator';
+import {
+  calculateFinalScore,
+  computeClassLedger,
+  hasFilledSubjectGrade,
+  resolvePredicate,
+} from '../gradeCalculator';
 import { buildGradeExportMatrix, parseClassGradesImportBuffer } from '../excelHelper';
 
 const EXTRA_STUDENT_FIELDS = {
@@ -239,5 +244,43 @@ describe('gradeCalculator & Multi-Mapel Excel Helper', () => {
     expect(parsed.rows[0].gradePayloads[0].predicate).toBe('A');
     expect(parsed.rows[1].validToImport).toBe(false);
     expect(parsed.rows[1].errors[0]).toMatch(/0–100/);
+  });
+
+  it('tidak mengubah nilai kosong (null) menjadi 0 saat hiddenCalculation ZERO, dan menganggap sisa final_score 0 tanpa komponen sebagai kosong', () => {
+    const emptyResult = calculateFinalScore(
+      { MUSYAFAHAH: null, KATABAH: null },
+      DEFAULT_EXAM_COMPONENTS,
+      'AVERAGE',
+      {
+        hiddenComponents: { MUSYAFAHAH: true },
+        hiddenCalculation: 'ZERO',
+      }
+    );
+    expect(emptyResult).toBeNull();
+
+    const filledHiddenResult = calculateFinalScore(
+      { MUSYAFAHAH: 80, KATABAH: 90 },
+      DEFAULT_EXAM_COMPONENTS,
+      'AVERAGE',
+      {
+        hiddenComponents: { MUSYAFAHAH: true },
+        hiddenCalculation: 'ZERO',
+      }
+    );
+    expect(filledHiddenResult).toBe(45);
+
+    expect(
+      hasFilledSubjectGrade({
+        component_scores: { MUSYAFAHAH: null, KATABAH: null },
+        final_score: 0,
+      })
+    ).toBe(false);
+
+    expect(
+      hasFilledSubjectGrade({
+        component_scores: { MUSYAFAHAH: 0, KATABAH: null },
+        final_score: 0,
+      })
+    ).toBe(true);
   });
 });

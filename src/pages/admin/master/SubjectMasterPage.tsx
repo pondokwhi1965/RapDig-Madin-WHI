@@ -36,7 +36,7 @@ import {
 
 export const SubjectMasterPage: React.FC = () => {
   const { role } = useAuth();
-  const { classes, subjects, subjectGrades, refresh } = useAppData();
+  const { classes, subjects, students, subjectGrades, refresh } = useAppData();
   const isSuperAdmin = role === 'SUPER_ADMIN';
 
   const [filterClassId, setFilterClassId] = useState<string>('ALL');
@@ -222,9 +222,18 @@ export const SubjectMasterPage: React.FC = () => {
   const handleDelete = async (s: Subject) => {
     setFeedback(null);
     setErrorMsg(null);
-    if (subjectGrades.some((g) => g.subject_id === s.id && hasFilledSubjectGrade(g))) {
-      const msg =
-        'Mata pelajaran ini masih memiliki nilai yang terisi. Hapus atau kosongkan nilainya terlebih dahulu hingga kosong ("-") sebelum menghapus mata pelajaran.';
+    const filledGrades = subjectGrades.filter(
+      (g) => g.subject_id === s.id && hasFilledSubjectGrade(g)
+    );
+    if (filledGrades.length > 0) {
+      const studentMap = new Map(students.map((st) => [st.id, st.full_name]));
+      const sampleNames = Array.from(
+        new Set(filledGrades.map((g) => studentMap.get(g.student_id) ?? 'Santri (sudah dihapus/pindah)'))
+      );
+      const preview = sampleNames.slice(0, 3).join(', ');
+      const extra =
+        sampleNames.length > 3 ? ` dan ${sampleNames.length - 3} santri lainnya` : '';
+      const msg = `Mata pelajaran ini masih memiliki nilai yang terisi untuk ${sampleNames.length} santri (${preview}${extra}). Hapus atau kosongkan nilainya terlebih dahulu hingga kosong ("-") sebelum menghapus mata pelajaran.`;
       setErrorMsg(msg);
       await ecoAlert({ title: 'Tidak Dapat Menghapus Mapel', message: msg, variant: 'warning' });
       return;

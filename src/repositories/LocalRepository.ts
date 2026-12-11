@@ -537,12 +537,20 @@ export class LocalRepository implements IDataRepository {
     }
 
     if (entity === 'subjects') {
-      const hasFilledGrades = db.data.subject_grades.some(
+      const filledGrades = db.data.subject_grades.filter(
         (g) => g.subject_id === id && hasFilledSubjectGrade(g)
       );
-      if (hasFilledGrades) {
+      if (filledGrades.length > 0) {
+        const studentMap = new Map(db.data.students.map((st) => [st.id, st.full_name]));
+        const names = Array.from(
+          new Set(
+            filledGrades.map((g) => studentMap.get(g.student_id) ?? 'Santri (sudah dihapus/pindah)')
+          )
+        );
+        const preview = names.slice(0, 3).join(', ');
+        const extra = names.length > 3 ? ` dan ${names.length - 3} santri lainnya` : '';
         throw new Error(
-          'Mata pelajaran ini masih memiliki nilai yang terisi. Hapus atau kosongkan nilainya terlebih dahulu hingga kosong ("-") sebelum menghapus mata pelajaran.'
+          `Mata pelajaran ini masih memiliki nilai yang terisi untuk ${names.length} santri (${preview}${extra}). Hapus atau kosongkan nilainya terlebih dahulu hingga kosong ("-") sebelum menghapus mata pelajaran.`
         );
       }
       db.data.subject_grades = db.data.subject_grades.filter((g) => g.subject_id !== id);

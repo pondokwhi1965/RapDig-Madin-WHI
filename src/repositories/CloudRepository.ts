@@ -552,13 +552,28 @@ export class CloudRepository implements IDataRepository {
           query(collection(this.db, this.colName('subject_grades')), where('subject_id', '==', id))
         )
       );
+      const filledDocs = gradesSnap.docs
+        .map((gDoc) => ({ id: gDoc.id, data: gDoc.data() as unknown as SubjectGrade }))
+        .filter((item) => hasFilledSubjectGrade(item.data));
+
+      if (filledDocs.length > 0) {
+        const allStudents = await this.fetchAll('students');
+        const studentMap = new Map(allStudents.map((st) => [st.id, st.full_name]));
+        const names = Array.from(
+          new Set(
+            filledDocs.map(
+              (item) => studentMap.get(item.data.student_id) ?? 'Santri (sudah dihapus/pindah)'
+            )
+          )
+        );
+        const preview = names.slice(0, 3).join(', ');
+        const extra = names.length > 3 ? ` dan ${names.length - 3} santri lainnya` : '';
+        throw new Error(
+          `Mata pelajaran ini masih memiliki nilai yang terisi untuk ${names.length} santri (${preview}${extra}). Hapus atau kosongkan nilainya terlebih dahulu hingga kosong ("-") sebelum menghapus mata pelajaran.`
+        );
+      }
+
       for (const g of gradesSnap.docs) {
-        const gradeData = g.data() as unknown as SubjectGrade;
-        if (hasFilledSubjectGrade(gradeData)) {
-          throw new Error(
-            'Mata pelajaran ini masih memiliki nilai yang terisi. Hapus atau kosongkan nilainya terlebih dahulu hingga kosong ("-") sebelum menghapus mata pelajaran.'
-          );
-        }
         ops.push({ type: 'delete', entity: 'subject_grades', id: g.id });
       }
     }

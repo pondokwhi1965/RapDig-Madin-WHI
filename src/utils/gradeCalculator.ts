@@ -26,9 +26,8 @@ export function formatSubjectDisplayName(
 export function hasFilledSubjectGrade(
   grade: Pick<SubjectGrade, 'component_scores' | 'final_score'>
 ): boolean {
-  if (grade.final_score !== null && grade.final_score !== undefined) return true;
   return Object.values(grade.component_scores ?? {}).some(
-    (v) => v !== null && v !== undefined
+    (v) => typeof v === 'number' && !Number.isNaN(v)
   );
 }
 
@@ -62,7 +61,12 @@ export function calculateFinalScore(
       const rawScore =
         componentScores[c.code] ??
         (c.code === 'KATABAH' ? componentScores['KITABAH'] : undefined);
-      const score = isHidden && hiddenMode === 'ZERO' ? 0 : rawScore;
+      const hasRawScore =
+        typeof rawScore === 'number' &&
+        !Number.isNaN(rawScore) &&
+        rawScore >= 0 &&
+        rawScore <= 100;
+      const score = isHidden && hiddenMode === 'ZERO' && hasRawScore ? 0 : rawScore;
       return {
         config: c,
         score,

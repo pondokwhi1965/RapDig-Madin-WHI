@@ -2,6 +2,7 @@ import React from 'react';
 import { ExternalLink, LogOut, Menu, CalendarDays } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import { ROLE_LABELS } from '../../utils/roleHelper';
 import { ConnectivityStatusBadge } from './ConnectivityStatusBadge';
 
@@ -12,6 +13,7 @@ interface AdminHeaderProps {
 export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleMobileMenu }) => {
   const { user, role, logout } = useAuth();
   const { activePeriod } = useAppData();
+  const { confirmIfDirty } = useUnsavedChanges();
 
   const initials = (user?.full_name ?? 'A')
     .split(/\s+/)
@@ -69,7 +71,11 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleMobileMenu }) 
 
         <button
           type="button"
-          onClick={() => logout()}
+          onClick={async () => {
+            if (await confirmIfDirty()) {
+              await logout();
+            }
+          }}
           className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#ffdad6]/70 hover:bg-[#ffdad6] text-[#93000a] border border-[#ba1a1a]/20 text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 shrink-0"
           title="Logout"
         >

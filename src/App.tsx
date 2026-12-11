@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-
 import { ShieldAlert } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppDataProvider } from './context/AppDataContext';
+import { UnsavedChangesProvider } from './context/UnsavedChangesContext';
 import { isUnitApproverRole } from './utils/roleHelper';
 import { AdminLayout } from './components/layout/AdminLayout';
 import { EcoDialogHost } from './components/shared/EcoDialog';
@@ -213,7 +214,8 @@ export const App: React.FC = () => {
   return (
     <AuthProvider>
       <AppDataProvider>
-        <BrowserRouter>
+        <UnsavedChangesProvider>
+          <BrowserRouter>
           <AppErrorBoundary>
             <Suspense fallback={<PageLoader />}>
             <Routes>
@@ -346,6 +348,7 @@ export const App: React.FC = () => {
           </AppErrorBoundary>
           <EcoDialogHost />
         </BrowserRouter>
+        </UnsavedChangesProvider>
       </AppDataProvider>
     </AuthProvider>
   );

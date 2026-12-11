@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate, type NavLinkProps } from 'react-router-dom';
 import {
   Activity,
   Award,
@@ -28,7 +28,33 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import { isUnitApproverRole } from '../../utils/roleHelper';
+
+const GuardedNavLink: React.FC<NavLinkProps> = ({ to, onClick, ...rest }) => {
+  const { isDirty, confirmIfDirty } = useUnsavedChanges();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  return (
+    <NavLink
+      to={to}
+      onClick={async (e) => {
+        const targetPath = typeof to === 'string' ? to : to.pathname ?? '';
+        if (isDirty && targetPath && targetPath !== location.pathname) {
+          e.preventDefault();
+          const ok = await confirmIfDirty();
+          if (!ok) return;
+          onClick?.(e);
+          navigate(to);
+          return;
+        }
+        onClick?.(e);
+      }}
+      {...rest}
+    />
+  );
+};
 
 interface AdminSidebarProps {
   mobileOpen: boolean;
@@ -117,10 +143,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-1.5">
-        <NavLink to="/admin" end className={linkClass} onClick={onCloseMobile}>
+        <GuardedNavLink to="/admin" end className={linkClass} onClick={onCloseMobile}>
           <LayoutDashboard className="w-4 h-4 shrink-0" />
           <span>Dashboard</span>
-        </NavLink>
+        </GuardedNavLink>
 
         {/* Master Data */}
         <div className="pt-2">
@@ -137,28 +163,28 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
             <div className="mt-1 space-y-0.5 animate-scale-in">
               {canManageUnitMaster && (
                 <>
-                  <NavLink to="/admin/master/lembaga" className={linkClass} onClick={onCloseMobile}>
+                  <GuardedNavLink to="/admin/master/lembaga" className={linkClass} onClick={onCloseMobile}>
                     <Building2 className="w-4 h-4 shrink-0" />
                     <span>Identitas Lembaga</span>
-                  </NavLink>
-                  <NavLink to="/admin/master/periode" className={linkClass} onClick={onCloseMobile}>
+                  </GuardedNavLink>
+                  <GuardedNavLink to="/admin/master/periode" className={linkClass} onClick={onCloseMobile}>
                     <CalendarRange className="w-4 h-4 shrink-0" />
                     <span>Semester &amp; Tahun</span>
-                  </NavLink>
+                  </GuardedNavLink>
                 </>
               )}
-              <NavLink to="/admin/master/kelas" className={linkClass} onClick={onCloseMobile}>
+              <GuardedNavLink to="/admin/master/kelas" className={linkClass} onClick={onCloseMobile}>
                 <UsersRound className="w-4 h-4 shrink-0" />
                 <span>Kelas &amp; Rombel</span>
-              </NavLink>
-              <NavLink to="/admin/master/mapel" className={linkClass} onClick={onCloseMobile}>
+              </GuardedNavLink>
+              <GuardedNavLink to="/admin/master/mapel" className={linkClass} onClick={onCloseMobile}>
                 <BookOpenCheck className="w-4 h-4 shrink-0" />
                 <span>Mapel &amp; Pengampu</span>
-              </NavLink>
-              <NavLink to="/admin/master/santri" className={linkClass} onClick={onCloseMobile}>
+              </GuardedNavLink>
+              <GuardedNavLink to="/admin/master/santri" className={linkClass} onClick={onCloseMobile}>
                 <GraduationCap className="w-4 h-4 shrink-0" />
                 <span>Data Santri</span>
-              </NavLink>
+              </GuardedNavLink>
             </div>
           )}
         </div>
@@ -168,14 +194,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
           <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300/90">
             Akademik &amp; Penilaian
           </p>
-          <NavLink to="/admin/akademik/kartu-ujian" className={linkClass} onClick={onCloseMobile}>
+          <GuardedNavLink to="/admin/akademik/kartu-ujian" className={linkClass} onClick={onCloseMobile}>
             <CreditCard className="w-4 h-4 shrink-0" />
             <span>Pengambilan Kartu</span>
-          </NavLink>
-          <NavLink to="/admin/akademik/ujian" className={linkClass} onClick={onCloseMobile}>
+          </GuardedNavLink>
+          <GuardedNavLink to="/admin/akademik/ujian" className={linkClass} onClick={onCloseMobile}>
             <Settings2 className="w-4 h-4 shrink-0" />
             <span>Pengaturan Ujian</span>
-          </NavLink>
+          </GuardedNavLink>
 
           {(
             [
@@ -233,7 +259,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
                       </p>
                     ) : (
                       activeClasses.map((cls) => (
-                        <NavLink
+                        <GuardedNavLink
                           key={`${section.key}-${cls.id}`}
                           to={`${section.basePath}/${cls.id}`}
                           className={subLinkClass}
@@ -241,7 +267,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
                         >
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                           <span className="truncate">{cls.name}</span>
-                        </NavLink>
+                        </GuardedNavLink>
                       ))
                     )}
                   </div>
@@ -256,7 +282,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
           <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300/90">
             Pengolahan & Publikasi
           </p>
-          <NavLink to="/admin/pengolahan/persetujuan" className={linkClass} onClick={onCloseMobile}>
+          <GuardedNavLink to="/admin/pengolahan/persetujuan" className={linkClass} onClick={onCloseMobile}>
             <FileCheck2 className="w-4 h-4 shrink-0" />
             <span className="flex-1 truncate">Pengajuan &amp; Persetujuan</span>
             {pendingApprovalCount > 0 && (
@@ -264,19 +290,19 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
                 {pendingApprovalCount}
               </span>
             )}
-          </NavLink>
-          <NavLink to="/admin/pengolahan/rekap" className={linkClass} onClick={onCloseMobile}>
+          </GuardedNavLink>
+          <GuardedNavLink to="/admin/pengolahan/rekap" className={linkClass} onClick={onCloseMobile}>
             <FileSpreadsheet className="w-4 h-4 shrink-0" />
             <span>Rekap & Progres</span>
-          </NavLink>
-          <NavLink to="/admin/pengolahan/validasi" className={linkClass} onClick={onCloseMobile}>
+          </GuardedNavLink>
+          <GuardedNavLink to="/admin/pengolahan/validasi" className={linkClass} onClick={onCloseMobile}>
             <ClipboardCheck className="w-4 h-4 shrink-0" />
             <span>Validasi Rapor</span>
-          </NavLink>
-          <NavLink to="/admin/rilis-cetak" className={linkClass} onClick={onCloseMobile}>
+          </GuardedNavLink>
+          <GuardedNavLink to="/admin/rilis-cetak" className={linkClass} onClick={onCloseMobile}>
             <Printer className="w-4 h-4 shrink-0" />
             <span>Rilis, WA & Cetak</span>
-          </NavLink>
+          </GuardedNavLink>
         </div>
 
         {/* Pengaturan (Super Admin only) */}
@@ -285,35 +311,35 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
             <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300/90">
               Pengaturan Sistem
             </p>
-            <NavLink to="/admin/pengaturan/layout" className={linkClass} onClick={onCloseMobile}>
+            <GuardedNavLink to="/admin/pengaturan/layout" className={linkClass} onClick={onCloseMobile}>
               <Palette className="w-4 h-4 shrink-0" />
               <span>Layout & QR Signer</span>
-            </NavLink>
-            <NavLink to="/admin/pengaturan/pengguna" className={linkClass} onClick={onCloseMobile}>
+            </GuardedNavLink>
+            <GuardedNavLink to="/admin/pengaturan/pengguna" className={linkClass} onClick={onCloseMobile}>
               <ShieldCheck className="w-4 h-4 shrink-0" />
               <span>Manajemen Pengguna</span>
-            </NavLink>
-            <NavLink to="/admin/pengaturan/log" className={linkClass} onClick={onCloseMobile}>
+            </GuardedNavLink>
+            <GuardedNavLink to="/admin/pengaturan/log" className={linkClass} onClick={onCloseMobile}>
               <Activity className="w-4 h-4 shrink-0" />
               <span>Log Aktivitas</span>
-            </NavLink>
-            <NavLink to="/admin/pengaturan/backup" className={linkClass} onClick={onCloseMobile}>
+            </GuardedNavLink>
+            <GuardedNavLink to="/admin/pengaturan/backup" className={linkClass} onClick={onCloseMobile}>
               <DatabaseBackup className="w-4 h-4 shrink-0" />
               <span>Backup & Restore</span>
-            </NavLink>
-            <NavLink to="/admin/pengaturan/aplikasi" className={linkClass} onClick={onCloseMobile}>
+            </GuardedNavLink>
+            <GuardedNavLink to="/admin/pengaturan/aplikasi" className={linkClass} onClick={onCloseMobile}>
               <Settings className="w-4 h-4 shrink-0" />
               <span>Pengaturan Aplikasi</span>
-            </NavLink>
+            </GuardedNavLink>
           </div>
         )}
 
         {/* Akun Saya (paling bawah untuk semua pengguna) */}
         <div className="pt-2 border-t border-white/10 mt-2">
-          <NavLink to="/admin/akun-saya" className={linkClass} onClick={onCloseMobile}>
+          <GuardedNavLink to="/admin/akun-saya" className={linkClass} onClick={onCloseMobile}>
             <UserIcon className="w-4 h-4 shrink-0" />
             <span>Akun Saya</span>
-          </NavLink>
+          </GuardedNavLink>
         </div>
       </nav>
     </div>

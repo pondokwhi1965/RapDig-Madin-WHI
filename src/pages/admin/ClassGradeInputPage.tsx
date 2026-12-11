@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -21,6 +21,7 @@ import {
 } from '../../constants';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
+import { useUnsavedChanges } from '../../context/UnsavedChangesContext';
 import { dataRepository } from '../../repositories';
 import { EcoModal } from '../../components/shared/EcoModal';
 import type { StudentReportRecord, SubjectGrade } from '../../types';
@@ -98,7 +99,26 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
     gradeLocks,
     appSettings,
     refresh,
+    refreshEntities,
   } = useAppData();
+  const { setGuard, confirmIfDirty } = useUnsavedChanges();
+  const [dirtyTabs, setDirtyTabs] = useState<{
+    grades: boolean;
+    targets: boolean;
+    homeroom: boolean;
+  }>({ grades: false, targets: false, homeroom: false });
+  const markTabDirty = useCallback((tab: 'grades' | 'targets' | 'homeroom') => {
+    setDirtyTabs((prev) => (prev[tab] ? prev : { ...prev, [tab]: true }));
+  }, []);
+  const saveHandlersRef = useRef<{
+    grades: () => Promise<boolean>;
+    targets: () => Promise<boolean>;
+    homeroom: () => Promise<boolean>;
+  }>({
+    grades: async () => true,
+    targets: async () => true,
+    homeroom: async () => true,
+  });
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   useEffect(() => {
@@ -287,6 +307,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
     }
     setScoreDrafts(next);
     setHiddenDrafts(nextHidden);
+    setDirtyTabs((prev) => ({ ...prev, grades: false }));
   }, [activePeriod?.id, selectedSubjectId, activeStudents, subjectGrades, activeComponents]);
 
   // Sinkronkan draft Aspek Target, Catatan Wali Kelas, & Keputusan
@@ -331,7 +352,56 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
     setNoteDrafts(nextNotes);
     setNoteStyleDrafts(nextNoteStyles);
     setDecisionDrafts(nextDecisions);
+    setDirtyTabs((prev) => ({ ...prev, targets: false, homeroom: false }));
   }, [activePeriod?.id, activeStudents, reportRecords]);
+
+  useEffect(() => {
+    const isCurrentDirty =
+      activeTab === 'grades'
+        ? dirtyTabs.grades
+        : activeTab === 'targets'
+          ? dirtyTabs.targets
+          : activeTab === 'homeroom'
+            ? dirtyTabs.homeroom
+            : false;
+
+    if (!isCurrentDirty) {
+      setGuard(null);
+      return;
+    }
+
+    const label =
+      activeTab === 'grades'
+        ? 'Simpan Nilai Mapel Ini'
+        : activeTab === 'targets'
+          ? 'Simpan Aspek Target'
+          : 'Simpan Catatan';
+    const message =
+      activeTab === 'grades'
+        ? 'Anda telah mengubah nilai pada mata pelajaran ini namun belum menyimpannya. Pastikan simpan terlebih dahulu.'
+        : activeTab === 'targets'
+          ? 'Anda telah mengubah isian Aspek Target namun belum menyimpannya. Pastikan simpan terlebih dahulu.'
+          : 'Anda telah mengubah Catatan santri namun belum menyimpannya. Pastikan simpan terlebih dahulu.';
+
+    setGuard({
+      isDirty: true,
+      message,
+      saveLabel: label,
+      onSave: () => {
+        if (activeTab === 'grades') return saveHandlersRef.current.grades();
+        if (activeTab === 'targets') return saveHandlersRef.current.targets();
+        return saveHandlersRef.current.homeroom();
+      },
+      onDiscard: () => {
+        setDirtyTabs((prev) => ({
+          ...prev,
+          [activeTab]: false,
+        }));
+      },
+    });
+  }, [activeTab, dirtyTabs, setGuard]);
+
+  useEffect(() => () => setGuard(null), [setGuard]);
 
   if (!currentClass) {
     return (
@@ -375,6 +445,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
   };
 
   const handleShowAllVisibility = () => {
+    markTabDirty('grades');
     setHiddenDrafts((prev) => {
       const next = { ...prev };
       for (const st of activeStudents) {
@@ -402,6 +473,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
 
   const handleApplyPartialVisibility = () => {
     if (visSelectedCompCodes.length === 0) return;
+    markTabDirty('grades');
     const shownSet = new Set(visSelectedStudentIds);
     setHiddenDrafts((prev) => {
       const next = { ...prev };
@@ -424,6 +496,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
   const handleScoreChange = (studentId: string, compCode: string, raw: string) => {
     setError(null);
     if (raw.trim() === '') {
+      markTabDirty('grades');
       setScoreDrafts((prev) => ({
         ...prev,
         [studentId]: { ...(prev[studentId] ?? {}), [compCode]: null },
@@ -433,6 +506,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
     const num = Number(raw);
     if (Number.isNaN(num)) return;
     const clamped = Math.max(0, Math.min(100, Math.round(num * 100) / 100));
+    markTabDirty('grades');
     setScoreDrafts((prev) => ({
       ...prev,
       [studentId]: { ...(prev[studentId] ?? {}), [compCode]: clamped },
@@ -449,6 +523,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
     if (!bulkExamCode) return;
     setError(null);
     if (bulkExamScore.trim() === '') {
+      markTabDirty('grades');
       setScoreDrafts((prev) => {
         const next = { ...prev };
         for (const st of activeStudents) {
@@ -464,6 +539,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
       return;
     }
     const clamped = Math.max(0, Math.min(100, Math.round(num * 100) / 100));
+    markTabDirty('grades');
     setScoreDrafts((prev) => {
       const next = { ...prev };
       for (const st of activeStudents) {
@@ -538,12 +614,12 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
     }
   };
 
-  const handleSaveSubjectGrades = async () => {
+  const handleSaveSubjectGrades = async (): Promise<boolean> => {
     if (cutOffLocked) {
       setError('Input nilai sedang dikunci (CutOff aktif). Hubungi Superadmin untuk membuka kunci.');
-      return;
+      return false;
     }
-    if (!activePeriod || !selectedSubjectId) return;
+    if (!activePeriod || !selectedSubjectId) return false;
     setSaving(true);
     setError(null);
     setSuccessMsg(null);
@@ -607,8 +683,9 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
         setSuccessMsg(
           `Nilai mapel "${subName}" sedang dikunci. Pengajuan perubahan nilai telah dikirim ke Admin Unit / Super Admin.`
         );
-        await refresh();
-        return;
+        setDirtyTabs((prev) => ({ ...prev, grades: false }));
+        await refreshEntities(['approval_requests']);
+        return true;
       }
 
       const res = await dataRepository.batchUpsert(
@@ -625,9 +702,12 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
         `Menyimpan nilai mapel ${subName} kelas ${currentClass.name} (${res.inserted} baru, ${res.updated} diperbarui).`
       );
       setSuccessMsg(`Nilai mapel "${subName}" berhasil disimpan untuk ${eligibleStudents.length} santri valid.`);
-      await refresh();
+      setDirtyTabs((prev) => ({ ...prev, grades: false }));
+      await refreshEntities(['subject_grades']);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan nilai mapel.');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -777,12 +857,12 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
     actionType: string,
     description: string,
     successText: string
-  ) => {
+  ): Promise<boolean> => {
     if (cutOffLocked) {
       setError('Perubahan data nilai rapor sedang dikunci (CutOff aktif).');
-      return;
+      return false;
     }
-    if (!activePeriod) return;
+    if (!activePeriod) return false;
     setSaving(true);
     setError(null);
     setSuccessMsg(null);
@@ -831,9 +911,18 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
 
       await dataRepository.logActivity(actionType, description);
       setSuccessMsg(successText);
-      await refresh();
+      setDirtyTabs((prev) => ({
+        ...prev,
+        ...(actionType === 'UPDATE_TARGET_ASPECTS' || actionType === 'IMPORT_TARGET_ASPECTS'
+          ? { targets: false }
+          : {}),
+        ...(actionType === 'UPDATE_HOMEROOM_NOTE' ? { homeroom: false } : {}),
+      }));
+      await refreshEntities(['student_report_records']);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan data rapor.');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -886,6 +975,12 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
       `Menyimpan Catatan ${currentClass.name}.`,
       `Catatan untuk ${activeStudents.length} santri berhasil disimpan.`
     );
+
+  saveHandlersRef.current = {
+    grades: handleSaveSubjectGrades,
+    targets: handleSaveTargets,
+    homeroom: handleSaveHomeroomNotes,
+  };
 
   const handleSaveDecisions = () =>
     upsertReportRecords(
@@ -1060,7 +1155,9 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                         ? `Nilai mapel "${subLabel}" sedang dikunci. Kirim pengajuan perubahan nilai untuk kelas ${currentClass.name}?`
                         : `Simpan nilai mapel "${subLabel}" untuk ${activeStudents.length} santri kelas ${currentClass.name}?`,
                       confirmLabel: isRequest ? 'Ya, Ajukan Perubahan' : 'Ya, Simpan Nilai',
-                      onConfirm: handleSaveSubjectGrades,
+                      onConfirm: async () => {
+                        await handleSaveSubjectGrades();
+                      },
                     });
                   }}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold shadow-sm transition-all duration-200 disabled:opacity-60"
@@ -1106,10 +1203,16 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                     title: `Konfirmasi Simpan ${tabLabel}`,
                     message: `Simpan perubahan ${tabLabel} untuk ${activeStudents.length} santri kelas ${currentClass.name}?`,
                     confirmLabel: 'Ya, Simpan',
-                    onConfirm: () => {
-                      if (activeTab === 'targets') return handleSaveTargets();
-                      if (activeTab === 'homeroom') return handleSaveHomeroomNotes();
-                      return handleSaveDecisions();
+                    onConfirm: async () => {
+                      if (activeTab === 'targets') {
+                        await handleSaveTargets();
+                        return;
+                      }
+                      if (activeTab === 'homeroom') {
+                        await handleSaveHomeroomNotes();
+                        return;
+                      }
+                      await handleSaveDecisions();
                     },
                   });
                 }}
@@ -1164,8 +1267,12 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
             <label className="text-xs font-semibold text-slate-600 shrink-0">Pilih Mapel:</label>
             <select
               value={selectedSubjectId}
-              onChange={(e) => {
-                setSelectedSubjectId(e.target.value);
+              onChange={async (e) => {
+                const nextId = e.target.value;
+                if (nextId === selectedSubjectId) return;
+                const ok = await confirmIfDirty();
+                if (!ok) return;
+                setSelectedSubjectId(nextId);
                 setError(null);
                 setSuccessMsg(null);
               }}
@@ -1959,6 +2066,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                                   onChange={(e) => {
                                                     if (isHiddenByCard) return;
                                                     const show = e.target.checked;
+                                                    markTabDirty('grades');
                                                     setHiddenDrafts((prev) => ({
                                                       ...prev,
                                                       [st.id]: {
@@ -2102,11 +2210,13 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                 ) : (
                   filteredActiveStudents.map((st, idx) => {
                   const d = targetDrafts[st.id] ?? DEFAULT_TARGET_DRAFT;
-                  const updateField = <K extends keyof TargetDraft>(key: K, val: TargetDraft[K]) =>
+                  const updateField = <K extends keyof TargetDraft>(key: K, val: TargetDraft[K]) => {
+                    markTabDirty('targets');
                     setTargetDrafts((prev) => ({
                       ...prev,
                       [st.id]: { ...(prev[st.id] ?? DEFAULT_TARGET_DRAFT), [key]: val },
                     }));
+                  };
 
                   return (
                     <div
@@ -2469,6 +2579,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                           italic: bulkNoteItalic,
                         };
                       }
+                      markTabDirty('homeroom');
                       setNoteStyleDrafts(next);
                     }}
                     className="px-3 py-1 rounded-lg bg-[#0f4624] hover:bg-[#0b351b] text-white text-xs font-semibold"
@@ -2511,12 +2622,13 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                             <button
                               key={hex}
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
+                                markTabDirty('homeroom');
                                 setNoteStyleDrafts((prev) => ({
                                   ...prev,
                                   [st.id]: { ...stStyle, color: hex },
-                                }))
-                              }
+                                }));
+                              }}
                               style={{ backgroundColor: hex }}
                               className={`w-4 h-4 rounded-full border cursor-pointer ${
                                 stStyle.color === hex ? 'border-slate-900 scale-110' : 'border-white shadow-2xs'
@@ -2527,23 +2639,25 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                           <input
                             type="color"
                             value={stStyle.color}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              markTabDirty('homeroom');
                               setNoteStyleDrafts((prev) => ({
                                 ...prev,
                                 [st.id]: { ...stStyle, color: e.target.value },
-                              }))
-                            }
+                              }));
+                            }}
                             title="Pilih warna font"
                             className="w-5 h-5 rounded border border-slate-300 bg-white cursor-pointer p-0"
                           />
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              markTabDirty('homeroom');
                               setNoteStyleDrafts((prev) => ({
                                 ...prev,
                                 [st.id]: { ...stStyle, bold: !stStyle.bold },
-                              }))
-                            }
+                              }));
+                            }}
                             className={`px-2 py-0.5 rounded border text-xs font-bold ${
                               stStyle.bold
                                 ? 'bg-whi-primary text-white border-whi-primary'
@@ -2555,12 +2669,13 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              markTabDirty('homeroom');
                               setNoteStyleDrafts((prev) => ({
                                 ...prev,
                                 [st.id]: { ...stStyle, italic: !stStyle.italic },
-                              }))
-                            }
+                              }));
+                            }}
                             className={`px-2 py-0.5 rounded border text-xs italic font-semibold ${
                               stStyle.italic
                                 ? 'bg-whi-primary text-white border-whi-primary'
@@ -2574,9 +2689,10 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                         <textarea
                           rows={2}
                           value={noteDrafts[st.id] ?? ''}
-                          onChange={(e) =>
-                            setNoteDrafts((prev) => ({ ...prev, [st.id]: e.target.value }))
-                          }
+                          onChange={(e) => {
+                            markTabDirty('homeroom');
+                            setNoteDrafts((prev) => ({ ...prev, [st.id]: e.target.value }));
+                          }}
                           style={{
                             color: stStyle.color,
                             fontWeight: stStyle.bold ? '700' : '400',

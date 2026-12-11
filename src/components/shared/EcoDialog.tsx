@@ -172,13 +172,6 @@ export const EcoDialogHost: React.FC = () => {
     closeActive();
   };
 
-  const handleDiscard = () => {
-    if (dialog.kind === 'unsaved') {
-      dialog.resolve('discard');
-    }
-    closeActive();
-  };
-
   const icon =
     dialog.variant === 'danger' ? (
       <Trash2 className="w-5 h-5 text-rose-200 shrink-0" />
@@ -224,15 +217,6 @@ export const EcoDialogHost: React.FC = () => {
               className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors"
             >
               {dialog.cancelLabel}
-            </button>
-          )}
-          {dialog.kind === 'unsaved' && (
-            <button
-              type="button"
-              onClick={handleDiscard}
-              className="px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs sm:text-sm font-semibold transition-colors"
-            >
-              {dialog.discardLabel}
             </button>
           )}
           <button

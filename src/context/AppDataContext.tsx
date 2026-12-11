@@ -6,6 +6,7 @@ import type {
   AppSettings,
   ApprovalRequest,
   ClassRoom,
+  EntityName,
   ExamSettings,
   GradeLock,
   HomeroomTeacher,
@@ -50,6 +51,7 @@ interface AppDataContextValue {
   bgDataUrl: string | null;
   secretariatLogoDataUrl: string | null;
   refresh: () => Promise<void>;
+  refreshEntities: (entities: EntityName[]) => Promise<void>;
 }
 
 const AppDataContext = createContext<AppDataContextValue | undefined>(undefined);
@@ -188,6 +190,107 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, []);
 
+  const refreshEntities = useCallback(async (entities: EntityName[]) => {
+    const unique = Array.from(new Set(entities));
+    if (unique.length === 0) return;
+    const latestByUpdated = <T extends { updated_at?: string }>(items: T[]): T | null =>
+      [...items].sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))[0] ?? null;
+
+    await Promise.all(
+      unique.map(async (entity) => {
+        switch (entity) {
+          case 'institutions': {
+            const list = await dataRepository.list('institutions');
+            setInstitution(latestByUpdated(list));
+            break;
+          }
+          case 'academic_periods': {
+            setPeriods(await dataRepository.list('academic_periods'));
+            break;
+          }
+          case 'exam_settings': {
+            const list = await dataRepository.list('exam_settings');
+            setAllExamSettings(
+              [...list].sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))
+            );
+            break;
+          }
+          case 'layout_settings': {
+            const list = await dataRepository.list('layout_settings');
+            const layout = latestByUpdated(list);
+            setLayoutSettings(layout);
+            const [logoImg, kopImg, footerImg] = await Promise.all([
+              layout?.logo_image_ref ? dataRepository.getImageAsset(layout.logo_image_ref) : Promise.resolve(null),
+              layout?.kop_image_ref ? dataRepository.getImageAsset(layout.kop_image_ref) : Promise.resolve(null),
+              layout?.footer_image_ref ? dataRepository.getImageAsset(layout.footer_image_ref) : Promise.resolve(null),
+            ]);
+            setLogoDataUrl(logoImg);
+            setKopDataUrl(kopImg);
+            setFooterDataUrl(footerImg);
+            break;
+          }
+          case 'app_settings': {
+            const list = await dataRepository.list('app_settings');
+            const current = latestByUpdated(list);
+            setAppSettings(current);
+            const [bgImg, secLogoImg] = await Promise.all([
+              current?.bg_image_ref ? dataRepository.getImageAsset(current.bg_image_ref) : Promise.resolve(null),
+              current?.secretariat_logo_ref
+                ? dataRepository.getImageAsset(current.secretariat_logo_ref)
+                : Promise.resolve(null),
+            ]);
+            setBgDataUrl(bgImg);
+            setSecretariatLogoDataUrl(secLogoImg);
+            break;
+          }
+          case 'qr_signers': {
+            const list = await dataRepository.list('qr_signers');
+            setQrSigners(list.sort((a, b) => a.sort_order - b.sort_order));
+            break;
+          }
+          case 'report_status_masters': {
+            const list = await dataRepository.list('report_status_masters');
+            setReportStatusMasters(list.sort((a, b) => a.sort_order - b.sort_order));
+            break;
+          }
+          case 'classes': {
+            const list = await dataRepository.list('classes');
+            setClasses(list.sort((a, b) => a.sort_order - b.sort_order));
+            break;
+          }
+          case 'subjects': {
+            const list = await dataRepository.list('subjects');
+            setSubjects(list.sort((a, b) => a.sort_order - b.sort_order));
+            break;
+          }
+          case 'students': {
+            setStudents(await dataRepository.list('students'));
+            break;
+          }
+          case 'student_report_records': {
+            setReportRecords(await dataRepository.list('student_report_records'));
+            break;
+          }
+          case 'subject_grades': {
+            setSubjectGrades(await dataRepository.list('subject_grades'));
+            break;
+          }
+          case 'activity_logs': {
+            const list = await dataRepository.list('activity_logs');
+            setActivityLogs(
+              [...list].sort(
+                (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+              )
+            );
+            break;
+          }
+          default:
+            break;
+        }
+      })
+    );
+  }, []);
+
   useEffect(() => {
     refresh();
   }, [refresh, user?.id, user?.role]);
@@ -241,6 +344,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         bgDataUrl,
         secretariatLogoDataUrl,
         refresh: () => refresh(false),
+        refreshEntities,
       }}
     >
       {children}

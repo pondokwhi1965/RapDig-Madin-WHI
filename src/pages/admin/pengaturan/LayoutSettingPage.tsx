@@ -66,7 +66,7 @@ export const LayoutSettingPage: React.FC = () => {
     logoDataUrl,
     kopDataUrl,
     footerDataUrl,
-    refresh,
+    refreshEntities,
   } = useAppData();
 
   const [activeTab, setActiveTab] = useState<LayoutTab>('visual');
@@ -184,7 +184,7 @@ export const LayoutSettingPage: React.FC = () => {
     });
     await dataRepository.logActivity('UPDATE_LAYOUT', `Mengunggah aset gambar ${label}.`);
     setSuccessMsg(`Gambar ${label} berhasil disimpan.`);
-    await refresh();
+    await refreshEntities(['layout_settings', 'qr_signers']);
   };
 
   const handleImageRemove = async (
@@ -198,7 +198,7 @@ export const LayoutSettingPage: React.FC = () => {
     });
     await dataRepository.logActivity('UPDATE_LAYOUT', `Menghapus aset gambar ${label}.`);
     setSuccessMsg(`Gambar ${label} telah dihapus.`);
-    await refresh();
+    await refreshEntities(['layout_settings', 'qr_signers']);
   };
 
   const handleSaveVisualSettings = async (e: React.FormEvent) => {
@@ -230,7 +230,7 @@ export const LayoutSettingPage: React.FC = () => {
         `Menyimpan pengaturan kertas (${paperSize}, margin ${printMarginMm}mm) & footer.`
       );
       setSuccessMsg('Pengaturan tampilan kertas & footer berhasil disimpan.');
-      await refresh();
+      await refreshEntities(['layout_settings', 'qr_signers']);
     } finally {
       setSaving(false);
     }
@@ -345,7 +345,7 @@ export const LayoutSettingPage: React.FC = () => {
         setSuccessMsg(`Penandatangan "/ttd/${cleanSlug}" berhasil ditambahkan.`);
       }
       setShowQrForm(false);
-      await refresh();
+      await refreshEntities(['layout_settings', 'qr_signers']);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan penandatangan QR.');
     }
@@ -376,7 +376,7 @@ export const LayoutSettingPage: React.FC = () => {
     await dataRepository.update('qr_signers', q.id, {
       [field]: nextVal,
     });
-    await refresh();
+    await refreshEntities(['layout_settings', 'qr_signers']);
   };
 
   const handleDeleteSigner = async (q: QrSigner) => {
@@ -394,7 +394,7 @@ export const LayoutSettingPage: React.FC = () => {
       'DELETE_QR_SIGNER',
       `Menghapus penandatangan QR "${q.full_name}" (/ttd/${q.custom_slug}).`
     );
-    await refresh();
+    await refreshEntities(['layout_settings', 'qr_signers']);
   };
 
   // Reorder helpers for Identity & Target configs
@@ -420,7 +420,7 @@ export const LayoutSettingPage: React.FC = () => {
         'Memperbarui susunan & visibilitas kolom Identitas Peserta Didik.'
       );
       setSuccessMsg('Konfigurasi kolom Identitas Peserta Didik berhasil disimpan.');
-      await refresh();
+      await refreshEntities(['layout_settings', 'qr_signers']);
     } finally {
       setSaving(false);
     }
@@ -1402,7 +1402,7 @@ export const LayoutSettingPage: React.FC = () => {
                     'Menyimpan pengaturan tipografi (ukuran, tebal, miring) teks rapor.'
                   );
                   setSuccessMsg('Pengaturan tipografi & ukuran teks rapor berhasil disimpan.');
-                  await refresh();
+                  await refreshEntities(['layout_settings', 'qr_signers']);
                 } finally {
                   setSaving(false);
                 }

@@ -4,7 +4,7 @@ import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
 
 export const InstitutionMasterPage: React.FC = () => {
-  const { institution, refresh } = useAppData();
+  const { institution, refreshEntities } = useAppData();
 
   const [foundationName, setFoundationName] = useState('');
   const [foundationSk, setFoundationSk] = useState('');
@@ -39,7 +39,7 @@ export const InstitutionMasterPage: React.FC = () => {
     }
     await dataRepository.logActivity('UPDATE_INSTITUTION', 'Memperbarui profil Identitas Lembaga & Yayasan.');
     setSavedMsg('Profil lembaga berhasil disimpan.');
-    await refresh();
+    await refreshEntities(['institutions']);
   };
 
   return (

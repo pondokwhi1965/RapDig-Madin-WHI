@@ -1098,6 +1098,8 @@ export const TARGET_ASPECT_HEADERS = [
   'Izin',
   'Alpa',
   'Catatan Kedisiplinan',
+  "Nilai Tashihul Qur'an",
+  "Catatan Tashihul Qur'an",
 ];
 
 export interface TargetImportPreviewRow {
@@ -1119,6 +1121,8 @@ export interface TargetImportPreviewRow {
     target_attendance_izin: number;
     target_attendance_alpa: number;
     target_discipline_note: string;
+    target_tashih_score: string;
+    target_tashih_note: string;
   };
 }
 
@@ -1138,6 +1142,8 @@ export function exportTargetAspectsToSpreadsheet(
       target_attendance_izin: number;
       target_attendance_alpa: number;
       target_discipline_note: string;
+      target_tashih_score?: string;
+      target_tashih_note?: string;
     }
   >,
   className: string,
@@ -1146,7 +1152,7 @@ export function exportTargetAspectsToSpreadsheet(
 ): void {
   const rows = students.map((st) => {
     if (isTemplate) {
-      return [st.nis, st.full_name, 'LENGKAP', '', '', '', 'TIDAK', 'YA', '', 0, 0, 0, ''];
+      return [st.nis, st.full_name, 'LENGKAP', '', '', '', 'TIDAK', 'YA', '', 0, 0, 0, '', '', ''];
     }
     const d = drafts[st.id];
     return [
@@ -1163,6 +1169,8 @@ export function exportTargetAspectsToSpreadsheet(
       d?.target_attendance_izin ?? 0,
       d?.target_attendance_alpa ?? 0,
       d?.target_discipline_note ?? '',
+      d?.target_tashih_score ?? '',
+      d?.target_tashih_note ?? '',
     ];
   });
 
@@ -1233,6 +1241,8 @@ export async function parseTargetAspectsImportFile(
             target_attendance_izin: Math.max(0, Number(str(10)) || 0),
             target_attendance_alpa: Math.max(0, Number(str(11)) || 0),
             target_discipline_note: str(12),
+            target_tashih_score: str(13),
+            target_tashih_note: str(14),
           }
         : undefined,
     });

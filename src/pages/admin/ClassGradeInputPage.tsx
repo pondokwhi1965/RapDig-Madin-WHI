@@ -61,6 +61,8 @@ interface TargetDraft {
   target_attendance_izin: number;
   target_attendance_alpa: number;
   target_discipline_note: string;
+  target_tashih_score: string;
+  target_tashih_note: string;
   custom_target_values: Record<string, string>;
 }
 
@@ -76,6 +78,8 @@ const DEFAULT_TARGET_DRAFT: TargetDraft = {
   target_attendance_izin: 0,
   target_attendance_alpa: 0,
   target_discipline_note: '',
+  target_tashih_score: '',
+  target_tashih_note: '',
   custom_target_values: {},
 };
 
@@ -309,6 +313,9 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
         target_attendance_izin: rec?.target_attendance_izin ?? 0,
         target_attendance_alpa: rec?.target_attendance_alpa ?? 0,
         target_discipline_note: rec?.target_discipline_note ?? '',
+        target_tashih_score:
+          rec?.target_tashih_score ?? rec?.custom_target_values?.['tashihul_qur_an'] ?? '',
+        target_tashih_note: rec?.target_tashih_note ?? '',
         custom_target_values: { ...(rec?.custom_target_values ?? {}) },
       };
       nextNotes[st.id] = rec?.homeroom_note ?? '';
@@ -799,6 +806,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           target_attendance_izin: existing?.target_attendance_izin ?? 0,
           target_attendance_alpa: existing?.target_attendance_alpa ?? 0,
           target_discipline_note: existing?.target_discipline_note ?? null,
+          target_tashih_score: existing?.target_tashih_score ?? null,
+          target_tashih_note: existing?.target_tashih_note ?? null,
           custom_target_values: existing?.custom_target_values ?? {},
           homeroom_note: existing?.homeroom_note ?? null,
           homeroom_note_color: existing?.homeroom_note_color ?? null,
@@ -848,6 +857,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           target_attendance_izin: Math.max(0, Number(d.target_attendance_izin) || 0),
           target_attendance_alpa: Math.max(0, Number(d.target_attendance_alpa) || 0),
           target_discipline_note: d.target_discipline_note.trim() || null,
+          target_tashih_score: d.target_tashih_score.trim() || null,
+          target_tashih_note: d.target_tashih_note.trim() || null,
           custom_target_values: d.custom_target_values ?? {},
         };
       },
@@ -953,6 +964,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
             target_attendance_izin: Math.max(0, Number(d.target_attendance_izin) || 0),
             target_attendance_alpa: Math.max(0, Number(d.target_attendance_alpa) || 0),
             target_discipline_note: d.target_discipline_note.trim() || null,
+            target_tashih_score: d.target_tashih_score.trim() || null,
+            target_tashih_note: d.target_tashih_note.trim() || null,
           };
         },
         'IMPORT_TARGET_ASPECTS',
@@ -2119,6 +2132,65 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                         {targetAspectOrder
                           .filter((a) => a.visible)
                           .map((aspect) => {
+                            if (aspect.key === 'tashihul_qur_an') {
+                              return (
+                                <div
+                                  key={aspect.key}
+                                  className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
+                                    <span className="text-[10px] text-slate-500">
+                                      Ujian Al-Qur&apos;an (Huruf / Angka)
+                                    </span>
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                    <div>
+                                      <label className="block text-[11px] text-slate-600 mb-0.5">
+                                        Nilai
+                                      </label>
+                                      <input
+                                        type="text"
+                                        list="tashih-score-suggestions"
+                                        value={d.target_tashih_score}
+                                        onChange={(e) =>
+                                          updateField('target_tashih_score', e.target.value)
+                                        }
+                                        placeholder="A+, B-, 80, 70..."
+                                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                                      />
+                                      <datalist id="tashih-score-suggestions">
+                                        <option value="A+" />
+                                        <option value="A" />
+                                        <option value="A-" />
+                                        <option value="B+" />
+                                        <option value="B" />
+                                        <option value="B-" />
+                                        <option value="C+" />
+                                        <option value="C" />
+                                        <option value="C-" />
+                                        <option value="D" />
+                                      </datalist>
+                                    </div>
+                                    <div className="sm:col-span-2">
+                                      <label className="block text-[11px] text-slate-600 mb-0.5">
+                                        Catatan
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={d.target_tashih_note}
+                                        onChange={(e) =>
+                                          updateField('target_tashih_note', e.target.value)
+                                        }
+                                        placeholder="Misal: Tajwidnya perlu ditingkatkan lagi..."
+                                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            }
+
                             if (aspect.key === 'kitab') {
                               return (
                                 <div

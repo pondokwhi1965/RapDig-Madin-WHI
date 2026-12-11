@@ -392,6 +392,25 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
           <table className="w-full" style={cssOf('transcript_table_body')}>
             <tbody className="divide-y divide-slate-200">
               {targetAspects.map((aspect) => {
+                if (aspect.key === 'tashihul_qur_an') {
+                  const score =
+                    record?.target_tashih_score?.trim() ||
+                    record?.custom_target_values?.['tashihul_qur_an']?.trim() ||
+                    '';
+                  const note = record?.target_tashih_note?.trim() || '';
+                  return (
+                    <tr key={aspect.key}>
+                      <td className="py-2 px-3 w-56 font-semibold bg-slate-50 text-slate-700">
+                        {aspect.label}
+                      </td>
+                      <td className="py-2 px-3 text-slate-800">
+                        <span className="font-bold">{score || '—'}</span>
+                        {note && <span className="text-slate-600"> — {note}</span>}
+                      </td>
+                    </tr>
+                  );
+                }
+
                 if (aspect.key === 'kitab') {
                   return (
                     <tr key={aspect.key}>

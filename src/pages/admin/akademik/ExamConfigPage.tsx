@@ -30,7 +30,7 @@ import { calculateFinalScore, resolvePredicate } from '../../../utils/gradeCalcu
 
 export const ExamConfigPage: React.FC = () => {
   const { role } = useAuth();
-  const { activePeriod, allExamSettings, subjectGrades, reportRecords, layoutSettings, refresh } =
+  const { activePeriod, allExamSettings, subjectGrades, reportRecords, layoutSettings, refreshEntities } =
     useAppData();
   const isSuperAdmin = role === 'SUPER_ADMIN';
 
@@ -120,7 +120,7 @@ export const ExamConfigPage: React.FC = () => {
     }
   }, [layoutSettings]);
 
-  const builtinTargetKeys = new Set(['kitab', 'hafalan', 'keamanan', 'kehadiran']);
+  const builtinTargetKeys = new Set(['tashihul_qur_an', 'kitab', 'hafalan', 'keamanan', 'kehadiran']);
 
   const moveTargetAspect = (index: number, delta: -1 | 1) => {
     if (!isSuperAdmin) return;
@@ -391,7 +391,7 @@ export const ExamConfigPage: React.FC = () => {
           ? `Pengaturan ujian berhasil disimpan dan ${recalculatedCount} nilai santri telah dihitung ulang.`
           : 'Pengaturan ujian & predikat berhasil disimpan.'
       );
-      await refresh();
+      await refreshEntities(['exam_settings', 'layout_settings']);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan ujian.');
     } finally {

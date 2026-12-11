@@ -13,7 +13,7 @@ import {
 import { normalizeAndValidateWa } from '../../../utils/validators';
 
 export const AppSettingsPage: React.FC = () => {
-  const { appSettings, layoutSettings, logoDataUrl, bgDataUrl, secretariatLogoDataUrl, refresh } =
+  const { appSettings, layoutSettings, logoDataUrl, bgDataUrl, secretariatLogoDataUrl, refreshEntities } =
     useAppData();
 
   const [appName, setAppName] = useState('Rapor Digital');
@@ -109,7 +109,7 @@ export const AppSettingsPage: React.FC = () => {
         `Memperbarui pengaturan aplikasi (${payload.app_name}, target background: ${bgTarget}).`
       );
       setFeedback('Pengaturan aplikasi berhasil disimpan.');
-      await refresh();
+      await refreshEntities(['app_settings']);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan aplikasi.');
     } finally {
@@ -191,7 +191,7 @@ export const AppSettingsPage: React.FC = () => {
         setBgTarget(nextTarget);
         await dataRepository.logActivity('UPLOAD_APP_BG', 'Mengunggah foto background aplikasi.');
         setFeedback('Foto background berhasil disimpan ke database.');
-        await refresh();
+        await refreshEntities(['app_settings']);
       } catch (err) {
         setError(
           err instanceof Error
@@ -220,7 +220,7 @@ export const AppSettingsPage: React.FC = () => {
     setBgTarget('NONE');
     await dataRepository.logActivity('REMOVE_APP_BG', 'Menghapus foto background aplikasi.');
     setFeedback('Foto background berhasil dihapus.');
-    await refresh();
+    await refreshEntities(['app_settings']);
   };
 
   const handleUploadSecretariatLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -250,7 +250,7 @@ export const AppSettingsPage: React.FC = () => {
       }
       await dataRepository.logActivity('UPLOAD_SECRETARIAT_LOGO', 'Mengunggah logo Sekretariat untuk footer portal.');
       setFeedback('Logo Sekretariat berhasil diunggah.');
-      await refresh();
+      await refreshEntities(['app_settings']);
     };
     reader.readAsDataURL(file);
     e.target.value = '';
@@ -264,7 +264,7 @@ export const AppSettingsPage: React.FC = () => {
     });
     await dataRepository.logActivity('REMOVE_SECRETARIAT_LOGO', 'Mengembalikan logo Sekretariat ke bawaan.');
     setFeedback('Logo Sekretariat dikembalikan ke default.');
-    await refresh();
+    await refreshEntities(['app_settings']);
   };
 
   const handleUploadInstitutionLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -282,7 +282,7 @@ export const AppSettingsPage: React.FC = () => {
       });
       await dataRepository.logActivity('UPLOAD_LOGO', 'Mengunggah Logo Pondok / Lembaga.');
       setFeedback('Logo Pondok / Lembaga berhasil diunggah dan tayang di Portal & Login.');
-      await refresh();
+      await refreshEntities(['app_settings']);
     };
     reader.readAsDataURL(file);
     e.target.value = '';
@@ -296,7 +296,7 @@ export const AppSettingsPage: React.FC = () => {
     });
     await dataRepository.logActivity('REMOVE_LOGO', 'Menghapus Logo Pondok / Lembaga.');
     setFeedback('Logo Pondok / Lembaga berhasil dihapus.');
-    await refresh();
+    await refreshEntities(['app_settings']);
   };
 
   return (

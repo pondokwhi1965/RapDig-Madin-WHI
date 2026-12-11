@@ -203,10 +203,11 @@ export const DEFAULT_EXAM_COMPONENTS: ExamComponentConfig[] = [
 ];
 
 export const DEFAULT_TARGET_ASPECTS_CONFIG: TargetAspectConfig[] = [
-  { key: 'kitab', label: 'Kelengkapan Kitab', visible: true, sort_order: 1 },
-  { key: 'hafalan', label: 'Setoran Hafalan', visible: true, sort_order: 2 },
-  { key: 'keamanan', label: 'Catatan Keamanan / Denda Pelanggaran', visible: true, sort_order: 3 },
-  { key: 'kehadiran', label: 'Kehadiran', visible: true, sort_order: 4 },
+  { key: 'tashihul_qur_an', label: "Tashihul Qur'an", visible: true, sort_order: 1 },
+  { key: 'kitab', label: 'Kelengkapan Kitab', visible: true, sort_order: 2 },
+  { key: 'hafalan', label: 'Setoran Hafalan', visible: true, sort_order: 3 },
+  { key: 'keamanan', label: 'Catatan Keamanan / Denda Pelanggaran', visible: true, sort_order: 4 },
+  { key: 'kehadiran', label: 'Kehadiran', visible: true, sort_order: 5 },
 ];
 
 export const DEFAULT_IDENTITY_FIELDS_CONFIG: IdentityFieldConfig[] = [

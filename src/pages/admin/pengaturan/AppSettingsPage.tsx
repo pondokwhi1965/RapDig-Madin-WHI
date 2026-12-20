@@ -3,7 +3,13 @@ import { Link } from 'react-router-dom';
 import { Check, Clock, ImagePlus, Lock, MessageCircle, Settings, Trash2, Unlock } from 'lucide-react';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
-import type { BgTarget, FooterLogoLayout, FooterPlacementMode } from '../../../types';
+import type {
+  BgTarget,
+  FooterLogoLayout,
+  FooterPlacementMode,
+  GlobalPortalReleaseStatus,
+  GlobalPortalUnpublishedReason,
+} from '../../../types';
 import {
   formatCutOffCountdown,
   getCutOffRemainingMs,
@@ -20,6 +26,11 @@ export const AppSettingsPage: React.FC = () => {
   const [appSubtitle, setAppSubtitle] = useState('Madin PP. Wahyu Hidayatul Islam');
   const [secretariatWa, setSecretariatWa] = useState('085854772280');
   const [bgTarget, setBgTarget] = useState<BgTarget>('NONE');
+  const [portalReleaseStatus, setPortalReleaseStatus] =
+    useState<GlobalPortalReleaseStatus>('TAYANG');
+  const [portalUnpublishedReason, setPortalUnpublishedReason] =
+    useState<GlobalPortalUnpublishedReason>('BELUM_DIBUKA');
+  const [portalUnpublishedNote, setPortalUnpublishedNote] = useState<string>('');
   const [enableManual, setEnableManual] = useState(true);
   const [enableQrScan, setEnableQrScan] = useState(true);
   const [portalSkipNis, setPortalSkipNis] = useState(false);
@@ -41,6 +52,9 @@ export const AppSettingsPage: React.FC = () => {
       setAppSubtitle(appSettings.app_subtitle || 'Madin PP. Wahyu Hidayatul Islam');
       setSecretariatWa(appSettings.secretariat_wa || '085854772280');
       setBgTarget(appSettings.bg_target || 'NONE');
+      setPortalReleaseStatus(appSettings.portal_release_status ?? 'TAYANG');
+      setPortalUnpublishedReason(appSettings.portal_unpublished_reason ?? 'BELUM_DIBUKA');
+      setPortalUnpublishedNote(appSettings.portal_unpublished_note ?? '');
       setEnableManual(appSettings.enable_portal_manual ?? true);
       setEnableQrScan(appSettings.enable_portal_qr_scan ?? true);
       setPortalSkipNis(Boolean(appSettings.portal_skip_nis));
@@ -71,7 +85,7 @@ export const AppSettingsPage: React.FC = () => {
       return;
     }
 
-    if (!enableManual && !enableQrScan) {
+    if (portalReleaseStatus === 'TAYANG' && !enableManual && !enableQrScan) {
       setError('Minimal satu metode Cek Rapor (Input Manual atau Scan QR) harus diaktifkan.');
       return;
     }
@@ -88,6 +102,9 @@ export const AppSettingsPage: React.FC = () => {
         footer_logo_layout: footerLogoLayout,
         footer_logo_size_px: Math.min(56, Math.max(20, Number(footerLogoSizePx) || 28)),
         show_footer_text: showFooterText,
+        portal_release_status: portalReleaseStatus,
+        portal_unpublished_reason: portalUnpublishedReason,
+        portal_unpublished_note: portalUnpublishedNote.trim() || null,
         enable_portal_manual: enableManual,
         enable_portal_qr_scan: enableQrScan,
         portal_skip_nis: portalSkipNis,
@@ -372,6 +389,113 @@ export const AppSettingsPage: React.FC = () => {
 
         {/* Metode Cek Rapor di Portal */}
         <div className="pt-4 border-t border-slate-100 space-y-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Status Tayang Rapor Global (Portal Cek Rapor)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Atur apakah portal cek rapor wali santri sudah dibuka secara global atau masih ditunda.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label
+                className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+                  portalReleaseStatus === 'TAYANG'
+                    ? 'border-whi-primary bg-emerald-50/70'
+                    : 'border-slate-200 bg-white hover:bg-slate-50'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="portalReleaseStatus"
+                  checked={portalReleaseStatus === 'TAYANG'}
+                  onChange={() => setPortalReleaseStatus('TAYANG')}
+                  className="mt-0.5 accent-whi-primary"
+                />
+                <div>
+                  <p className="text-xs sm:text-sm font-bold text-emerald-900">Tayang</p>
+                  <p className="text-[11px] text-slate-600">
+                    Portal cek rapor dibuka. Wali santri bisa cek rapor sesuai metode di bawah.
+                  </p>
+                </div>
+              </label>
+
+              <label
+                className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+                  portalReleaseStatus === 'TIDAK_TAYANG'
+                    ? 'border-amber-500 bg-amber-50/80'
+                    : 'border-slate-200 bg-white hover:bg-slate-50'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="portalReleaseStatus"
+                  checked={portalReleaseStatus === 'TIDAK_TAYANG'}
+                  onChange={() => setPortalReleaseStatus('TIDAK_TAYANG')}
+                  className="mt-0.5 accent-amber-600"
+                />
+                <div>
+                  <p className="text-xs sm:text-sm font-bold text-amber-900">Tidak Tayang</p>
+                  <p className="text-[11px] text-slate-600">
+                    Portal langsung menampilkan status penundaan; pilihan kelas &amp; nama disembunyikan.
+                  </p>
+                </div>
+              </label>
+            </div>
+
+            {portalReleaseStatus === 'TIDAK_TAYANG' && (
+              <div className="pt-2 border-t border-slate-200 space-y-3">
+                <div>
+                  <p className="text-xs font-semibold text-slate-700 mb-2">
+                    Alasan Tidak Tayang (Ditampilkan di Portal):
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {(
+                      [
+                        ['BELUM_DIBUKA', 'Belum Dibuka'],
+                        ['MASIH_UJIAN', 'Masih Ujian'],
+                        ['MASIH_PROSES_INPUT', 'Masih dalam Proses Input'],
+                      ] as Array<[GlobalPortalUnpublishedReason, string]>
+                    ).map(([code, label]) => (
+                      <label
+                        key={code}
+                        className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs font-semibold cursor-pointer ${
+                          portalUnpublishedReason === code
+                            ? 'bg-amber-100/80 border-amber-400 text-amber-950'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="portalUnpublishedReason"
+                          checked={portalUnpublishedReason === code}
+                          onChange={() => setPortalUnpublishedReason(code)}
+                          className="accent-amber-600"
+                        />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Keterangan Tambahan (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={portalUnpublishedNote}
+                    onChange={(e) => setPortalUnpublishedNote(e.target.value)}
+                    placeholder="Misal: Rapor insyaAllah dibuka pada hari Ahad pukul 08.00 WIB."
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
           <div>
             <h2 className="text-sm font-bold text-slate-900">
               Metode Cek Rapor di Portal Wali Santri

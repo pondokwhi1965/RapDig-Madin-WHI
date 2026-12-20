@@ -407,6 +407,12 @@ export type BgTarget = 'NONE' | 'PORTAL' | 'LOGIN' | 'BOTH';
 export type FooterPlacementMode = 'BELOW_CARD' | 'BOTTOM_PAGE';
 export type FooterLogoLayout = 'AUTO' | 'ROW' | 'STACK';
 
+export type GlobalPortalReleaseStatus = 'TAYANG' | 'TIDAK_TAYANG';
+export type GlobalPortalUnpublishedReason =
+  | 'BELUM_DIBUKA'
+  | 'MASIH_UJIAN'
+  | 'MASIH_PROSES_INPUT';
+
 export interface AppSettings extends BaseTimestamps {
   id: string;
   app_name: string;
@@ -420,6 +426,9 @@ export interface AppSettings extends BaseTimestamps {
   footer_logo_layout?: FooterLogoLayout;
   footer_logo_size_px?: number;
   show_footer_text?: boolean;
+  portal_release_status?: GlobalPortalReleaseStatus;
+  portal_unpublished_reason?: GlobalPortalUnpublishedReason;
+  portal_unpublished_note?: string | null;
   enable_portal_manual?: boolean;
   enable_portal_qr_scan?: boolean;
   portal_skip_nis?: boolean;

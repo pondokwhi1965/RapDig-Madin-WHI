@@ -76,6 +76,10 @@ export const PublicPortalPage: React.FC = () => {
     Boolean(bgDataUrl) &&
     (appSettings?.bg_target === 'PORTAL' || appSettings?.bg_target === 'BOTH');
   const secretariatWa = appSettings?.secretariat_wa?.trim() || '085854772280';
+  const portalReleaseStatus = appSettings?.portal_release_status ?? 'TAYANG';
+  const portalUnpublishedReason = appSettings?.portal_unpublished_reason ?? 'BELUM_DIBUKA';
+  const portalUnpublishedNote = appSettings?.portal_unpublished_note?.trim() || '';
+  const isPortalGloballyUnpublished = portalReleaseStatus === 'TIDAK_TAYANG';
   const enableManual = appSettings?.enable_portal_manual ?? true;
   const enableQrScan = appSettings?.enable_portal_qr_scan ?? true;
   const skipNisCheck = Boolean(appSettings?.portal_skip_nis);
@@ -209,7 +213,7 @@ export const PublicPortalPage: React.FC = () => {
   };
 
   useEffect(() => {
-    if (verifiedStudent || checkMethod !== 'QR' || !enableQrScan) {
+    if (isPortalGloballyUnpublished || verifiedStudent || checkMethod !== 'QR' || !enableQrScan) {
       stopCamera();
       setQrStatus('IDLE');
       return;
@@ -334,6 +338,10 @@ export const PublicPortalPage: React.FC = () => {
 
   // Dukungan Deep Link WhatsApp: /?nis={nis} (dan kompatibel /?kelas={classId}&nis={nis})
   useEffect(() => {
+    if (isPortalGloballyUnpublished) {
+      if (verifiedStudent) setVerifiedStudent(null);
+      return;
+    }
     if (autoHandledParams) return;
     const paramNis = searchParams.get('nis')?.trim();
     if (!paramNis) return;
@@ -625,7 +633,38 @@ export const PublicPortalPage: React.FC = () => {
               </div>
             )}
 
-            {/* Pilihan 2 Metode Cek Rapor */}
+            {/* Pilihan 2 Metode Cek Rapor atau Status Tidak Tayang Global */}
+            {isPortalGloballyUnpublished ? (
+              <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-amber-50/60 p-5 sm:p-6 text-center space-y-3 shadow-xs">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold uppercase tracking-wider">
+                  <Clock className="w-3.5 h-3.5 text-amber-700" />
+                  <span>Status Rapor: Tidak Tayang</span>
+                </div>
+
+                <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">
+                  {portalUnpublishedReason === 'MASIH_UJIAN'
+                    ? 'Masih Dalam Masa Ujian'
+                    : portalUnpublishedReason === 'MASIH_PROSES_INPUT'
+                      ? 'Masih Dalam Proses Input Nilai'
+                      : 'Cek Rapor Belum Dibuka'}
+                </h2>
+
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
+                  {portalUnpublishedReason === 'MASIH_UJIAN'
+                    ? 'Santri saat ini masih dalam masa pelaksanaan ujian. Pengecekan rapor digital akan dibuka setelah seluruh rangkaian ujian selesai.'
+                    : portalUnpublishedReason === 'MASIH_PROSES_INPUT'
+                      ? 'Nilai ujian dan kelengkapan rapor sedang dalam proses penginputan serta verifikasi oleh pengampu dan wali kelas.'
+                      : 'Akses pengecekan rapor digital untuk periode ini belum dibuka oleh Madrasah. Mohon menunggu informasi resmi selanjutnya.'}
+                </p>
+
+                {portalUnpublishedNote && (
+                  <div className="rounded-xl bg-white border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900 font-medium">
+                    {portalUnpublishedNote}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
             {enableManual && enableQrScan && (
               <div className="grid grid-cols-2 gap-2 mb-5 p-1 rounded-xl bg-slate-100">
                 <button
@@ -809,6 +848,8 @@ export const PublicPortalPage: React.FC = () => {
                   <span>Tampilkan Rapor</span>
                 </button>
               </form>
+            )}
+              </>
             )}
 
             {/* Bantuan Umum Sekretariat */}

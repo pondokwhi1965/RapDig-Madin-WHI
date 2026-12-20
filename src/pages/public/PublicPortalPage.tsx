@@ -26,6 +26,7 @@ import { PrintTranscript } from '../../components/print/PrintTranscript';
 import { ClassLedgerModal } from '../../components/shared/ClassLedgerModal';
 import { EcoModal } from '../../components/shared/EcoModal';
 import { useAppData } from '../../context/AppDataContext';
+import { PORTAL_UNPUBLISHED_PRESETS } from '../../constants';
 import { dataRepository } from '../../repositories';
 import type { PaperSize, Student } from '../../types';
 import { classifyStudentsResidu, isValidNis } from '../../utils/validators';
@@ -78,6 +79,12 @@ export const PublicPortalPage: React.FC = () => {
   const secretariatWa = appSettings?.secretariat_wa?.trim() || '085854772280';
   const portalReleaseStatus = appSettings?.portal_release_status ?? 'TAYANG';
   const portalUnpublishedReason = appSettings?.portal_unpublished_reason ?? 'BELUM_DIBUKA';
+  const unpublishedPreset =
+    PORTAL_UNPUBLISHED_PRESETS[portalUnpublishedReason] ?? PORTAL_UNPUBLISHED_PRESETS.BELUM_DIBUKA;
+  const portalUnpublishedTitle =
+    appSettings?.portal_unpublished_title?.trim() || unpublishedPreset.title;
+  const portalUnpublishedMessage =
+    appSettings?.portal_unpublished_message?.trim() || unpublishedPreset.message;
   const portalUnpublishedNote = appSettings?.portal_unpublished_note?.trim() || '';
   const isPortalGloballyUnpublished = portalReleaseStatus === 'TIDAK_TAYANG';
   const enableManual = appSettings?.enable_portal_manual ?? true;
@@ -642,19 +649,11 @@ export const PublicPortalPage: React.FC = () => {
                 </div>
 
                 <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">
-                  {portalUnpublishedReason === 'MASIH_UJIAN'
-                    ? 'Masih Dalam Masa Ujian'
-                    : portalUnpublishedReason === 'MASIH_PROSES_INPUT'
-                      ? 'Masih Dalam Proses Input Nilai'
-                      : 'Cek Rapor Belum Dibuka'}
+                  {portalUnpublishedTitle}
                 </h2>
 
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
-                  {portalUnpublishedReason === 'MASIH_UJIAN'
-                    ? 'Santri saat ini masih dalam masa pelaksanaan ujian. Pengecekan rapor digital akan dibuka setelah seluruh rangkaian ujian selesai.'
-                    : portalUnpublishedReason === 'MASIH_PROSES_INPUT'
-                      ? 'Nilai ujian dan kelengkapan rapor sedang dalam proses penginputan serta verifikasi oleh pengampu dan wali kelas.'
-                      : 'Akses pengecekan rapor digital untuk periode ini belum dibuka oleh Madrasah. Mohon menunggu informasi resmi selanjutnya.'}
+                  {portalUnpublishedMessage}
                 </p>
 
                 {portalUnpublishedNote && (

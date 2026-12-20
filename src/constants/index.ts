@@ -233,3 +233,33 @@ export const DEFAULT_IDENTITY_FIELDS_CONFIG: IdentityFieldConfig[] = [
   { key: 'guardian_wa', label: 'No. WA Wali', visible: false, sort_order: 20 },
   { key: 'email', label: 'Email', visible: false, sort_order: 21 },
 ];
+
+export const PORTAL_UNPUBLISHED_PRESETS: Record<
+  'BELUM_DIBUKA' | 'MASIH_UJIAN' | 'MASIH_PROSES_INPUT' | 'CUSTOM',
+  { shortLabel: string; title: string; message: string }
+> = {
+  BELUM_DIBUKA: {
+    shortLabel: 'Belum Dibuka',
+    title: 'Cek Rapor Belum Dibuka',
+    message:
+      'Akses pengecekan rapor digital untuk periode ini belum dibuka oleh Madrasah. Mohon menunggu informasi resmi selanjutnya.',
+  },
+  MASIH_UJIAN: {
+    shortLabel: 'Masih Ujian',
+    title: 'Masih Dalam Masa Ujian',
+    message:
+      'Santri saat ini masih dalam masa pelaksanaan ujian. Pengecekan rapor digital akan dibuka setelah seluruh rangkaian ujian selesai.',
+  },
+  MASIH_PROSES_INPUT: {
+    shortLabel: 'Masih dalam Proses Input',
+    title: 'Masih Dalam Proses Input Nilai',
+    message:
+      'Nilai ujian dan kelengkapan rapor sedang dalam proses penginputan serta verifikasi oleh pengampu dan wali kelas.',
+  },
+  CUSTOM: {
+    shortLabel: 'Custom / Manual',
+    title: 'Rapor Belum Ditayangkan',
+    message:
+      'Informasi pengecekan rapor digital saat ini belum tersedia. Silakan hubungi sekretariat madrasah untuk informasi lebih lanjut.',
+  },
+};

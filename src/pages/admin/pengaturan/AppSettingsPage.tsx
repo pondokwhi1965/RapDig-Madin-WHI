@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, Clock, ImagePlus, Lock, MessageCircle, Settings, Trash2, Unlock } from 'lucide-react';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
+import { PORTAL_UNPUBLISHED_PRESETS } from '../../../constants';
 import type {
   BgTarget,
   FooterLogoLayout,
@@ -30,6 +31,12 @@ export const AppSettingsPage: React.FC = () => {
     useState<GlobalPortalReleaseStatus>('TAYANG');
   const [portalUnpublishedReason, setPortalUnpublishedReason] =
     useState<GlobalPortalUnpublishedReason>('BELUM_DIBUKA');
+  const [portalUnpublishedTitle, setPortalUnpublishedTitle] = useState<string>(
+    PORTAL_UNPUBLISHED_PRESETS.BELUM_DIBUKA.title
+  );
+  const [portalUnpublishedMessage, setPortalUnpublishedMessage] = useState<string>(
+    PORTAL_UNPUBLISHED_PRESETS.BELUM_DIBUKA.message
+  );
   const [portalUnpublishedNote, setPortalUnpublishedNote] = useState<string>('');
   const [enableManual, setEnableManual] = useState(true);
   const [enableQrScan, setEnableQrScan] = useState(true);
@@ -52,8 +59,12 @@ export const AppSettingsPage: React.FC = () => {
       setAppSubtitle(appSettings.app_subtitle || 'Madin PP. Wahyu Hidayatul Islam');
       setSecretariatWa(appSettings.secretariat_wa || '085854772280');
       setBgTarget(appSettings.bg_target || 'NONE');
+      const savedReason = appSettings.portal_unpublished_reason ?? 'BELUM_DIBUKA';
+      const preset = PORTAL_UNPUBLISHED_PRESETS[savedReason] ?? PORTAL_UNPUBLISHED_PRESETS.BELUM_DIBUKA;
       setPortalReleaseStatus(appSettings.portal_release_status ?? 'TAYANG');
-      setPortalUnpublishedReason(appSettings.portal_unpublished_reason ?? 'BELUM_DIBUKA');
+      setPortalUnpublishedReason(savedReason);
+      setPortalUnpublishedTitle(appSettings.portal_unpublished_title?.trim() || preset.title);
+      setPortalUnpublishedMessage(appSettings.portal_unpublished_message?.trim() || preset.message);
       setPortalUnpublishedNote(appSettings.portal_unpublished_note ?? '');
       setEnableManual(appSettings.enable_portal_manual ?? true);
       setEnableQrScan(appSettings.enable_portal_qr_scan ?? true);
@@ -104,6 +115,8 @@ export const AppSettingsPage: React.FC = () => {
         show_footer_text: showFooterText,
         portal_release_status: portalReleaseStatus,
         portal_unpublished_reason: portalUnpublishedReason,
+        portal_unpublished_title: portalUnpublishedTitle.trim() || null,
+        portal_unpublished_message: portalUnpublishedMessage.trim() || null,
         portal_unpublished_note: portalUnpublishedNote.trim() || null,
         enable_portal_manual: enableManual,
         enable_portal_qr_scan: enableQrScan,
@@ -449,16 +462,17 @@ export const AppSettingsPage: React.FC = () => {
               <div className="pt-2 border-t border-slate-200 space-y-3">
                 <div>
                   <p className="text-xs font-semibold text-slate-700 mb-2">
-                    Alasan Tidak Tayang (Ditampilkan di Portal):
+                    Jenis Status Tidak Tayang (Pilih Template atau Custom / Manual):
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {(
                       [
-                        ['BELUM_DIBUKA', 'Belum Dibuka'],
-                        ['MASIH_UJIAN', 'Masih Ujian'],
-                        ['MASIH_PROSES_INPUT', 'Masih dalam Proses Input'],
-                      ] as Array<[GlobalPortalUnpublishedReason, string]>
-                    ).map(([code, label]) => (
+                        'BELUM_DIBUKA',
+                        'MASIH_UJIAN',
+                        'MASIH_PROSES_INPUT',
+                        'CUSTOM',
+                      ] as GlobalPortalUnpublishedReason[]
+                    ).map((code) => (
                       <label
                         key={code}
                         className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs font-semibold cursor-pointer ${
@@ -471,10 +485,15 @@ export const AppSettingsPage: React.FC = () => {
                           type="radio"
                           name="portalUnpublishedReason"
                           checked={portalUnpublishedReason === code}
-                          onChange={() => setPortalUnpublishedReason(code)}
+                          onChange={() => {
+                            setPortalUnpublishedReason(code);
+                            const preset = PORTAL_UNPUBLISHED_PRESETS[code];
+                            setPortalUnpublishedTitle(preset.title);
+                            setPortalUnpublishedMessage(preset.message);
+                          }}
                           className="accent-amber-600"
                         />
-                        <span>{label}</span>
+                        <span>{PORTAL_UNPUBLISHED_PRESETS[code].shortLabel}</span>
                       </label>
                     ))}
                   </div>
@@ -482,7 +501,33 @@ export const AppSettingsPage: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Keterangan Tambahan (Opsional)
+                    Judul / Jenis Status (Bisa Diedit Manual)
+                  </label>
+                  <input
+                    type="text"
+                    value={portalUnpublishedTitle}
+                    onChange={(e) => setPortalUnpublishedTitle(e.target.value)}
+                    placeholder="Contoh: Cek Rapor Belum Dibuka / Sedang Masa Ujian..."
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Keterangan / Pesan ke Wali Santri (Bisa Diedit Manual)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={portalUnpublishedMessage}
+                    onChange={(e) => setPortalUnpublishedMessage(e.target.value)}
+                    placeholder="Tulis keterangan lengkap yang tampil di portal cek rapor..."
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Catatan Tambahan / Jadwal (Opsional)
                   </label>
                   <input
                     type="text"

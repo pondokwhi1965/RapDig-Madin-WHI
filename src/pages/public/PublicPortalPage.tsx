@@ -26,7 +26,11 @@ import { PrintTranscript } from '../../components/print/PrintTranscript';
 import { ClassLedgerModal } from '../../components/shared/ClassLedgerModal';
 import { EcoModal } from '../../components/shared/EcoModal';
 import { useAppData } from '../../context/AppDataContext';
-import { PORTAL_UNPUBLISHED_PRESETS } from '../../constants';
+import {
+  DEFAULT_PORTAL_UNPUBLISHED_STATUSES,
+  INDIVIDUAL_RELEASE_STATUSES,
+  PORTAL_UNPUBLISHED_PRESETS,
+} from '../../constants';
 import { dataRepository } from '../../repositories';
 import type { PaperSize, Student } from '../../types';
 import { classifyStudentsResidu, isValidNis } from '../../utils/validators';
@@ -79,12 +83,22 @@ export const PublicPortalPage: React.FC = () => {
   const secretariatWa = appSettings?.secretariat_wa?.trim() || '085854772280';
   const portalReleaseStatus = appSettings?.portal_release_status ?? 'TAYANG';
   const portalUnpublishedReason = appSettings?.portal_unpublished_reason ?? 'BELUM_DIBUKA';
-  const unpublishedPreset =
-    PORTAL_UNPUBLISHED_PRESETS[portalUnpublishedReason] ?? PORTAL_UNPUBLISHED_PRESETS.BELUM_DIBUKA;
+  const customUnpublishedStatuses =
+    appSettings?.portal_unpublished_statuses && appSettings.portal_unpublished_statuses.length > 0
+      ? appSettings.portal_unpublished_statuses
+      : DEFAULT_PORTAL_UNPUBLISHED_STATUSES;
+  const matchedUnpublishedItem =
+    customUnpublishedStatuses.find((item) => item.code === portalUnpublishedReason) ??
+    PORTAL_UNPUBLISHED_PRESETS[
+      portalUnpublishedReason as keyof typeof PORTAL_UNPUBLISHED_PRESETS
+    ] ??
+    customUnpublishedStatuses[0];
   const portalUnpublishedTitle =
-    appSettings?.portal_unpublished_title?.trim() || unpublishedPreset.title;
+    appSettings?.portal_unpublished_title?.trim() || matchedUnpublishedItem?.title || 'Cek Rapor Belum Dibuka';
   const portalUnpublishedMessage =
-    appSettings?.portal_unpublished_message?.trim() || unpublishedPreset.message;
+    appSettings?.portal_unpublished_message?.trim() ||
+    matchedUnpublishedItem?.message ||
+    'Akses pengecekan rapor digital belum dibuka.';
   const portalUnpublishedNote = appSettings?.portal_unpublished_note?.trim() || '';
   const isPortalGloballyUnpublished = portalReleaseStatus === 'TIDAK_TAYANG';
   const enableManual = appSettings?.enable_portal_manual ?? true;
@@ -486,8 +500,9 @@ export const PublicPortalPage: React.FC = () => {
 
   const statusCode = verifiedRecord?.release_status_code ?? 'TERBIT';
   const statusMaster =
+    INDIVIDUAL_RELEASE_STATUSES.find((m) => m.code === statusCode) ??
     reportStatusMasters.find((m) => m.code === statusCode) ??
-    reportStatusMasters.find((m) => m.code === 'TERBIT') ??
+    INDIVIDUAL_RELEASE_STATUSES[0];
     null;
 
   const isVerifiedResidu = Boolean(verifiedStudent && residuIds.has(verifiedStudent.id));

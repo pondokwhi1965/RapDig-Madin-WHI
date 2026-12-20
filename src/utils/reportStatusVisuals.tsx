@@ -76,7 +76,7 @@ export function getReportStatusVisual(code: string, isPublished = false): Status
     };
   }
 
-  if (upper.includes('ADMINISTRASI')) {
+  if (upper.includes('ADMINISTRASI') || upper.includes('ADMIN')) {
     return {
       badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
       cardBorderClass: 'border-amber-300',

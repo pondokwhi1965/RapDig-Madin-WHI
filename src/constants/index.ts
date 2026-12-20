@@ -234,6 +234,96 @@ export const DEFAULT_IDENTITY_FIELDS_CONFIG: IdentityFieldConfig[] = [
   { key: 'email', label: 'Email', visible: false, sort_order: 21 },
 ];
 
+export const INDIVIDUAL_RELEASE_STATUSES: Array<{
+  id: string;
+  code: 'TERBIT' | 'TIDAK_IKUT_UJIAN' | 'BELUM_BLANKO' | 'BELUM_ADMIN';
+  title: string;
+  is_published: boolean;
+  message_body: string;
+  action_instruction: string | null;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}> = [
+  {
+    id: 'TERBIT',
+    code: 'TERBIT',
+    title: 'Terbit',
+    is_published: true,
+    message_body: 'Rapor hasil capaian belajar santri telah diterbitkan.',
+    action_instruction: null,
+    sort_order: 1,
+    is_active: true,
+    created_at: '',
+    updated_at: '',
+  },
+  {
+    id: 'TIDAK_IKUT_UJIAN',
+    code: 'TIDAK_IKUT_UJIAN',
+    title: 'Tidak Mengikuti Ujian',
+    is_published: false,
+    message_body: 'Santri yang bersangkutan tidak mengikuti ujian pada periode ini.',
+    action_instruction:
+      'Silakan hubungi wali kelas atau pengurus Madin untuk informasi lebih lanjut.',
+    sort_order: 2,
+    is_active: true,
+    created_at: '',
+    updated_at: '',
+  },
+  {
+    id: 'BELUM_BLANKO',
+    code: 'BELUM_BLANKO',
+    title: 'Belum Menyelesaikan Blanko Persyaratan',
+    is_published: false,
+    message_body:
+      'Santri yang bersangkutan belum menyelesaikan blanko persyaratan ujian/rapor.',
+    action_instruction:
+      'Mohon segera menyelesaikan blanko persyaratan di sekretariat Madin.',
+    sort_order: 3,
+    is_active: true,
+    created_at: '',
+    updated_at: '',
+  },
+  {
+    id: 'BELUM_ADMIN',
+    code: 'BELUM_ADMIN',
+    title: 'Belum Menyelesaikan Administrasi',
+    is_published: false,
+    message_body: 'Santri yang bersangkutan belum menyelesaikan administrasi madrasah.',
+    action_instruction:
+      'Mohon segera menyelesaikan administrasi di bagian keuangan / sekretariat Madin.',
+    sort_order: 4,
+    is_active: true,
+    created_at: '',
+    updated_at: '',
+  },
+];
+
+export const DEFAULT_PORTAL_UNPUBLISHED_STATUSES = [
+  {
+    code: 'BELUM_DIBUKA',
+    shortLabel: 'Belum Dibuka',
+    title: 'Cek Rapor Belum Dibuka',
+    message:
+      'Akses pengecekan rapor digital untuk periode ini belum dibuka oleh Madrasah. Mohon menunggu informasi resmi selanjutnya.',
+  },
+  {
+    code: 'MASIH_UJIAN',
+    shortLabel: 'Masih Ujian',
+    title: 'Masih Dalam Masa Ujian',
+    message:
+      'Santri saat ini masih dalam masa pelaksanaan ujian. Pengecekan rapor digital akan dibuka setelah seluruh rangkaian ujian selesai.',
+  },
+  {
+    code: 'MASIH_PROSES_INPUT',
+    shortLabel: 'Masih dalam Proses Input',
+    title: 'Masih Dalam Proses Input Nilai',
+    message:
+      'Nilai ujian dan kelengkapan rapor sedang dalam proses penginputan serta verifikasi oleh pengampu dan wali kelas.',
+  },
+];
+
 export const PORTAL_UNPUBLISHED_PRESETS: Record<
   'BELUM_DIBUKA' | 'MASIH_UJIAN' | 'MASIH_PROSES_INPUT' | 'CUSTOM',
   { shortLabel: string; title: string; message: string }

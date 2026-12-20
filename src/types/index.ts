@@ -408,11 +408,14 @@ export type FooterPlacementMode = 'BELOW_CARD' | 'BOTTOM_PAGE';
 export type FooterLogoLayout = 'AUTO' | 'ROW' | 'STACK';
 
 export type GlobalPortalReleaseStatus = 'TAYANG' | 'TIDAK_TAYANG';
-export type GlobalPortalUnpublishedReason =
-  | 'BELUM_DIBUKA'
-  | 'MASIH_UJIAN'
-  | 'MASIH_PROSES_INPUT'
-  | 'CUSTOM';
+export type GlobalPortalUnpublishedReason = string;
+
+export interface PortalUnpublishedStatusItem {
+  code: string;
+  shortLabel: string;
+  title: string;
+  message: string;
+}
 
 export interface AppSettings extends BaseTimestamps {
   id: string;
@@ -429,6 +432,7 @@ export interface AppSettings extends BaseTimestamps {
   show_footer_text?: boolean;
   portal_release_status?: GlobalPortalReleaseStatus;
   portal_unpublished_reason?: GlobalPortalUnpublishedReason;
+  portal_unpublished_statuses?: PortalUnpublishedStatusItem[];
   portal_unpublished_title?: string | null;
   portal_unpublished_message?: string | null;
   portal_unpublished_note?: string | null;

@@ -1,15 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Clock, ImagePlus, Lock, MessageCircle, Settings, Trash2, Unlock } from 'lucide-react';
+import {
+  Check,
+  Clock,
+  Edit3,
+  Globe,
+  ImagePlus,
+  Lock,
+  MessageCircle,
+  Palette,
+  Plus,
+  Settings,
+  Trash2,
+  Unlock,
+  X,
+} from 'lucide-react';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
-import { PORTAL_UNPUBLISHED_PRESETS } from '../../../constants';
+import { DEFAULT_PORTAL_UNPUBLISHED_STATUSES } from '../../../constants';
 import type {
   BgTarget,
   FooterLogoLayout,
   FooterPlacementMode,
   GlobalPortalReleaseStatus,
   GlobalPortalUnpublishedReason,
+  PortalUnpublishedStatusItem,
 } from '../../../types';
 import {
   formatCutOffCountdown,
@@ -19,10 +34,13 @@ import {
 } from '../../../utils/cutoffHelper';
 import { normalizeAndValidateWa } from '../../../utils/validators';
 
+type SettingsTab = 'general' | 'portal' | 'appearance' | 'cutoff';
+
 export const AppSettingsPage: React.FC = () => {
   const { appSettings, layoutSettings, logoDataUrl, bgDataUrl, secretariatLogoDataUrl, refreshEntities } =
     useAppData();
 
+  const [activeTab, setActiveTab] = useState<SettingsTab>('general');
   const [appName, setAppName] = useState('Rapor Digital');
   const [appSubtitle, setAppSubtitle] = useState('Madin PP. Wahyu Hidayatul Islam');
   const [secretariatWa, setSecretariatWa] = useState('085854772280');
@@ -31,13 +49,22 @@ export const AppSettingsPage: React.FC = () => {
     useState<GlobalPortalReleaseStatus>('TAYANG');
   const [portalUnpublishedReason, setPortalUnpublishedReason] =
     useState<GlobalPortalUnpublishedReason>('BELUM_DIBUKA');
+  const [portalUnpublishedStatuses, setPortalUnpublishedStatuses] = useState<
+    PortalUnpublishedStatusItem[]
+  >(DEFAULT_PORTAL_UNPUBLISHED_STATUSES);
   const [portalUnpublishedTitle, setPortalUnpublishedTitle] = useState<string>(
-    PORTAL_UNPUBLISHED_PRESETS.BELUM_DIBUKA.title
+    DEFAULT_PORTAL_UNPUBLISHED_STATUSES[0].title
   );
   const [portalUnpublishedMessage, setPortalUnpublishedMessage] = useState<string>(
-    PORTAL_UNPUBLISHED_PRESETS.BELUM_DIBUKA.message
+    DEFAULT_PORTAL_UNPUBLISHED_STATUSES[0].message
   );
   const [portalUnpublishedNote, setPortalUnpublishedNote] = useState<string>('');
+  const [showUnpubForm, setShowUnpubForm] = useState(false);
+  const [editingUnpubCode, setEditingUnpubCode] = useState<string | null>(null);
+  const [unpubCodeDraft, setUnpubCodeDraft] = useState('');
+  const [unpubShortDraft, setUnpubShortDraft] = useState('');
+  const [unpubTitleDraft, setUnpubTitleDraft] = useState('');
+  const [unpubMsgDraft, setUnpubMsgDraft] = useState('');
   const [enableManual, setEnableManual] = useState(true);
   const [enableQrScan, setEnableQrScan] = useState(true);
   const [portalSkipNis, setPortalSkipNis] = useState(false);
@@ -59,12 +86,17 @@ export const AppSettingsPage: React.FC = () => {
       setAppSubtitle(appSettings.app_subtitle || 'Madin PP. Wahyu Hidayatul Islam');
       setSecretariatWa(appSettings.secretariat_wa || '085854772280');
       setBgTarget(appSettings.bg_target || 'NONE');
-      const savedReason = appSettings.portal_unpublished_reason ?? 'BELUM_DIBUKA';
-      const preset = PORTAL_UNPUBLISHED_PRESETS[savedReason] ?? PORTAL_UNPUBLISHED_PRESETS.BELUM_DIBUKA;
+      const list =
+        appSettings.portal_unpublished_statuses && appSettings.portal_unpublished_statuses.length > 0
+          ? appSettings.portal_unpublished_statuses
+          : DEFAULT_PORTAL_UNPUBLISHED_STATUSES;
+      const savedReason = appSettings.portal_unpublished_reason ?? list[0]?.code ?? 'BELUM_DIBUKA';
+      const matched = list.find((item) => item.code === savedReason) ?? list[0];
       setPortalReleaseStatus(appSettings.portal_release_status ?? 'TAYANG');
+      setPortalUnpublishedStatuses(list);
       setPortalUnpublishedReason(savedReason);
-      setPortalUnpublishedTitle(appSettings.portal_unpublished_title?.trim() || preset.title);
-      setPortalUnpublishedMessage(appSettings.portal_unpublished_message?.trim() || preset.message);
+      setPortalUnpublishedTitle(appSettings.portal_unpublished_title?.trim() || matched?.title || '');
+      setPortalUnpublishedMessage(appSettings.portal_unpublished_message?.trim() || matched?.message || '');
       setPortalUnpublishedNote(appSettings.portal_unpublished_note ?? '');
       setEnableManual(appSettings.enable_portal_manual ?? true);
       setEnableQrScan(appSettings.enable_portal_qr_scan ?? true);
@@ -115,6 +147,7 @@ export const AppSettingsPage: React.FC = () => {
         show_footer_text: showFooterText,
         portal_release_status: portalReleaseStatus,
         portal_unpublished_reason: portalUnpublishedReason,
+        portal_unpublished_statuses: portalUnpublishedStatuses,
         portal_unpublished_title: portalUnpublishedTitle.trim() || null,
         portal_unpublished_message: portalUnpublishedMessage.trim() || null,
         portal_unpublished_note: portalUnpublishedNote.trim() || null,
@@ -352,7 +385,33 @@ export const AppSettingsPage: React.FC = () => {
         </div>
       )}
 
+      <div className="flex flex-wrap gap-2 border-b border-emerald-100 pb-2">
+        {(
+          [
+            ['general', 'Umum & Identitas', Settings],
+            ['portal', 'Status Tayang & Portal', Globe],
+            ['appearance', 'Logo, Footer & Background', Palette],
+            ['cutoff', 'Kunci Input Nilai (CutOff)', Lock],
+          ] as Array<[SettingsTab, string, React.ElementType]>
+        ).map(([tabKey, label, Icon]) => (
+          <button
+            key={tabKey}
+            type="button"
+            onClick={() => setActiveTab(tabKey)}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors ${
+              activeTab === tabKey
+                ? 'bg-whi-primary text-white shadow-xs'
+                : 'bg-white text-slate-600 border border-slate-200 hover:bg-whi-soft'
+            }`}
+          >
+            <Icon className="w-4 h-4" />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+
       <form onSubmit={handleSave} className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-xs space-y-5">
+        {activeTab === 'general' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -399,9 +458,11 @@ export const AppSettingsPage: React.FC = () => {
             </p>
           </div>
         </div>
+        )}
 
         {/* Metode Cek Rapor di Portal */}
-        <div className="pt-4 border-t border-slate-100 space-y-3">
+        {activeTab === 'portal' && (
+        <div className="space-y-4">
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
             <div>
               <h2 className="text-sm font-bold text-slate-900">
@@ -459,83 +520,263 @@ export const AppSettingsPage: React.FC = () => {
             </div>
 
             {portalReleaseStatus === 'TIDAK_TAYANG' && (
-              <div className="pt-2 border-t border-slate-200 space-y-3">
-                <div>
-                  <p className="text-xs font-semibold text-slate-700 mb-2">
-                    Jenis Status Tidak Tayang (Pilih Template atau Custom / Manual):
-                  </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {(
-                      [
-                        'BELUM_DIBUKA',
-                        'MASIH_UJIAN',
-                        'MASIH_PROSES_INPUT',
-                        'CUSTOM',
-                      ] as GlobalPortalUnpublishedReason[]
-                    ).map((code) => (
-                      <label
-                        key={code}
-                        className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs font-semibold cursor-pointer ${
-                          portalUnpublishedReason === code
-                            ? 'bg-amber-100/80 border-amber-400 text-amber-950'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+              <div className="pt-3 border-t border-slate-200 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-slate-800">
+                      Kelola Jenis Status Tidak Tayang
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Pilih status yang tampil di portal, atau tambah, edit custom, dan hapus jenis status.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingUnpubCode(null);
+                      setUnpubCodeDraft('');
+                      setUnpubShortDraft('');
+                      setUnpubTitleDraft('');
+                      setUnpubMsgDraft('');
+                      setShowUnpubForm(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-whi-soft hover:bg-emerald-100 text-whi-dark border border-emerald-200 text-xs font-semibold"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Tambah Jenis Status</span>
+                  </button>
+                </div>
+
+                {showUnpubForm && (
+                  <div className="p-3.5 rounded-xl bg-white border border-emerald-200 space-y-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Nama Singkat Status *
+                        </label>
+                        <input
+                          type="text"
+                          value={unpubShortDraft}
+                          onChange={(e) => {
+                            setUnpubShortDraft(e.target.value);
+                            if (!editingUnpubCode) {
+                              setUnpubCodeDraft(
+                                e.target.value
+                                  .trim()
+                                  .toUpperCase()
+                                  .replace(/[^A-Z0-9]+/g, '_')
+                                  .replace(/^_+|_+$/g, '')
+                              );
+                            }
+                          }}
+                          placeholder="Misal: Libur Semester / Perbaikan"
+                          className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Judul Utama di Portal *
+                        </label>
+                        <input
+                          type="text"
+                          value={unpubTitleDraft}
+                          onChange={(e) => setUnpubTitleDraft(e.target.value)}
+                          placeholder="Misal: Pengumuman Ditunda Sementara"
+                          className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Keterangan / Pesan ke Wali Santri *
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={unpubMsgDraft}
+                        onChange={(e) => setUnpubMsgDraft(e.target.value)}
+                        placeholder="Tulis keterangan lengkap yang akan dilihat wali santri..."
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowUnpubForm(false)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-600"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Batal</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const short = unpubShortDraft.trim();
+                          const title = unpubTitleDraft.trim();
+                          const message = unpubMsgDraft.trim();
+                          if (!short || !title || !message) {
+                            setError('Nama singkat, judul, dan keterangan status wajib diisi.');
+                            return;
+                          }
+                          setError(null);
+                          if (editingUnpubCode) {
+                            const nextList = portalUnpublishedStatuses.map((item) =>
+                              item.code === editingUnpubCode
+                                ? { ...item, shortLabel: short, title, message }
+                                : item
+                            );
+                            setPortalUnpublishedStatuses(nextList);
+                            if (portalUnpublishedReason === editingUnpubCode) {
+                              setPortalUnpublishedTitle(title);
+                              setPortalUnpublishedMessage(message);
+                            }
+                          } else {
+                            const rawCode =
+                              unpubCodeDraft ||
+                              `CUSTOM_${Date.now()}`;
+                            const uniqueCode = portalUnpublishedStatuses.some(
+                              (i) => i.code === rawCode
+                            )
+                              ? `${rawCode}_${Date.now().toString().slice(-4)}`
+                              : rawCode;
+                            const nextItem: PortalUnpublishedStatusItem = {
+                              code: uniqueCode,
+                              shortLabel: short,
+                              title,
+                              message,
+                            };
+                            setPortalUnpublishedStatuses([...portalUnpublishedStatuses, nextItem]);
+                            setPortalUnpublishedReason(uniqueCode);
+                            setPortalUnpublishedTitle(title);
+                            setPortalUnpublishedMessage(message);
+                          }
+                          setShowUnpubForm(false);
+                        }}
+                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-whi-primary text-white text-xs font-semibold"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>{editingUnpubCode ? 'Perbarui Status' : 'Tambahkan Status'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {portalUnpublishedStatuses.map((item) => {
+                    const selected = portalUnpublishedReason === item.code;
+                    return (
+                      <div
+                        key={item.code}
+                        onClick={() => {
+                          setPortalUnpublishedReason(item.code);
+                          setPortalUnpublishedTitle(item.title);
+                          setPortalUnpublishedMessage(item.message);
+                        }}
+                        className={`p-3 rounded-xl border cursor-pointer transition-colors space-y-1.5 ${
+                          selected
+                            ? 'bg-amber-50 border-amber-400 shadow-2xs'
+                            : 'bg-white border-slate-200 hover:border-amber-200'
                         }`}
                       >
-                        <input
-                          type="radio"
-                          name="portalUnpublishedReason"
-                          checked={portalUnpublishedReason === code}
-                          onChange={() => {
-                            setPortalUnpublishedReason(code);
-                            const preset = PORTAL_UNPUBLISHED_PRESETS[code];
-                            setPortalUnpublishedTitle(preset.title);
-                            setPortalUnpublishedMessage(preset.message);
-                          }}
-                          className="accent-amber-600"
-                        />
-                        <span>{PORTAL_UNPUBLISHED_PRESETS[code].shortLabel}</span>
-                      </label>
-                    ))}
+                        <div className="flex items-start justify-between gap-2">
+                          <label className="inline-flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="radio"
+                              name="portalUnpublishedReason"
+                              checked={selected}
+                              onChange={() => {
+                                setPortalUnpublishedReason(item.code);
+                                setPortalUnpublishedTitle(item.title);
+                                setPortalUnpublishedMessage(item.message);
+                              }}
+                              className="accent-amber-600"
+                            />
+                            <span className="text-xs font-bold text-slate-900">
+                              {item.shortLabel}
+                            </span>
+                          </label>
+                          <div
+                            className="flex items-center gap-1 shrink-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingUnpubCode(item.code);
+                                setUnpubCodeDraft(item.code);
+                                setUnpubShortDraft(item.shortLabel);
+                                setUnpubTitleDraft(item.title);
+                                setUnpubMsgDraft(item.message);
+                                setShowUnpubForm(true);
+                              }}
+                              className="p-1 rounded-md hover:bg-slate-100 text-slate-600"
+                              title="Edit status"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            {portalUnpublishedStatuses.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextList = portalUnpublishedStatuses.filter(
+                                    (x) => x.code !== item.code
+                                  );
+                                  setPortalUnpublishedStatuses(nextList);
+                                  if (portalUnpublishedReason === item.code && nextList[0]) {
+                                    setPortalUnpublishedReason(nextList[0].code);
+                                    setPortalUnpublishedTitle(nextList[0].title);
+                                    setPortalUnpublishedMessage(nextList[0].message);
+                                  }
+                                }}
+                                className="p-1 rounded-md hover:bg-rose-50 text-rose-600"
+                                title="Hapus status"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <p className="text-xs font-semibold text-slate-800">{item.title}</p>
+                        <p className="text-[11px] text-slate-600 line-clamp-2">{item.message}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 pt-1">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Judul Status Aktif di Portal (Bisa Diedit Langsung)
+                    </label>
+                    <input
+                      type="text"
+                      value={portalUnpublishedTitle}
+                      onChange={(e) => setPortalUnpublishedTitle(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+                    />
                   </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Judul / Jenis Status (Bisa Diedit Manual)
-                  </label>
-                  <input
-                    type="text"
-                    value={portalUnpublishedTitle}
-                    onChange={(e) => setPortalUnpublishedTitle(e.target.value)}
-                    placeholder="Contoh: Cek Rapor Belum Dibuka / Sedang Masa Ujian..."
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Keterangan / Pesan ke Wali Santri (Bisa Diedit Manual)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={portalUnpublishedMessage}
-                    onChange={(e) => setPortalUnpublishedMessage(e.target.value)}
-                    placeholder="Tulis keterangan lengkap yang tampil di portal cek rapor..."
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Catatan Tambahan / Jadwal (Opsional)
-                  </label>
-                  <input
-                    type="text"
-                    value={portalUnpublishedNote}
-                    onChange={(e) => setPortalUnpublishedNote(e.target.value)}
-                    placeholder="Misal: Rapor insyaAllah dibuka pada hari Ahad pukul 08.00 WIB."
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
-                  />
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Keterangan Aktif di Portal (Bisa Diedit Langsung)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={portalUnpublishedMessage}
+                      onChange={(e) => setPortalUnpublishedMessage(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Catatan Tambahan / Jadwal (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={portalUnpublishedNote}
+                      onChange={(e) => setPortalUnpublishedNote(e.target.value)}
+                      placeholder="Misal: Rapor insyaAllah dibuka pada hari Ahad pukul 08.00 WIB."
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                    />
+                  </div>
                 </div>
               </div>
             )}
@@ -602,9 +843,12 @@ export const AppSettingsPage: React.FC = () => {
             </div>
           </label>
         </div>
+        )}
 
         {/* Upload Logo Pondok / Lembaga */}
-        <div className="pt-4 border-t border-slate-100 space-y-3">
+        {activeTab === 'appearance' && (
+        <div className="space-y-6">
+        <div className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold text-slate-900">Upload Logo Pondok / Lembaga</h2>
@@ -853,8 +1097,11 @@ export const AppSettingsPage: React.FC = () => {
             </div>
           </div>
         </div>
+        </div>
+        )}
 
-        <div className="pt-4 border-t border-slate-100 space-y-3">
+        {activeTab === 'cutoff' && (
+        <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
@@ -954,6 +1201,7 @@ export const AppSettingsPage: React.FC = () => {
             </div>
           </div>
         </div>
+        )}
 
         <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-slate-500">

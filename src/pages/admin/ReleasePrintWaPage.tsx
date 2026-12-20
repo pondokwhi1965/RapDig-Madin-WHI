@@ -3,15 +3,12 @@ import {
   AlertTriangle,
   Check,
   Copy,
-  Edit3,
   Eye,
   MessageCircle,
-  Plus,
   Printer,
   Search,
   Send,
   Settings2,
-  Trash2,
   X,
 } from 'lucide-react';
 import { EcoModal } from '../../components/shared/EcoModal';
@@ -23,7 +20,8 @@ import {
   PrintPreviewModal,
   type PrintPackageMode,
 } from '../../components/print/PrintPreviewModal';
-import type { ReportStatusMaster, Student, StudentReportRecord } from '../../types';
+import { INDIVIDUAL_RELEASE_STATUSES } from '../../constants';
+import type { Student, StudentReportRecord } from '../../types';
 import {
   buildReportDeepLink,
   buildReportWhatsappMessage,
@@ -47,7 +45,6 @@ export const ReleasePrintWaPage: React.FC = () => {
     subjects,
     subjectGrades,
     reportRecords,
-    reportStatusMasters,
     layoutSettings,
     appSettings,
     qrSigners,
@@ -73,17 +70,7 @@ export const ReleasePrintWaPage: React.FC = () => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Master status CRUD state
-  const [showStatusForm, setShowStatusForm] = useState(false);
   const [confirmAllClassesOpen, setConfirmAllClassesOpen] = useState(false);
-  const [statusDeleteTarget, setStatusDeleteTarget] = useState<ReportStatusMaster | null>(null);
-  const [editingStatus, setEditingStatus] = useState<ReportStatusMaster | null>(null);
-  const [statusCode, setStatusCode] = useState('');
-  const [statusTitle, setStatusTitle] = useState('');
-  const [statusBody, setStatusBody] = useState('');
-  const [statusAction, setStatusAction] = useState('');
-  const [statusSort, setStatusSort] = useState(1);
-  const [statusActive, setStatusActive] = useState(true);
 
   // WA state
   const [waTemplate, setWaTemplate] = useState(DEFAULT_WA_MESSAGE_TEMPLATE);
@@ -139,8 +126,12 @@ export const ReleasePrintWaPage: React.FC = () => {
     sortDir: printSortDir,
     toggleSort: togglePrintSort,
   } = useTableSort<'nis' | 'full_name' | 'gender'>('full_name', 'asc');
-  const activeStatuses = reportStatusMasters.filter((s) => s.is_active);
-  const statusMap = new Map(reportStatusMasters.map((s) => [s.code, s]));
+  const activeStatuses = INDIVIDUAL_RELEASE_STATUSES;
+  const statusMap = new Map<string, (typeof INDIVIDUAL_RELEASE_STATUSES)[number]>(
+    INDIVIDUAL_RELEASE_STATUSES.map((s) => [s.code, s])
+  );
+  const normalizeReleaseCode = (raw?: string | null): string =>
+    raw && statusMap.has(raw) ? raw : 'TERBIT';
 
   const getRecordForStudent = (studentId: string): StudentReportRecord | undefined =>
     reportRecords.find(
@@ -324,110 +315,6 @@ export const ReleasePrintWaPage: React.FC = () => {
     await refresh();
   };
 
-  // Master Status CRUD handlers
-  const openNewStatus = () => {
-    setEditingStatus(null);
-    setStatusCode('');
-    setStatusTitle('');
-    setStatusBody('');
-    setStatusAction('');
-    setStatusSort(reportStatusMasters.length + 1);
-    setStatusActive(true);
-    setError(null);
-    setShowStatusForm(true);
-  };
-
-  const openEditStatus = (st: ReportStatusMaster) => {
-    setEditingStatus(st);
-    setStatusCode(st.code);
-    setStatusTitle(st.title);
-    setStatusBody(st.message_body);
-    setStatusAction(st.action_instruction ?? '');
-    setStatusSort(st.sort_order);
-    setStatusActive(st.is_active);
-    setError(null);
-    setShowStatusForm(true);
-  };
-
-  const handleSaveStatusMaster = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    const cleanCode = statusCode
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9_]+/g, '_');
-
-    if (!cleanCode || !statusTitle.trim() || !statusBody.trim()) {
-      setError('Kode, Judul, dan Penjelasan Status wajib diisi.');
-      return;
-    }
-
-    try {
-      if (editingStatus) {
-        await dataRepository.update('report_status_masters', editingStatus.id, {
-          title: statusTitle.trim(),
-          message_body: statusBody.trim(),
-          action_instruction: statusAction.trim() || null,
-          sort_order: statusSort,
-          is_active: editingStatus.code === 'TERBIT' ? true : statusActive,
-        });
-        await dataRepository.logActivity(
-          'UPDATE_STATUS_MASTER',
-          `Memperbarui master status rapor "${editingStatus.code}".`
-        );
-      } else {
-        await dataRepository.create('report_status_masters', {
-          id: cleanCode,
-          code: cleanCode,
-          title: statusTitle.trim(),
-          message_body: statusBody.trim(),
-          action_instruction: statusAction.trim() || null,
-          is_published: false,
-          sort_order: statusSort,
-          is_active: statusActive,
-        });
-        await dataRepository.logActivity(
-          'CREATE_STATUS_MASTER',
-          `Menambah master status rapor "${cleanCode}".`
-        );
-      }
-      setShowStatusForm(false);
-      setFeedback('Master Status Rapor berhasil disimpan.');
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan master status.');
-    }
-  };
-
-  const handleConfirmDeleteStatusMaster = async () => {
-    if (!isSuperAdmin || !statusDeleteTarget) return;
-    if (statusDeleteTarget.code === 'TERBIT') {
-      setError('Status bawaan TERBIT tidak dapat dihapus.');
-      setStatusDeleteTarget(null);
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    setFeedback(null);
-    try {
-      await dataRepository.delete('report_status_masters', statusDeleteTarget.id);
-      await dataRepository.logActivity(
-        'DELETE_STATUS_MASTER',
-        `Menghapus master status rapor "${statusDeleteTarget.code}" (${statusDeleteTarget.title}).`
-      );
-      if (bulkStatusCode === statusDeleteTarget.code) {
-        setBulkStatusCode('TERBIT');
-      }
-      setFeedback(`Master status "${statusDeleteTarget.title}" berhasil dihapus.`);
-      setStatusDeleteTarget(null);
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menghapus master status.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const openWaTemplateModal = () => {
     setWaTemplateDraft(waTemplate);
     setWaTemplateModalOpen(true);
@@ -580,7 +467,7 @@ export const ReleasePrintWaPage: React.FC = () => {
           }`}
         >
           <Eye className="w-4 h-4" />
-          <span>1. Status Tayang Rapor</span>
+          <span>1. Rilis Rapor Individu</span>
         </button>
 
         <button
@@ -627,7 +514,7 @@ export const ReleasePrintWaPage: React.FC = () => {
                 >
                   {activeStatuses.map((st) => (
                     <option key={st.code} value={st.code}>
-                      {st.title} ({st.code})
+                      {st.title}
                     </option>
                   ))}
                 </select>
@@ -647,7 +534,7 @@ export const ReleasePrintWaPage: React.FC = () => {
                     className="px-3.5 py-1.5 rounded-lg bg-whi-soft hover:bg-emerald-100 text-whi-dark border border-emerald-300 text-xs sm:text-sm font-semibold disabled:opacity-50 shrink-0"
                     title={`Terapkan ke seluruh santri aktif di ${visibleClasses.length} kelas`}
                   >
-                    Set Tayang Semua Kelas ({visibleClasses.length})
+                    Set Terbit Semua Kelas ({visibleClasses.length})
                   </button>
                 )}
               </div>
@@ -756,13 +643,13 @@ export const ReleasePrintWaPage: React.FC = () => {
                     </th>
                     <th className="py-2.5 px-3">
                       <SortableHeader
-                        label="Status Tayang saat Ini"
+                        label="Status Rilis saat Ini"
                         active={statusSortKey === 'status'}
                         dir={statusSortDir}
                         onClick={() => toggleStatusSort('status')}
                       />
                     </th>
-                    <th className="py-2.5 px-3">Ubah Pengecualian Individu</th>
+                    <th className="py-2.5 px-3">Ubah Status Rilis Individu</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -803,7 +690,7 @@ export const ReleasePrintWaPage: React.FC = () => {
                     return sortedStatusStudents.map((st) => {
                       const rec = getRecordForStudent(st.id);
                       const isResidu = residuIds.has(st.id);
-                      const currentCode = rec?.release_status_code ?? 'TERBIT';
+                      const currentCode = normalizeReleaseCode(rec?.release_status_code);
                       const master = statusMap.get(currentCode);
                       const isPub = (master?.is_published ?? currentCode === 'TERBIT') && !isResidu;
 
@@ -876,183 +763,6 @@ export const ReleasePrintWaPage: React.FC = () => {
               </table>
             </div>
           </div>
-
-          {/* Master Status Rapor (Super Admin CRUD) */}
-          {isSuperAdmin && (
-            <div className="bg-white rounded-xl border border-emerald-100 p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="font-bold text-slate-900 flex items-center gap-2">
-                    <Settings2 className="w-4 h-4 text-whi-primary" />
-                    <span>Kustomisasi Master Status Rapor</span>
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Edit redaksi pesan & arahan tindak lanjut untuk status yang menahan tampilan nilai di Portal Wali Santri.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={openNewStatus}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-whi-soft hover:bg-emerald-100 text-whi-dark border border-emerald-200 text-xs font-semibold"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Tambah Status Kustom</span>
-                </button>
-              </div>
-
-              {showStatusForm && (
-                <form
-                  onSubmit={handleSaveStatusMaster}
-                  className="p-4 rounded-xl bg-slate-50 border border-emerald-200 space-y-3"
-                >
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Kode Status (KAPITAL) *
-                      </label>
-                      <input
-                        type="text"
-                        value={statusCode}
-                        disabled={Boolean(editingStatus)}
-                        onChange={(e) => setStatusCode(e.target.value.toUpperCase())}
-                        placeholder="MISAL: PERBAIKAN_NILAI"
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-mono disabled:bg-slate-100"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Judul Status *
-                      </label>
-                      <input
-                        type="text"
-                        value={statusTitle}
-                        onChange={(e) => setStatusTitle(e.target.value)}
-                        required
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Urut</label>
-                      <input
-                        type="number"
-                        value={statusSort}
-                        onChange={(e) => setStatusSort(Number(e.target.value))}
-                        className="w-24 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Penjelasan Detail di Kartu Portal *
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={statusBody}
-                      onChange={(e) => setStatusBody(e.target.value)}
-                      required
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Arahan Tindak Lanjut (Opsional)
-                    </label>
-                    <input
-                      type="text"
-                      value={statusAction}
-                      onChange={(e) => setStatusAction(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between pt-1">
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={editingStatus?.code === 'TERBIT' ? true : statusActive}
-                        disabled={editingStatus?.code === 'TERBIT'}
-                        onChange={(e) => setStatusActive(e.target.checked)}
-                        className="accent-whi-primary"
-                      />
-                      <span>Status Aktif</span>
-                    </label>
-                    <div className="flex gap-2">
-                      <button
-                        type="submit"
-                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-whi-primary text-white text-xs font-semibold"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Simpan</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowStatusForm(false)}
-                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                        <span>Batal</span>
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              )}
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {reportStatusMasters.map((st) => {
-                  const vis = getReportStatusVisual(st.code, st.is_published);
-                  return (
-                    <div
-                      key={st.code}
-                      className={`p-3.5 rounded-xl border ${vis.cardBorderClass} bg-white`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-start gap-2.5">
-                          <div
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${vis.iconBoxClass}`}
-                          >
-                            {vis.renderIcon('w-4 h-4')}
-                          </div>
-                          <div>
-                            <span className="font-mono text-[11px] font-bold text-slate-500">
-                              {st.code}
-                            </span>
-                            <h3 className="font-bold text-sm text-slate-900">{st.title}</h3>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEditStatus(st)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 text-slate-600 text-xs font-medium"
-                            title="Edit redaksi pesan status"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                            <span>Edit Pesan</span>
-                          </button>
-                          {st.code !== 'TERBIT' && (
-                            <button
-                              type="button"
-                              onClick={() => setStatusDeleteTarget(st)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-rose-50 text-rose-600 text-xs font-medium"
-                              title="Hapus status rapor"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Hapus</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      <p className="text-xs text-slate-600 mt-2">{st.message_body}</p>
-                      {st.action_instruction && (
-                        <p className="text-[11px] text-slate-500 mt-1 italic">
-                          Arahan: {st.action_instruction}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
       )}
 
@@ -1585,38 +1295,6 @@ export const ReleasePrintWaPage: React.FC = () => {
         </div>
       </EcoModal>
 
-      <EcoModal
-        open={Boolean(statusDeleteTarget)}
-        onClose={() => setStatusDeleteTarget(null)}
-        title="Hapus Status Rapor"
-        subtitle={statusDeleteTarget ? `Kode: ${statusDeleteTarget.code}` : ''}
-        icon={<Trash2 className="w-5 h-5 text-[#a6f94b] shrink-0" />}
-        maxWidthClass="max-w-md"
-      >
-        <div className="space-y-4">
-          <p className="text-sm text-slate-700 leading-relaxed">
-            Hapus status rapor <strong>{statusDeleteTarget?.title}</strong> (
-            <span className="font-mono">{statusDeleteTarget?.code}</span>)? Santri yang sebelumnya memakai status ini dapat diatur ulang ke status lain.
-          </p>
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setStatusDeleteTarget(null)}
-              className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleConfirmDeleteStatusMaster}
-              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-60"
-            >
-              {saving ? 'Menghapus...' : 'Ya, Hapus Status'}
-            </button>
-          </div>
-        </div>
-      </EcoModal>
       <EcoModal
         open={waTemplateModalOpen}
         onClose={() => setWaTemplateModalOpen(false)}

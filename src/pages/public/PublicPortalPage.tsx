@@ -602,8 +602,21 @@ export const PublicPortalPage: React.FC = () => {
           </Link>
         </div>
 
+        {/* Direct deep-link loading (?nis=...) tanpa menampilkan form cek rapor */}
+        {!verifiedStudent && Boolean(searchParams.get('nis')?.trim()) && loading && !autoHandledParams ? (
+          <div className="max-w-xl mx-auto eco-modal rounded-2xl p-8 text-center space-y-3 animate-fade-up">
+            <div className="w-10 h-10 mx-auto rounded-full border-4 border-emerald-200 border-t-whi-primary animate-spin" />
+            <p className="text-sm font-bold text-[#0f4624]">
+              Membuka Rapor Santri...
+            </p>
+            <p className="text-xs text-slate-500 font-mono">
+              NIS: {searchParams.get('nis')?.trim()}
+            </p>
+          </div>
+        ) : null}
+
         {/* Kartu Form Verifikasi 3 Langkah */}
-        {!verifiedStudent && (
+        {!verifiedStudent && !(Boolean(searchParams.get('nis')?.trim()) && loading && !autoHandledParams) && (
           <div className="max-w-xl mx-auto eco-modal rounded-2xl p-6 sm:p-8 animate-fade-up">
             <div className="flex flex-col items-center text-center gap-3.5 mb-6 pb-5 border-b border-[#d5e8d8]">
               <img

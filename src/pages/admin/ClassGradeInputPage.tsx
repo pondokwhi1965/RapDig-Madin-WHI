@@ -136,6 +136,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
   const isSemester2 = activePeriod?.semester === '2';
 
   const [studentSearch, setStudentSearch] = useState('');
+  const [selectedTargetAspectKey, setSelectedTargetAspectKey] = useState<string>('ALL');
 
   const activeStudents = useMemo(
     () =>
@@ -2167,26 +2168,49 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
 
           {/* Kolom Pencarian Santri untuk Input Aspek Target, Catatan, & Kenaikan/Kelulusan */}
           {activeTab !== 'grades' && (
-            <div className="bg-white rounded-xl border border-emerald-100 p-3 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
-              <div className="relative flex-1 min-w-[220px] sm:max-w-sm">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={studentSearch}
-                  onChange={(e) => setStudentSearch(e.target.value)}
-                  placeholder="Cari nama atau NIS santri..."
-                  className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary"
-                />
-                {studentSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setStudentSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                    title="Hapus pencarian"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+            <div className="bg-white rounded-xl border border-emerald-100 p-3 flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
+              <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+                {activeTab === 'targets' && (
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <label className="text-xs font-semibold text-slate-600 shrink-0">
+                      Pilih Aspek Target:
+                    </label>
+                    <select
+                      value={selectedTargetAspectKey}
+                      onChange={(e) => setSelectedTargetAspectKey(e.target.value)}
+                      className="w-full sm:w-auto rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-[#0f4624] focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                    >
+                      <option value="ALL">Semua Aspek Target</option>
+                      {targetAspectOrder
+                        .filter((a) => a.visible)
+                        .map((a) => (
+                          <option key={a.key} value={a.key}>
+                            {a.label}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
                 )}
+                <div className="relative flex-1 min-w-[220px] sm:max-w-sm">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={studentSearch}
+                    onChange={(e) => setStudentSearch(e.target.value)}
+                    placeholder="Cari nama atau NIS santri..."
+                    className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-whi-primary"
+                  />
+                  {studentSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setStudentSearch('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      title="Hapus pencarian"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
               </div>
               <span className="text-xs text-slate-500">
                 Menampilkan <strong>{filteredActiveStudents.length}</strong> dari{' '}
@@ -2238,9 +2262,20 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                         <span className="font-mono text-xs text-slate-500">NIS: {st.nis}</span>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div
+                        className={`grid gap-4 ${
+                          selectedTargetAspectKey === 'ALL'
+                            ? 'grid-cols-1 md:grid-cols-2'
+                            : 'grid-cols-1'
+                        }`}
+                      >
                         {targetAspectOrder
-                          .filter((a) => a.visible)
+                          .filter(
+                            (a) =>
+                              a.visible &&
+                              (selectedTargetAspectKey === 'ALL' ||
+                                a.key === selectedTargetAspectKey)
+                          )
                           .map((aspect) => {
                             if (aspect.key === 'tashihul_qur_an') {
                               return (

@@ -1,11 +1,14 @@
+import { DEFAULT_EXAM_COMPONENTS } from '../constants';
 import type {
   AcademicPeriod,
+  ExamComponentConfig,
   Student,
   StudentReportRecord,
   Subject,
   SubjectGrade,
+  TargetAspectConfig,
 } from '../types';
-import { formatSubjectDisplayName } from './gradeCalculator';
+import { formatSubjectDisplayName, hasFilledSubjectGrade } from './gradeCalculator';
 
 export interface StudentCompletenessResult {
   student: Student;
@@ -27,9 +30,18 @@ export function evaluateStudentReportCompleteness(
   classSubjects: Subject[],
   periodGrades: SubjectGrade[],
   periodRecords: StudentReportRecord[],
-  activePeriod: AcademicPeriod | null
+  activePeriod: AcademicPeriod | null,
+  options?: {
+    activeComponents?: ExamComponentConfig[];
+    targetAspectsConfig?: TargetAspectConfig[];
+  }
 ): StudentCompletenessResult {
   const activeSubjects = classSubjects.filter((s) => s.is_active);
+  const activeComps =
+    options?.activeComponents && options.activeComponents.length > 0
+      ? options.activeComponents
+      : DEFAULT_EXAM_COMPONENTS.filter((c) => c.active);
+
   const gradeMap = new Map<string, SubjectGrade>();
   for (const g of periodGrades) {
     if (g.student_id === student.id) {
@@ -41,7 +53,17 @@ export function evaluateStudentReportCompleteness(
   let filledSubjectsCount = 0;
   for (const sub of activeSubjects) {
     const g = gradeMap.get(sub.id);
-    if (g && typeof g.final_score === 'number') {
+    const isFullyFilled =
+      Boolean(g) &&
+      (activeComps.length > 0
+        ? activeComps.every((comp) => {
+            const raw =
+              g!.component_scores?.[comp.code] ??
+              (comp.code === 'KATABAH' ? g!.component_scores?.['KITABAH'] : undefined);
+            return typeof raw === 'number' && !Number.isNaN(raw);
+          })
+        : hasFilledSubjectGrade(g!));
+    if (isFullyFilled) {
       filledSubjectsCount += 1;
     } else {
       missingSubjects.push(formatSubjectDisplayName(sub));
@@ -49,7 +71,48 @@ export function evaluateStudentReportCompleteness(
   }
 
   const record = periodRecords.find((r) => r.student_id === student.id) ?? null;
-  const hasTargetAspects = Boolean(record && record.target_kitab_status);
+  const visibleAspects = options?.targetAspectsConfig?.filter((a) => a.visible) ?? null;
+  const hasAnyTargetData = (rec: StudentReportRecord | null): boolean => {
+    if (!rec) return false;
+    if (!visibleAspects || visibleAspects.length === 0) {
+      return Boolean(
+        rec.target_kitab_status ||
+          rec.target_tashih_score?.trim() ||
+          rec.target_tashih_note?.trim() ||
+          rec.target_hafalan_progress?.trim() ||
+          rec.target_security_has_violation ||
+          rec.target_security_note?.trim() ||
+          rec.target_discipline_note?.trim() ||
+          (rec.target_attendance_sakit ?? 0) > 0 ||
+          (rec.target_attendance_izin ?? 0) > 0 ||
+          (rec.target_attendance_alpa ?? 0) > 0 ||
+          Object.values(rec.custom_target_values ?? {}).some((v) => String(v ?? '').trim() !== '')
+      );
+    }
+    return visibleAspects.some((asp) => {
+      switch (asp.key) {
+        case 'kitab':
+          return Boolean(rec.target_kitab_status);
+        case 'tashihul_qur_an':
+          return Boolean(rec.target_tashih_score?.trim() || rec.target_tashih_note?.trim());
+        case 'hafalan':
+          return Boolean(rec.target_hafalan_progress?.trim() || rec.target_hafalan_note?.trim());
+        case 'keamanan':
+          return Boolean(rec.target_security_has_violation || rec.target_security_note?.trim());
+        case 'kehadiran':
+          return (
+            (rec.target_attendance_sakit ?? 0) > 0 ||
+            (rec.target_attendance_izin ?? 0) > 0 ||
+            (rec.target_attendance_alpa ?? 0) > 0 ||
+            Boolean(rec.target_discipline_note?.trim()) ||
+            rec.target_attendance_sakit === 0
+          );
+        default:
+          return Boolean(String(rec.custom_target_values?.[asp.key] ?? '').trim());
+      }
+    });
+  };
+  const hasTargetAspects = hasAnyTargetData(record);
   const hasHomeroomNote = Boolean(record?.homeroom_note?.trim());
   const needsPromotionDecision = activePeriod?.semester === '2';
   const hasPromotionDecision = !needsPromotionDecision || Boolean(record?.promotion_decision?.trim());

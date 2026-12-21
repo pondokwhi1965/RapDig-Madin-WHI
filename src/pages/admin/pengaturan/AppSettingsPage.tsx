@@ -345,7 +345,7 @@ export const AppSettingsPage: React.FC = () => {
       });
       await dataRepository.logActivity('UPLOAD_LOGO', 'Mengunggah Logo Pondok / Lembaga.');
       setFeedback('Logo Pondok / Lembaga berhasil diunggah dan tayang di Portal & Login.');
-      await refreshEntities(['app_settings']);
+      await refreshEntities(['layout_settings']);
     };
     reader.readAsDataURL(file);
     e.target.value = '';
@@ -359,7 +359,7 @@ export const AppSettingsPage: React.FC = () => {
     });
     await dataRepository.logActivity('REMOVE_LOGO', 'Menghapus Logo Pondok / Lembaga.');
     setFeedback('Logo Pondok / Lembaga berhasil dihapus.');
-    await refreshEntities(['app_settings']);
+    await refreshEntities(['layout_settings']);
   };
 
   return (

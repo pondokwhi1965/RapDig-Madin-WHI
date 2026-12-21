@@ -14,7 +14,7 @@ import type {
   Subject,
   SubjectGrade,
 } from '../../types';
-import { formatSubjectDisplayName } from '../../utils/gradeCalculator';
+import { formatSubjectDisplayName, syncGradesWithExamRules } from '../../utils/gradeCalculator';
 import { QrSignerBlock } from './QrSignerBlock';
 import { ReportFooterBlock } from './ReportFooterBlock';
 
@@ -71,17 +71,48 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
     .filter((s) => s.is_active)
     .sort((a, b) => a.sort_order - b.sort_order);
 
+  const syncedStudentGrades = syncGradesWithExamRules(
+    grades.filter((g) => g.period_id === period.id && g.student_id === student.id),
+    effectiveExamSettings,
+    record ? [record] : []
+  );
+
   const gradeBySubject = new Map<string, SubjectGrade>();
-  for (const g of grades) {
-    if (g.period_id === period.id && g.student_id === student.id) {
-      gradeBySubject.set(g.subject_id, g);
-    }
+  for (const g of syncedStudentGrades) {
+    gradeBySubject.set(g.subject_id, g);
   }
+
+  const isUncollectedCardGlobal = record?.exam_card_taken !== true;
+  const uncollectedHiddenList = effectiveExamSettings?.uncollected_card_hidden_components ?? [];
+  const hideAllUncollectedGlobal = isUncollectedCardGlobal && uncollectedHiddenList.includes('ALL');
+  const allComponentsForVisibility = [
+    ...(effectiveExamSettings?.components ?? DEFAULT_EXAM_COMPONENTS),
+  ].filter((c) => c.active);
+
+  const isSubjectFinalHidden = (g: SubjectGrade | undefined): boolean => {
+    if (hideAllUncollectedGlobal) return true;
+    if (!g || allComponentsForVisibility.length === 0) return false;
+    return allComponentsForVisibility.every((comp) => {
+      const hiddenByCard = isUncollectedCardGlobal && uncollectedHiddenList.includes(comp.code);
+      const hiddenManually = Boolean(g.hidden_components?.[comp.code]);
+      return hiddenByCard || hiddenManually;
+    });
+  };
 
   let totalScore = 0;
   let scoredCount = 0;
+  let anyFinalHiddenWithDash = false;
   for (const sub of orderedSubjects) {
     const g = gradeBySubject.get(sub.id);
+    const hiddenFinal = isSubjectFinalHidden(g);
+    if (hiddenFinal) {
+      if (effectiveExamSettings?.hidden_score_display === 'ZERO') {
+        scoredCount += 1;
+      } else {
+        anyFinalHiddenWithDash = true;
+      }
+      continue;
+    }
     if (g && typeof g.final_score === 'number') {
       totalScore += g.final_score;
       scoredCount += 1;
@@ -311,10 +342,7 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                         );
                       })}
                       {(() => {
-                        const isUncollectedCard = record?.exam_card_taken !== true;
-                        const hideAllUncollected =
-                          isUncollectedCard &&
-                          (effectiveExamSettings?.uncollected_card_hidden_components ?? []).includes('ALL');
+                        const hideSubjectFinal = isSubjectFinalHidden(g);
                         const hiddenColorClass =
                           effectiveExamSettings?.hidden_score_color === 'RED'
                             ? 'text-rose-600 font-bold'
@@ -325,7 +353,7 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                           <>
                             <td
                               className={`py-2 px-3 text-center font-bold ${
-                                hideAllUncollected
+                                hideSubjectFinal
                                   ? hiddenColorClass
                                   : typeof g?.final_score === 'number' &&
                                       redThreshold !== null &&
@@ -334,17 +362,17 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                                     : 'text-slate-900'
                               }`}
                             >
-                              {hideAllUncollected
+                              {hideSubjectFinal
                                 ? hiddenDisplayText
                                 : g?.final_score !== null && g?.final_score !== undefined
                                   ? g.final_score
                                   : '—'}
                             </td>
                             <td className="py-2 px-3 text-center font-bold text-whi-primary">
-                              {hideAllUncollected ? '—' : (g?.predicate ?? '—')}
+                              {hideSubjectFinal ? '—' : (g?.predicate ?? '—')}
                             </td>
                             <td className="py-2 px-3 text-slate-700">
-                              {hideAllUncollected ? '—' : (g?.description ?? '—')}
+                              {hideSubjectFinal ? '—' : (g?.description ?? '—')}
                             </td>
                           </>
                         );
@@ -360,7 +388,11 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                   Total Jumlah Nilai
                 </td>
                 <td className="py-2 px-3 text-center text-whi-dark">
-                  {scoredCount > 0 ? totalRounded : '—'}
+                  {anyFinalHiddenWithDash && scoredCount === 0
+                    ? '-'
+                    : scoredCount > 0
+                      ? totalRounded
+                      : '—'}
                 </td>
                 <td colSpan={2} className="py-2 px-3 text-xs font-medium text-slate-600">
                   ({scoredCount} dari {orderedSubjects.length} mapel terisi)
@@ -371,7 +403,11 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                   Rata-Rata Nilai
                 </td>
                 <td className="py-2 px-3 text-center text-whi-primary">
-                  {scoredCount > 0 ? averageRounded : '—'}
+                  {anyFinalHiddenWithDash && scoredCount === 0
+                    ? '-'
+                    : scoredCount > 0
+                      ? averageRounded
+                      : '—'}
                 </td>
                 <td colSpan={2} />
               </tr>
@@ -519,7 +555,7 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
             style={{
               ...cssOf('transcript_table_body'),
               color: record?.homeroom_note_color || '#1e293b',
-              fontWeight: record?.homeroom_note_bold ? '700' : cssOf('transcript_table_body').fontWeight,
+              fontWeight: record?.homeroom_note_bold ? '700' : '400',
               fontStyle: record?.homeroom_note_italic ? 'italic' : 'normal',
             }}
           >

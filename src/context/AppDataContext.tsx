@@ -83,11 +83,17 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [bgDataUrl, setBgDataUrl] = useState<string | null>(null);
   const [secretariatLogoDataUrl, setSecretariatLogoDataUrl] = useState<string | null>(null);
 
+  const refreshInFlightRef = React.useRef<Promise<void> | null>(null);
+
   const refresh = useCallback(async (silent = false) => {
-    if (!silent) {
-      setLoading(true);
+    if (refreshInFlightRef.current) {
+      return refreshInFlightRef.current;
     }
-    try {
+    const run = (async () => {
+      if (!silent) {
+        setLoading(true);
+      }
+      try {
       await dataRepository.ensureSeeded();
       const [
         instList,
@@ -187,7 +193,11 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (!silent) {
         setLoading(false);
       }
+      refreshInFlightRef.current = null;
     }
+    })();
+    refreshInFlightRef.current = run;
+    return run;
   }, []);
 
   const refreshEntities = useCallback(async (entities: EntityName[]) => {
@@ -278,6 +288,36 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
           case 'activity_logs': {
             const list = await dataRepository.list('activity_logs');
             setActivityLogs(
+              [...list].sort(
+                (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+              )
+            );
+            break;
+          }
+          case 'homeroom_teachers': {
+            setHomeroomTeachers(await dataRepository.list('homeroom_teachers'));
+            break;
+          }
+          case 'users': {
+            setUsers(await dataRepository.list('users'));
+            break;
+          }
+          case 'approval_requests': {
+            const list = await dataRepository.list('approval_requests');
+            setApprovalRequests(
+              [...list].sort(
+                (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+              )
+            );
+            break;
+          }
+          case 'grade_locks': {
+            setGradeLocks(await dataRepository.list('grade_locks'));
+            break;
+          }
+          case 'restore_points': {
+            const list = await dataRepository.list('restore_points');
+            setRestorePoints(
               [...list].sort(
                 (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
               )

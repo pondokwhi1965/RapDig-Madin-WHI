@@ -300,7 +300,9 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
       const compMap: Record<string, number | null> = {};
       const hideMap: Record<string, boolean> = {};
       for (const comp of activeComponents) {
-        const val = existing?.component_scores[comp.code];
+        const val =
+          existing?.component_scores[comp.code] ??
+          (comp.code === 'KATABAH' ? existing?.component_scores['KITABAH'] : undefined);
         compMap[comp.code] = typeof val === 'number' ? val : null;
         hideMap[comp.code] = Boolean(existing?.hidden_components?.[comp.code]);
       }

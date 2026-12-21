@@ -5,14 +5,24 @@ import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { dataRepository } from '../../../repositories';
 import type { StudentReportRecord } from '../../../types';
+import { DEFAULT_EXAM_COMPONENTS } from '../../../constants';
 import { evaluateStudentReportCompleteness } from '../../../utils/reportValidationHelper';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
 import { sortRowsBy, useTableSort } from '../../../hooks/useTableSort';
 
 export const ReportValidationPage: React.FC = () => {
   const { canAccessClass } = useAuth();
-  const { activePeriod, classes, students, subjects, subjectGrades, reportRecords, refresh } =
-    useAppData();
+  const {
+    activePeriod,
+    classes,
+    students,
+    subjects,
+    subjectGrades,
+    reportRecords,
+    examSettings,
+    layoutSettings,
+    refresh,
+  } = useAppData();
 
   const visibleClasses = useMemo(
     () => classes.filter((c) => c.is_active && canAccessClass(c.id)),
@@ -61,6 +71,11 @@ export const ReportValidationPage: React.FC = () => {
     [reportRecords, activePeriod?.id, selectedClassId]
   );
 
+  const activeExamComponents = useMemo(
+    () => (examSettings?.components ?? DEFAULT_EXAM_COMPONENTS).filter((c) => c.active),
+    [examSettings?.components]
+  );
+
   const evaluations = useMemo(
     () =>
       activeStudents.map((st) =>
@@ -69,10 +84,22 @@ export const ReportValidationPage: React.FC = () => {
           classSubjects,
           periodGrades,
           periodRecords,
-          activePeriod
+          activePeriod,
+          {
+            activeComponents: activeExamComponents,
+            targetAspectsConfig: layoutSettings?.target_aspects_config,
+          }
         )
       ),
-    [activeStudents, classSubjects, periodGrades, periodRecords, activePeriod]
+    [
+      activeStudents,
+      classSubjects,
+      periodGrades,
+      periodRecords,
+      activePeriod,
+      activeExamComponents,
+      layoutSettings?.target_aspects_config,
+    ]
   );
 
   const toggleValidation = async (studentId: string, nextValue: boolean) => {

@@ -7,10 +7,10 @@ import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { DEFAULT_EXAM_COMPONENTS } from '../../../constants';
 import {
-  calculateFinalScore,
   computeClassLedger,
   formatSubjectDisplayName,
   hasFilledSubjectGrade,
+  syncGradesWithExamRules,
 } from '../../../utils/gradeCalculator';
 import { exportClassLedgerToPdf } from '../../../utils/ledgerPdfExporter';
 import { SortableHeader } from '../../../components/shared/SortableHeader';
@@ -71,49 +71,10 @@ export const GradeRecapPage: React.FC = () => {
     [subjectGrades, activePeriod?.id, selectedClassId]
   );
 
-  const syncedPeriodGrades = useMemo(() => {
-    const examCardTakenMap = new Map<string, boolean>();
-    for (const rec of reportRecords) {
-      if (rec.period_id === activePeriod?.id) {
-        examCardTakenMap.set(rec.student_id, Boolean(rec.exam_card_taken));
-      }
-    }
-
-    if (!examSettings) {
-      return periodClassGrades.map((g) =>
-        hasFilledSubjectGrade(g) ? g : { ...g, final_score: null }
-      );
-    }
-
-    const activeComps = examSettings.components.filter((c) => c.active);
-    const uncollectedHidden = examSettings.uncollected_card_hidden_components ?? [];
-    const hideAll = uncollectedHidden.includes('ALL');
-    const hiddenCalc = examSettings.hidden_score_calculation ?? 'INCLUDE';
-
-    return periodClassGrades.map((g) => {
-      if (!hasFilledSubjectGrade(g)) {
-        return { ...g, final_score: null };
-      }
-      const hiddenMap: Record<string, boolean> = { ...(g.hidden_components ?? {}) };
-      if (!examCardTakenMap.get(g.student_id) && uncollectedHidden.length > 0) {
-        for (const comp of activeComps) {
-          if (hideAll || uncollectedHidden.includes(comp.code)) {
-            hiddenMap[comp.code] = true;
-          }
-        }
-      }
-      const liveFinal = calculateFinalScore(
-        g.component_scores,
-        examSettings.components,
-        examSettings.calculation_mode,
-        {
-          hiddenComponents: hiddenMap,
-          hiddenCalculation: hiddenCalc,
-        }
-      );
-      return { ...g, final_score: liveFinal };
-    });
-  }, [periodClassGrades, reportRecords, activePeriod?.id, examSettings]);
+  const syncedPeriodGrades = useMemo(
+    () => syncGradesWithExamRules(periodClassGrades, examSettings, reportRecords),
+    [periodClassGrades, reportRecords, examSettings]
+  );
 
   const activeExamComponents = useMemo(
     () => (examSettings?.components ?? DEFAULT_EXAM_COMPONENTS).filter((c) => c.active),

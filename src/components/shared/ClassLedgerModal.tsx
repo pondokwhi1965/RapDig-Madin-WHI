@@ -2,7 +2,11 @@ import React, { useMemo } from 'react';
 import { Award, X } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 import type { Student, Subject, SubjectGrade } from '../../types';
-import { computeClassLedger, formatSubjectDisplayName } from '../../utils/gradeCalculator';
+import {
+  computeClassLedger,
+  formatSubjectDisplayName,
+  syncGradesWithExamRules,
+} from '../../utils/gradeCalculator';
 import { SortableHeader } from './SortableHeader';
 import { sortRowsBy, useTableSort } from '../../hooks/useTableSort';
 
@@ -27,7 +31,7 @@ export const ClassLedgerModal: React.FC<ClassLedgerModalProps> = ({
   classSubjects,
   periodGrades,
 }) => {
-  const { examSettings } = useAppData();
+  const { examSettings, reportRecords } = useAppData();
   const redThreshold =
     examSettings?.red_score_threshold === null
       ? null
@@ -38,9 +42,14 @@ export const ClassLedgerModal: React.FC<ClassLedgerModalProps> = ({
     [classSubjects]
   );
 
+  const syncedPeriodGrades = useMemo(
+    () => syncGradesWithExamRules(periodGrades, examSettings, reportRecords),
+    [periodGrades, examSettings, reportRecords]
+  );
+
   const ledgerRows = useMemo(
-    () => computeClassLedger(activeStudents, activeSubjects, periodGrades),
-    [activeStudents, activeSubjects, periodGrades]
+    () => computeClassLedger(activeStudents, activeSubjects, syncedPeriodGrades),
+    [activeStudents, activeSubjects, syncedPeriodGrades]
   );
   const sortedRows = useMemo(
     () =>

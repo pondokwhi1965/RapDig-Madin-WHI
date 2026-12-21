@@ -323,7 +323,7 @@ export const PublicPortalPage: React.FC = () => {
       if (rafId) cancelAnimationFrame(rafId);
       stopCamera();
     };
-  }, [checkMethod, enableQrScan, verifiedStudent, students, qrRetryNonce]);
+  }, [checkMethod, enableQrScan, verifiedStudent, students, qrRetryNonce, isPortalGloballyUnpublished]);
 
   const activeClasses = useMemo(() => classes.filter((c) => c.is_active), [classes]);
 
@@ -390,7 +390,7 @@ export const PublicPortalPage: React.FC = () => {
       );
       setAutoHandledParams(true);
     }
-  }, [loading, autoHandledParams, searchParams, students]);
+  }, [loading, autoHandledParams, searchParams, students, isPortalGloballyUnpublished, verifiedStudent]);
 
   const handleClassChange = (classId: string) => {
     setSelectedClassId(classId);

@@ -1,8 +1,10 @@
 import type {
   CalculationMode,
   ExamComponentConfig,
+  ExamSettings,
   PredicateRule,
   Student,
+  StudentReportRecord,
   Subject,
   SubjectDisplayMode,
   SubjectGrade,
@@ -189,4 +191,65 @@ export function computeClassLedger(
   }
 
   return rows;
+}
+
+/**
+ * Sinkronkan daftar SubjectGrade dengan aturan Pengaturan Ujian & Status Pengambilan Kartu:
+ * - Nilai yang seluruh komponennya kosong (-) dinormalkan menjadi final_score: null.
+ * - Komponen yang diblokir karena belum ambil kartu ikut dihitung sesuai mode hidden_score_calculation.
+ */
+export function syncGradesWithExamRules(
+  grades: SubjectGrade[],
+  examSettings: ExamSettings | null | undefined,
+  reportRecords: Pick<StudentReportRecord, 'period_id' | 'student_id' | 'exam_card_taken'>[]
+): SubjectGrade[] {
+  const examCardTakenMap = new Map<string, boolean>();
+  for (const rec of reportRecords) {
+    if (rec.exam_card_taken === true) {
+      examCardTakenMap.set(`${rec.period_id}::${rec.student_id}`, true);
+    }
+  }
+
+  if (!examSettings) {
+    return grades.map((g) => (hasFilledSubjectGrade(g) ? g : { ...g, final_score: null }));
+  }
+
+  const activeComps = examSettings.components.filter((c) => c.active);
+  const uncollectedHidden = examSettings.uncollected_card_hidden_components ?? [];
+  const hideAll = uncollectedHidden.includes('ALL');
+  const hiddenCalc = examSettings.hidden_score_calculation ?? 'INCLUDE';
+
+  return grades.map((g) => {
+    if (!hasFilledSubjectGrade(g)) {
+      return { ...g, final_score: null, predicate: null, description: null };
+    }
+    const hiddenMap: Record<string, boolean> = { ...(g.hidden_components ?? {}) };
+    const cardTaken = examCardTakenMap.get(`${g.period_id}::${g.student_id}`) === true;
+    if (!cardTaken && uncollectedHidden.length > 0) {
+      for (const comp of activeComps) {
+        if (hideAll || uncollectedHidden.includes(comp.code)) {
+          hiddenMap[comp.code] = true;
+        }
+      }
+    }
+    const liveFinal = calculateFinalScore(
+      g.component_scores,
+      examSettings.components,
+      examSettings.calculation_mode,
+      {
+        hiddenComponents: hiddenMap,
+        hiddenCalculation: hiddenCalc,
+      }
+    );
+    const { predicate, description } = resolvePredicate(
+      liveFinal,
+      examSettings.predicate_rules ?? []
+    );
+    return {
+      ...g,
+      final_score: liveFinal,
+      predicate,
+      description,
+    };
+  });
 }

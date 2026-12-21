@@ -123,7 +123,8 @@ function stripUndefined<T>(value: T): T {
 export class CloudRepository implements IDataRepository {
   private actor: User | null = null;
   private db: Firestore = getFirestore(firebaseApp);
-  private assetCache = new Map<string, string>();
+  private assetCache = new Map<string, { value: string; fetchedAt: number }>();
+  private static readonly ASSET_CACHE_TTL_MS = 2 * 60 * 1000;
   private seededPromise: Promise<void> | null = null;
 
   setActor(actor: User | null): void {
@@ -724,7 +725,7 @@ export class CloudRepository implements IDataRepository {
   }
 
   async saveImageAsset(key: string, dataUrl: string): Promise<string> {
-    this.assetCache.set(key, dataUrl);
+    this.assetCache.set(key, { value: dataUrl, fetchedAt: Date.now() });
     const CHUNK_SIZE = 500_000;
     const now = new Date().toISOString();
 
@@ -773,7 +774,9 @@ export class CloudRepository implements IDataRepository {
 
   async getImageAsset(key: string): Promise<string | null> {
     const cached = this.assetCache.get(key);
-    if (cached !== undefined) return cached;
+    if (cached && Date.now() - cached.fetchedAt < CloudRepository.ASSET_CACHE_TTL_MS) {
+      return cached.value;
+    }
     const snap = await getDoc(doc(this.db, ASSETS_COLLECTION, key));
     if (!snap.exists()) return null;
 
@@ -796,7 +799,7 @@ export class CloudRepository implements IDataRepository {
     }
 
     if (resolved) {
-      this.assetCache.set(key, resolved);
+      this.assetCache.set(key, { value: resolved, fetchedAt: Date.now() });
     }
     return resolved;
   }

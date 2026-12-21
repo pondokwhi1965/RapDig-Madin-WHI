@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as XLSX from 'xlsx';
-import { BarChart3, CheckCircle2, Filter, AlertTriangle, Download, Printer } from 'lucide-react';
+import { BarChart3, Filter, Download, Printer, FileSpreadsheet } from 'lucide-react';
+import { EcoModal } from '../../../components/shared/EcoModal';
 import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
 import { DEFAULT_EXAM_COMPONENTS } from '../../../constants';
@@ -37,6 +38,7 @@ export const GradeRecapPage: React.FC = () => {
 
   const [selectedClassId, setSelectedClassId] = useState<string>('');
   const [onlyIncomplete, setOnlyIncomplete] = useState(false);
+  const [downloadModalOpen, setDownloadModalOpen] = useState(false);
   const { sortKey, sortDir, toggleSort } = useTableSort<string>('rank', 'asc');
 
   useEffect(() => {
@@ -183,7 +185,6 @@ export const GradeRecapPage: React.FC = () => {
       if (sortKey === 'gender') return row.student.gender;
       if (sortKey === 'total_score') return row.total_score;
       if (sortKey === 'average_score') return row.average_score;
-      if (sortKey === 'status') return completeCountByStudentId.get(row.student.id) ?? 0;
       if (sortKey.startsWith('sub:')) {
         const sid = sortKey.slice(4);
         return row.scoresBySubjectId[sid] ?? -1;
@@ -195,7 +196,7 @@ export const GradeRecapPage: React.FC = () => {
   const selectedClass = visibleClasses.find((c) => c.id === selectedClassId) ?? null;
 
   const handleDownloadLegerExcel = () => {
-    const colCount = 7 + classSubjects.length;
+    const colCount = 6 + classSubjects.length;
     const headerRow = [
       'Rank',
       'NIS',
@@ -204,7 +205,6 @@ export const GradeRecapPage: React.FC = () => {
       ...classSubjects.map((s) => formatSubjectDisplayName(s)),
       'Jumlah',
       'Rata-Rata',
-      'Status',
     ];
     const dataRows = displayedRows.map((row) => [
       row.rank,
@@ -217,9 +217,6 @@ export const GradeRecapPage: React.FC = () => {
       }),
       row.total_score,
       row.average_score,
-      row.filled_count >= classSubjects.length
-        ? 'Lengkap'
-        : `${row.filled_count}/${classSubjects.length}`,
     ]);
 
     const aoa: (string | number)[][] = [
@@ -307,22 +304,12 @@ export const GradeRecapPage: React.FC = () => {
 
           <button
             type="button"
-            onClick={handleDownloadLegerExcel}
+            onClick={() => setDownloadModalOpen(true)}
             disabled={displayedRows.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-whi-primary text-white hover:bg-whi-dark disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Download Leger Excel</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handlePrintLegerPdf}
-            disabled={displayedRows.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-whi-primary text-white hover:bg-whi-dark disabled:opacity-50"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            <span>Download / Cetak Leger PDF</span>
+            <span>Download Leger</span>
           </button>
         </div>
       </div>
@@ -461,15 +448,12 @@ export const GradeRecapPage: React.FC = () => {
                 <th className="py-3 px-3 text-center bg-whi-soft/70 font-bold whitespace-nowrap">
                   <SortableHeader label="Rata-Rata" active={sortKey === 'average_score'} dir={sortDir} onClick={() => toggleSort('average_score')} />
                 </th>
-                <th className="py-3 px-3 text-center whitespace-nowrap">
-                  <SortableHeader label="Status" active={sortKey === 'status'} dir={sortDir} onClick={() => toggleSort('status')} />
-                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {displayedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={classSubjects.length + 7} className="py-8 text-center text-slate-500">
+                  <td colSpan={classSubjects.length + 6} className="py-8 text-center text-slate-500">
                     {onlyIncomplete
                       ? 'Seluruh santri di kelas ini sudah terisi lengkap nilai mapelnya.'
                       : 'Belum ada data santri aktif di kelas ini.'}
@@ -477,9 +461,6 @@ export const GradeRecapPage: React.FC = () => {
                 </tr>
               ) : (
                 displayedRows.map((row) => {
-                  const completeCount = completeCountByStudentId.get(row.student.id) ?? 0;
-                  const complete =
-                    classSubjects.length > 0 && completeCount === classSubjects.length;
                   return (
                     <tr key={row.student.id} className="hover:bg-whi-soft/30">
                       <td className="py-2.5 px-3 text-center font-bold text-whi-dark whitespace-nowrap">
@@ -527,18 +508,6 @@ export const GradeRecapPage: React.FC = () => {
                       <td className="py-2.5 px-3 text-center font-bold text-whi-primary bg-whi-soft/40 whitespace-nowrap">
                         {row.average_score}
                       </td>
-                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                        {complete ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 whitespace-nowrap">
-                            <CheckCircle2 className="w-3 h-3" /> Lengkap
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 whitespace-nowrap">
-                            <AlertTriangle className="w-3 h-3" /> {completeCount}/
-                            {classSubjects.length}
-                          </span>
-                        )}
-                      </td>
                     </tr>
                   );
                 })
@@ -547,6 +516,45 @@ export const GradeRecapPage: React.FC = () => {
           </table>
         </div>
       </div>
+
+      <EcoModal
+        open={downloadModalOpen}
+        onClose={() => setDownloadModalOpen(false)}
+        title="Download Leger Nilai"
+        subtitle={`Kelas ${selectedClass?.name ?? '-'}`}
+        icon={<Download className="w-5 h-5 text-[#a6f94b] shrink-0" />}
+        maxWidthClass="max-w-sm"
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-slate-600">
+            Pilih format file leger nilai yang ingin diunduh:
+          </p>
+          <div className="grid grid-cols-1 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                handlePrintLegerPdf();
+                setDownloadModalOpen(false);
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Download Leger PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                handleDownloadLegerExcel();
+                setDownloadModalOpen(false);
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-semibold transition-colors"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Download Leger Excel (.xlsx)</span>
+            </button>
+          </div>
+        </div>
+      </EcoModal>
     </div>
   );
 };

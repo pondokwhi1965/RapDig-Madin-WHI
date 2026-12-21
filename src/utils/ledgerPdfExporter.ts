@@ -142,7 +142,6 @@ export function exportClassLedgerToPdf({
   const genderW = 8;
   const totalW = 13;
   const avgW = 13;
-  const statusW = 15;
 
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(7.5);
@@ -150,10 +149,10 @@ export function exportClassLedgerToPdf({
     (max, r) => Math.max(max, pdf.getTextWidth(r.student.full_name)),
     pdf.getTextWidth('Nama Santri')
   );
-  const maxAllowedNameW = subjects.length >= 10 ? 44 : 56;
-  const nameW = Math.max(34, Math.min(maxAllowedNameW, longestNameWidth + 4));
+  const maxAllowedNameW = subjects.length >= 10 ? 48 : 60;
+  const nameW = Math.max(36, Math.min(maxAllowedNameW, longestNameWidth + 4));
 
-  const fixedSum = rankW + nisW + nameW + genderW + totalW + avgW + statusW;
+  const fixedSum = rankW + nisW + nameW + genderW + totalW + avgW;
   const remainingForSubjects = Math.max(40, usableWidth - fixedSum);
   const subjectCount = Math.max(1, subjects.length);
   const subW = remainingForSubjects / subjectCount;
@@ -205,7 +204,6 @@ export function exportClassLedgerToPdf({
     }
     drawHeaderCell(totalW, 'Total');
     drawHeaderCell(avgW, 'Rata2');
-    drawHeaderCell(statusW, 'Status');
 
     return startY + headerH;
   };
@@ -325,21 +323,6 @@ export function exportClassLedgerToPdf({
     pdf.setTextColor(15, 82, 40);
     pdf.text(String(row.average_score), x + avgW / 2, textY, { align: 'center' });
     x += avgW;
-
-    // Status
-    const complete = subjects.length > 0 && row.filled_count >= subjects.length;
-    pdf.rect(x, y, statusW, rowH, 'S');
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(6.6);
-    if (complete) {
-      pdf.setTextColor(6, 95, 70);
-      pdf.text('Lengkap', x + statusW / 2, textY, { align: 'center' });
-    } else {
-      pdf.setTextColor(180, 83, 9);
-      pdf.text(`${row.filled_count}/${subjects.length}`, x + statusW / 2, textY, {
-        align: 'center',
-      });
-    }
 
     y += rowH;
   }

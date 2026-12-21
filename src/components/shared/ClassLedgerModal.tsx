@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Award, X } from 'lucide-react';
+import { useAppData } from '../../context/AppDataContext';
 import type { Student, Subject, SubjectGrade } from '../../types';
 import { computeClassLedger, formatSubjectDisplayName } from '../../utils/gradeCalculator';
 import { SortableHeader } from './SortableHeader';
@@ -26,6 +27,11 @@ export const ClassLedgerModal: React.FC<ClassLedgerModalProps> = ({
   classSubjects,
   periodGrades,
 }) => {
+  const { examSettings } = useAppData();
+  const redThreshold =
+    examSettings?.red_score_threshold === null
+      ? null
+      : (examSettings?.red_score_threshold ?? 50);
   const { sortKey, sortDir, toggleSort } = useTableSort<string>('rank', 'asc');
   const activeSubjects = useMemo(
     () => [...classSubjects].filter((s) => s.is_active).sort((a, b) => a.sort_order - b.sort_order),
@@ -164,8 +170,14 @@ export const ClassLedgerModal: React.FC<ClassLedgerModalProps> = ({
                     </td>
                     {activeSubjects.map((sub) => {
                       const val = row.scoresBySubjectId[sub.id];
+                      const isRed = redThreshold !== null && val !== null && val < redThreshold;
                       return (
-                        <td key={sub.id} className="py-2.5 px-2.5 text-center">
+                        <td
+                          key={sub.id}
+                          className={`py-2.5 px-2.5 text-center ${
+                            isRed ? 'text-rose-600 font-bold' : ''
+                          }`}
+                        >
                           {val !== null ? val : '—'}
                         </td>
                       );

@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import { BarChart3, CheckCircle2, Filter, AlertTriangle, Download, Printer } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
+import { DEFAULT_EXAM_COMPONENTS } from '../../../constants';
 import {
   calculateFinalScore,
   computeClassLedger,
@@ -112,14 +113,69 @@ export const GradeRecapPage: React.FC = () => {
     });
   }, [periodClassGrades, reportRecords, activePeriod?.id, examSettings]);
 
+  const activeExamComponents = useMemo(
+    () => (examSettings?.components ?? DEFAULT_EXAM_COMPONENTS).filter((c) => c.active),
+    [examSettings?.components]
+  );
+
+  const redThreshold =
+    examSettings?.red_score_threshold === null
+      ? null
+      : (examSettings?.red_score_threshold ?? 50);
+
+  const periodGradeByPair = useMemo(() => {
+    const map = new Map<string, (typeof periodClassGrades)[number]>();
+    for (const g of periodClassGrades) {
+      map.set(`${g.student_id}::${g.subject_id}`, g);
+    }
+    return map;
+  }, [periodClassGrades]);
+
+  const countFilledComponentsForPair = (studentId: string, subjectId: string): number => {
+    const g = periodGradeByPair.get(`${studentId}::${subjectId}`);
+    if (!g) return 0;
+    if (activeExamComponents.length === 0) {
+      return hasFilledSubjectGrade(g) ? 1 : 0;
+    }
+    let count = 0;
+    for (const comp of activeExamComponents) {
+      const raw =
+        g.component_scores?.[comp.code] ??
+        (comp.code === 'KATABAH' ? g.component_scores?.['KITABAH'] : undefined);
+      if (typeof raw === 'number' && !Number.isNaN(raw)) {
+        count += 1;
+      }
+    }
+    return count;
+  };
+
+  const isSubjectFullyFilled = (studentId: string, subjectId: string): boolean => {
+    const needed = Math.max(1, activeExamComponents.length);
+    return countFilledComponentsForPair(studentId, subjectId) >= needed;
+  };
+
   const ledgerRows = useMemo(
     () => computeClassLedger(activeStudents, classSubjects, syncedPeriodGrades),
     [activeStudents, classSubjects, syncedPeriodGrades]
   );
 
+  const completeCountByStudentId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const st of activeStudents) {
+      let c = 0;
+      for (const sub of classSubjects) {
+        if (isSubjectFullyFilled(st.id, sub.id)) c += 1;
+      }
+      map.set(st.id, c);
+    }
+    return map;
+  }, [activeStudents, classSubjects, periodGradeByPair, activeExamComponents]);
+
   const displayedRows = useMemo(() => {
     const base = onlyIncomplete
-      ? ledgerRows.filter((row) => row.filled_count < classSubjects.length)
+      ? ledgerRows.filter(
+          (row) => (completeCountByStudentId.get(row.student.id) ?? 0) < classSubjects.length
+        )
       : ledgerRows;
     return sortRowsBy(base, sortDir, (row) => {
       if (sortKey === 'nis') return row.student.nis;
@@ -127,14 +183,14 @@ export const GradeRecapPage: React.FC = () => {
       if (sortKey === 'gender') return row.student.gender;
       if (sortKey === 'total_score') return row.total_score;
       if (sortKey === 'average_score') return row.average_score;
-      if (sortKey === 'status') return row.filled_count;
+      if (sortKey === 'status') return completeCountByStudentId.get(row.student.id) ?? 0;
       if (sortKey.startsWith('sub:')) {
         const sid = sortKey.slice(4);
         return row.scoresBySubjectId[sid] ?? -1;
       }
       return row.rank;
     });
-  }, [ledgerRows, onlyIncomplete, classSubjects.length, sortKey, sortDir]);
+  }, [ledgerRows, onlyIncomplete, classSubjects.length, completeCountByStudentId, sortKey, sortDir]);
 
   const selectedClass = visibleClasses.find((c) => c.id === selectedClassId) ?? null;
 
@@ -204,6 +260,7 @@ export const GradeRecapPage: React.FC = () => {
       institution,
       kopDataUrl,
       logoDataUrl,
+      redThreshold,
     });
   };
 
@@ -291,17 +348,22 @@ export const GradeRecapPage: React.FC = () => {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {classSubjects.map((sub) => {
-              const filled = activeStudents.filter((st) =>
-                syncedPeriodGrades.some(
-                  (g) =>
-                    g.student_id === st.id &&
-                    g.subject_id === sub.id &&
-                    typeof g.final_score === 'number'
-                )
-              ).length;
               const total = activeStudents.length;
-              const pct = total > 0 ? Math.round((filled / total) * 100) : 0;
-              const done = total > 0 && filled === total;
+              const filledStudents = activeStudents.filter((st) =>
+                isSubjectFullyFilled(st.id, sub.id)
+              ).length;
+              const expectedEntries = total * Math.max(1, activeExamComponents.length);
+              const filledEntries = activeStudents.reduce(
+                (acc, st) => acc + countFilledComponentsForPair(st.id, sub.id),
+                0
+              );
+              const pct =
+                expectedEntries > 0
+                  ? filledEntries >= expectedEntries
+                    ? 100
+                    : Math.min(99, Math.round((filledEntries / expectedEntries) * 100))
+                  : 0;
+              const done = expectedEntries > 0 && filledEntries >= expectedEntries;
 
               return (
                 <div
@@ -313,7 +375,7 @@ export const GradeRecapPage: React.FC = () => {
                   <div className="flex items-center justify-between gap-2 text-xs font-semibold">
                     <span className="text-slate-800 truncate">{formatSubjectDisplayName(sub)}</span>
                     <span className={done ? 'text-emerald-700' : 'text-amber-700'}>
-                      {filled}/{total} ({pct}%)
+                      {filledStudents}/{total} ({pct}%)
                     </span>
                   </div>
                   <div className="w-full h-2 bg-white rounded-full overflow-hidden mt-2 border border-slate-200">
@@ -415,8 +477,9 @@ export const GradeRecapPage: React.FC = () => {
                 </tr>
               ) : (
                 displayedRows.map((row) => {
+                  const completeCount = completeCountByStudentId.get(row.student.id) ?? 0;
                   const complete =
-                    classSubjects.length > 0 && row.filled_count === classSubjects.length;
+                    classSubjects.length > 0 && completeCount === classSubjects.length;
                   return (
                     <tr key={row.student.id} className="hover:bg-whi-soft/30">
                       <td className="py-2.5 px-3 text-center font-bold text-whi-dark whitespace-nowrap">
@@ -441,11 +504,17 @@ export const GradeRecapPage: React.FC = () => {
                       </td>
                       {classSubjects.map((sub) => {
                         const score = row.scoresBySubjectId[sub.id];
+                        const isRed =
+                          redThreshold !== null && score !== null && score < redThreshold;
                         return (
                           <td
                             key={sub.id}
                             className={`py-2.5 px-3 text-center whitespace-nowrap ${
-                              score === null ? 'bg-amber-50/70 text-amber-600 font-medium' : 'text-slate-800'
+                              score === null
+                                ? 'bg-amber-50/70 text-amber-600 font-medium'
+                                : isRed
+                                  ? 'text-rose-600 font-bold'
+                                  : 'text-slate-800'
                             }`}
                           >
                             {score !== null ? score : '—'}
@@ -465,7 +534,7 @@ export const GradeRecapPage: React.FC = () => {
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 whitespace-nowrap">
-                            <AlertTriangle className="w-3 h-3" /> {row.filled_count}/
+                            <AlertTriangle className="w-3 h-3" /> {completeCount}/
                             {classSubjects.length}
                           </span>
                         )}

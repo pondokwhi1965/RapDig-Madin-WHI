@@ -10,6 +10,7 @@ export interface ExportLedgerPdfParams {
   institution: Institution | null;
   kopDataUrl?: string | null;
   logoDataUrl?: string | null;
+  redThreshold?: number | null;
 }
 
 function fitTextToWidth(pdf: jsPDF, text: string, maxWidth: number): string {
@@ -37,6 +38,7 @@ export function exportClassLedgerToPdf({
   institution,
   kopDataUrl,
   logoDataUrl,
+  redThreshold = 50,
 }: ExportLedgerPdfParams): void {
   const pdf = new jsPDF({
     orientation: 'landscape',
@@ -292,10 +294,15 @@ export function exportClassLedgerToPdf({
         pdf.setTextColor(180, 83, 9);
         pdf.text('—', x + subW / 2, textY, { align: 'center' });
       } else {
+        const isRed = redThreshold !== null && redThreshold !== undefined && score < redThreshold;
         pdf.rect(x, y, subW, rowH, 'S');
-        pdf.setFont('helvetica', 'normal');
+        pdf.setFont('helvetica', isRed ? 'bold' : 'normal');
         pdf.setFontSize(7.2);
-        pdf.setTextColor(15, 23, 42);
+        if (isRed) {
+          pdf.setTextColor(220, 38, 38);
+        } else {
+          pdf.setTextColor(15, 23, 42);
+        }
         pdf.text(String(score), x + subW / 2, textY, { align: 'center' });
       }
       x += subW;

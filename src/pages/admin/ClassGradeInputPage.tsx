@@ -250,6 +250,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
   // Pop-up Import / Ekspor untuk Aspek Target, Catatan Wali Kelas, & Kenaikan/Kelulusan
   const recordIoInputRef = useRef<HTMLInputElement>(null);
   const [showRecordIoModal, setShowRecordIoModal] = useState(false);
+  const [exportTargetAspectKey, setExportTargetAspectKey] = useState<string>('ALL');
   const [targetImportPreview, setTargetImportPreview] = useState<TargetImportPreviewRow[] | null>(null);
   const [textImportPreview, setTextImportPreview] = useState<SimpleTextImportPreviewRow[] | null>(null);
 
@@ -1013,8 +1014,11 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
     if (!file) return;
     setError(null);
     try {
+      const customAspects = targetAspectOrder
+        .filter((a) => !['tashihul_qur_an', 'kitab', 'hafalan', 'keamanan', 'kehadiran'].includes(a.key))
+        .map((a) => ({ key: a.key, label: a.label }));
       if (activeTab === 'targets') {
-        const rows = await parseTargetAspectsImportFile(file, activeStudents);
+        const rows = await parseTargetAspectsImportFile(file, activeStudents, customAspects);
         setTargetImportPreview(rows);
         setTextImportPreview(null);
       } else if (activeTab === 'homeroom') {
@@ -1039,9 +1043,14 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
       const byId = new Map(valid.map((r) => [r.studentId, r.payload!]));
       const merged = { ...targetDrafts };
       for (const [sid, p] of byId.entries()) {
+        const existing = merged[sid] ?? DEFAULT_TARGET_DRAFT;
         merged[sid] = {
+          ...existing,
           ...p,
-          custom_target_values: merged[sid]?.custom_target_values ?? {},
+          custom_target_values: {
+            ...(existing.custom_target_values ?? {}),
+            ...(p.custom_target_values ?? {}),
+          },
         };
       }
       setTargetDrafts(merged);
@@ -1062,6 +1071,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
             target_discipline_note: d.target_discipline_note.trim() || null,
             target_tashih_score: d.target_tashih_score.trim() || null,
             target_tashih_note: d.target_tashih_note.trim() || null,
+            custom_target_values: d.custom_target_values ?? {},
           };
         },
         'IMPORT_TARGET_ASPECTS',
@@ -1183,6 +1193,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                 onClick={() => {
                   setTargetImportPreview(null);
                   setTextImportPreview(null);
+                  setExportTargetAspectKey(selectedTargetAspectKey);
                   setShowRecordIoModal(true);
                 }}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-[#1b7e3c]/40 bg-white hover:bg-[#e8f4e8] text-[#0f4624] text-xs sm:text-sm font-semibold shadow-2xs transition-all duration-200 hover:-translate-y-0.5"
@@ -1334,6 +1345,27 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           <p className="text-xs font-bold uppercase tracking-wider text-[#0f4624]">
             1. Ekspor Data &amp; Unduh Template
           </p>
+          {activeTab === 'targets' && (
+            <div className="space-y-1">
+              <label className="block text-[11px] font-semibold text-[#3f493f]">
+                Pilih Aspek Target untuk Ekspor / Template:
+              </label>
+              <select
+                value={exportTargetAspectKey}
+                onChange={(e) => setExportTargetAspectKey(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-[#d5e8d8] bg-white text-xs font-semibold text-[#172318] focus:outline-none focus:ring-2 focus:ring-[#1b7e3c]/25"
+              >
+                <option value="ALL">Semua Aspek Target</option>
+                {targetAspectOrder
+                  .filter((a) => a.visible)
+                  .map((a) => (
+                    <option key={a.key} value={a.key}>
+                      {a.label}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {(['xlsx', 'csv'] as const).map((fmt) => (
               <button
@@ -1342,7 +1374,27 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                 onClick={() => {
                   const slug = currentClass.name.replace(/\s+/g, '_').toLowerCase();
                   if (activeTab === 'targets') {
-                    exportTargetAspectsToSpreadsheet(activeStudents, targetDrafts, currentClass.name, fmt, false);
+                    const chosen = targetAspectOrder.find((a) => a.key === exportTargetAspectKey);
+                    const customAspects = targetAspectOrder
+                      .filter(
+                        (a) =>
+                          a.visible &&
+                          !['tashihul_qur_an', 'kitab', 'hafalan', 'keamanan', 'kehadiran'].includes(
+                            a.key
+                          )
+                      )
+                      .map((a) => ({ key: a.key, label: a.label }));
+                    exportTargetAspectsToSpreadsheet(
+                      activeStudents,
+                      targetDrafts,
+                      currentClass.name,
+                      fmt,
+                      false,
+                      exportTargetAspectKey === 'ALL'
+                        ? { key: 'ALL' }
+                        : { key: exportTargetAspectKey, label: chosen?.label ?? exportTargetAspectKey },
+                      customAspects
+                    );
                   } else if (activeTab === 'homeroom') {
                     exportSimpleStudentTextSpreadsheet(activeStudents, noteDrafts, 'Catatan', `catatan_${slug}`, fmt, false);
                   } else {
@@ -1362,7 +1414,27 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                 onClick={() => {
                   const slug = currentClass.name.replace(/\s+/g, '_').toLowerCase();
                   if (activeTab === 'targets') {
-                    exportTargetAspectsToSpreadsheet(activeStudents, targetDrafts, currentClass.name, fmt, true);
+                    const chosen = targetAspectOrder.find((a) => a.key === exportTargetAspectKey);
+                    const customAspects = targetAspectOrder
+                      .filter(
+                        (a) =>
+                          a.visible &&
+                          !['tashihul_qur_an', 'kitab', 'hafalan', 'keamanan', 'kehadiran'].includes(
+                            a.key
+                          )
+                      )
+                      .map((a) => ({ key: a.key, label: a.label }));
+                    exportTargetAspectsToSpreadsheet(
+                      activeStudents,
+                      targetDrafts,
+                      currentClass.name,
+                      fmt,
+                      true,
+                      exportTargetAspectKey === 'ALL'
+                        ? { key: 'ALL' }
+                        : { key: exportTargetAspectKey, label: chosen?.label ?? exportTargetAspectKey },
+                      customAspects
+                    );
                   } else if (activeTab === 'homeroom') {
                     exportSimpleStudentTextSpreadsheet(activeStudents, noteDrafts, 'Catatan', `template_catatan_${slug}`, fmt, true);
                   } else {
@@ -1420,8 +1492,11 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                         <td className="py-2 px-3 font-semibold">{r.studentName}</td>
                         <td className="py-2 px-3">{r.payload?.target_kitab_status ?? '—'}</td>
                         <td className="py-2 px-3">
-                          {r.payload
-                            ? `${r.payload.target_attendance_sakit}/${r.payload.target_attendance_izin}/${r.payload.target_attendance_alpa}`
+                          {r.payload &&
+                          (r.payload.target_attendance_sakit !== undefined ||
+                            r.payload.target_attendance_izin !== undefined ||
+                            r.payload.target_attendance_alpa !== undefined)
+                            ? `${r.payload.target_attendance_sakit ?? 0}/${r.payload.target_attendance_izin ?? 0}/${r.payload.target_attendance_alpa ?? 0}`
                             : '—'}
                         </td>
                         <td className="py-2 px-3">

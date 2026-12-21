@@ -1102,6 +1102,23 @@ export const TARGET_ASPECT_HEADERS = [
   "Catatan Tashihul Qur'an",
 ];
 
+export interface TargetAspectDraftPayload {
+  target_kitab_status: string;
+  target_kitab_note: string;
+  target_hafalan_progress: string;
+  target_hafalan_note: string;
+  target_security_has_violation: boolean;
+  target_security_resolved: boolean;
+  target_security_note: string;
+  target_attendance_sakit: number;
+  target_attendance_izin: number;
+  target_attendance_alpa: number;
+  target_discipline_note: string;
+  target_tashih_score: string;
+  target_tashih_note: string;
+  custom_target_values?: Record<string, string>;
+}
+
 export interface TargetImportPreviewRow {
   rowNumber: number;
   nis: string;
@@ -1109,52 +1126,123 @@ export interface TargetImportPreviewRow {
   studentName: string;
   validToImport: boolean;
   errors: string[];
-  payload?: {
-    target_kitab_status: string;
-    target_kitab_note: string;
-    target_hafalan_progress: string;
-    target_hafalan_note: string;
-    target_security_has_violation: boolean;
-    target_security_resolved: boolean;
-    target_security_note: string;
-    target_attendance_sakit: number;
-    target_attendance_izin: number;
-    target_attendance_alpa: number;
-    target_discipline_note: string;
-    target_tashih_score: string;
-    target_tashih_note: string;
-  };
+  payload?: Partial<TargetAspectDraftPayload>;
+}
+
+function sanitizeSheetName(name: string): string {
+  const cleaned = name.replace(/[:\\/?*\[\]]/g, ' ').trim();
+  return (cleaned || 'Aspek Target').slice(0, 31);
+}
+
+function getAspectColumnsAndValues(
+  aspectKey: string,
+  aspectLabel: string,
+  d: Partial<TargetAspectDraftPayload> | undefined,
+  isTemplate: boolean
+): { headers: string[]; values: (string | number)[] } {
+  switch (aspectKey) {
+    case 'tashihul_qur_an':
+      return {
+        headers: ["Nilai Tashihul Qur'an", "Catatan Tashihul Qur'an"],
+        values: isTemplate ? ['', ''] : [d?.target_tashih_score ?? '', d?.target_tashih_note ?? ''],
+      };
+    case 'kitab':
+      return {
+        headers: ['Status Kitab', 'Catatan Kitab'],
+        values: isTemplate ? ['LENGKAP', ''] : [d?.target_kitab_status ?? 'LENGKAP', d?.target_kitab_note ?? ''],
+      };
+    case 'hafalan':
+      return {
+        headers: ['Progres Hafalan', 'Catatan Hafalan'],
+        values: isTemplate ? ['', ''] : [d?.target_hafalan_progress ?? '', d?.target_hafalan_note ?? ''],
+      };
+    case 'keamanan':
+      return {
+        headers: [
+          'Pelanggaran Keamanan (YA/TIDAK)',
+          'Selesai Dibina (YA/TIDAK)',
+          'Catatan Keamanan',
+        ],
+        values: isTemplate
+          ? ['TIDAK', 'YA', '']
+          : [
+              d?.target_security_has_violation ? 'YA' : 'TIDAK',
+              d?.target_security_resolved ? 'YA' : 'TIDAK',
+              d?.target_security_note ?? '',
+            ],
+      };
+    case 'kehadiran':
+      return {
+        headers: ['Sakit', 'Izin', 'Alpa', 'Catatan Kedisiplinan'],
+        values: isTemplate
+          ? [0, 0, 0, '']
+          : [
+              d?.target_attendance_sakit ?? 0,
+              d?.target_attendance_izin ?? 0,
+              d?.target_attendance_alpa ?? 0,
+              d?.target_discipline_note ?? '',
+            ],
+      };
+    default:
+      return {
+        headers: [aspectLabel || aspectKey],
+        values: isTemplate ? [''] : [d?.custom_target_values?.[aspectKey] ?? ''],
+      };
+  }
 }
 
 export function exportTargetAspectsToSpreadsheet(
   students: Student[],
-  drafts: Record<
-    string,
-    {
-      target_kitab_status: string;
-      target_kitab_note: string;
-      target_hafalan_progress: string;
-      target_hafalan_note: string;
-      target_security_has_violation: boolean;
-      target_security_resolved: boolean;
-      target_security_note: string;
-      target_attendance_sakit: number;
-      target_attendance_izin: number;
-      target_attendance_alpa: number;
-      target_discipline_note: string;
-      target_tashih_score?: string;
-      target_tashih_note?: string;
-    }
-  >,
+  drafts: Record<string, Partial<TargetAspectDraftPayload>>,
   className: string,
   format: 'xlsx' | 'csv' = 'xlsx',
-  isTemplate = false
+  isTemplate = false,
+  aspectFilter?: { key: string; label?: string },
+  customAspects: { key: string; label: string }[] = []
 ): void {
+  const aspectKey = aspectFilter?.key ?? 'ALL';
+  const isSingleAspect = aspectKey !== 'ALL';
+
+  const customHeaders = customAspects.map((a) => a.label);
+  const singleHeaders = isSingleAspect
+    ? getAspectColumnsAndValues(aspectKey, aspectFilter?.label ?? aspectKey, undefined, true).headers
+    : [];
+
+  const headers = isSingleAspect
+    ? ['NIS', 'Nama Santri', ...singleHeaders]
+    : [...TARGET_ASPECT_HEADERS, ...customHeaders];
+
   const rows = students.map((st) => {
-    if (isTemplate) {
-      return [st.nis, st.full_name, 'LENGKAP', '', '', '', 'TIDAK', 'YA', '', 0, 0, 0, '', '', ''];
-    }
     const d = drafts[st.id];
+    if (isSingleAspect) {
+      const { values } = getAspectColumnsAndValues(
+        aspectKey,
+        aspectFilter?.label ?? aspectKey,
+        d,
+        isTemplate
+      );
+      return [st.nis, st.full_name, ...values];
+    }
+    if (isTemplate) {
+      return [
+        st.nis,
+        st.full_name,
+        'LENGKAP',
+        '',
+        '',
+        '',
+        'TIDAK',
+        'YA',
+        '',
+        0,
+        0,
+        0,
+        '',
+        '',
+        '',
+        ...customAspects.map(() => ''),
+      ];
+    }
     return [
       st.nis,
       st.full_name,
@@ -1171,23 +1259,37 @@ export function exportTargetAspectsToSpreadsheet(
       d?.target_discipline_note ?? '',
       d?.target_tashih_score ?? '',
       d?.target_tashih_note ?? '',
+      ...customAspects.map((a) => d?.custom_target_values?.[a.key] ?? ''),
     ];
   });
 
-  const ws = XLSX.utils.aoa_to_sheet([TARGET_ASPECT_HEADERS, ...rows]);
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Aspek Target');
+  const sheetName = isSingleAspect
+    ? sanitizeSheetName(aspectFilter?.label ?? aspectKey)
+    : 'Aspek Target';
+  XLSX.utils.book_append_sheet(wb, ws, sheetName);
   const slug = className
     .trim()
     .replace(/[^a-zA-Z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
-  const fname = `${isTemplate ? 'Template_Aspek_Target' : 'Data_Aspek_Target'}_${slug}.${format}`;
+  const aspectSlug = isSingleAspect
+    ? (aspectFilter?.label ?? aspectKey)
+        .trim()
+        .replace(/[^a-zA-Z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+    : '';
+  const prefix = isTemplate ? 'Template_Aspek_Target' : 'Data_Aspek_Target';
+  const fname = isSingleAspect
+    ? `${prefix}_${aspectSlug}_${slug}.${format}`
+    : `${prefix}_${slug}.${format}`;
   XLSX.writeFile(wb, fname, format === 'csv' ? { bookType: 'csv' } : undefined);
 }
 
 export async function parseTargetAspectsImportFile(
   file: File,
-  activeStudents: Student[]
+  activeStudents: Student[],
+  customAspects: { key: string; label: string }[] = []
 ): Promise<TargetImportPreviewRow[]> {
   const buffer = await file.arrayBuffer();
   const wb = XLSX.read(buffer, { type: 'array' });
@@ -1195,6 +1297,32 @@ export async function parseTargetAspectsImportFile(
   if (!sheet) return [];
   const rows = trimSheetToUsedRows(sheet);
   if (rows.length <= 1) return [];
+
+  const headerRow = (rows[0] ?? []).map((c) => String(c ?? '').trim().toLowerCase());
+  const colIndex = (label: string): number => headerRow.indexOf(label.toLowerCase());
+
+  const knownCols = {
+    kitabStatus: colIndex('Status Kitab'),
+    kitabNote: colIndex('Catatan Kitab'),
+    hafalanProgress: colIndex('Progres Hafalan'),
+    hafalanNote: colIndex('Catatan Hafalan'),
+    secViolation: colIndex('Pelanggaran Keamanan (YA/TIDAK)'),
+    secResolved: colIndex('Selesai Dibina (YA/TIDAK)'),
+    secNote: colIndex('Catatan Keamanan'),
+    sakit: colIndex('Sakit'),
+    izin: colIndex('Izin'),
+    alpa: colIndex('Alpa'),
+    disciplineNote: colIndex('Catatan Kedisiplinan'),
+    tashihScore: colIndex("Nilai Tashihul Qur'an"),
+    tashihNote: colIndex("Catatan Tashihul Qur'an"),
+  };
+
+  const customColPairs = customAspects
+    .map((a) => ({ key: a.key, idx: colIndex(a.label) }))
+    .filter((p) => p.idx >= 0);
+
+  const hasHeaderMatch =
+    Object.values(knownCols).some((idx) => idx >= 0) || customColPairs.length > 0;
 
   const studentByNis = new Map(activeStudents.map((s) => [s.nis.trim(), s]));
   const studentByNormalizedNis = new Map(
@@ -1208,7 +1336,7 @@ export async function parseTargetAspectsImportFile(
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i];
     if (!row || row.every((c) => String(c ?? '').trim() === '')) continue;
-    const str = (pos: number) => String(row[pos] ?? '').trim();
+    const str = (pos: number) => (pos >= 0 ? String(row[pos] ?? '').trim() : '');
     const nis = normalizeNisValue(row[0]);
     const nameUpper = str(1).replace(/\s+/g, ' ').toUpperCase();
     const st =
@@ -1218,8 +1346,83 @@ export async function parseTargetAspectsImportFile(
     const errors: string[] = [];
     if (!st) errors.push(`NIS "${nis}" tidak ditemukan di kelas ini.`);
 
-    const hasViolation = ['YA', 'TRUE', '1'].includes(str(6).toUpperCase());
-    const resolved = !['TIDAK', 'FALSE', '0'].includes(str(7).toUpperCase());
+    let payload: Partial<TargetAspectDraftPayload> | undefined;
+    if (st) {
+      if (hasHeaderMatch) {
+        payload = {};
+        if (knownCols.kitabStatus >= 0) {
+          payload.target_kitab_status = str(knownCols.kitabStatus) || 'LENGKAP';
+        }
+        if (knownCols.kitabNote >= 0) {
+          payload.target_kitab_note = str(knownCols.kitabNote);
+        }
+        if (knownCols.hafalanProgress >= 0) {
+          payload.target_hafalan_progress = str(knownCols.hafalanProgress);
+        }
+        if (knownCols.hafalanNote >= 0) {
+          payload.target_hafalan_note = str(knownCols.hafalanNote);
+        }
+        if (knownCols.secViolation >= 0) {
+          const hasViolation = ['YA', 'TRUE', '1'].includes(str(knownCols.secViolation).toUpperCase());
+          payload.target_security_has_violation = hasViolation;
+          if (knownCols.secResolved >= 0) {
+            const resolved = !['TIDAK', 'FALSE', '0'].includes(str(knownCols.secResolved).toUpperCase());
+            payload.target_security_resolved = hasViolation ? resolved : true;
+          } else {
+            payload.target_security_resolved = !hasViolation;
+          }
+        } else if (knownCols.secResolved >= 0) {
+          payload.target_security_resolved = !['TIDAK', 'FALSE', '0'].includes(
+            str(knownCols.secResolved).toUpperCase()
+          );
+        }
+        if (knownCols.secNote >= 0) {
+          payload.target_security_note = str(knownCols.secNote);
+        }
+        if (knownCols.sakit >= 0) {
+          payload.target_attendance_sakit = Math.max(0, Number(str(knownCols.sakit)) || 0);
+        }
+        if (knownCols.izin >= 0) {
+          payload.target_attendance_izin = Math.max(0, Number(str(knownCols.izin)) || 0);
+        }
+        if (knownCols.alpa >= 0) {
+          payload.target_attendance_alpa = Math.max(0, Number(str(knownCols.alpa)) || 0);
+        }
+        if (knownCols.disciplineNote >= 0) {
+          payload.target_discipline_note = str(knownCols.disciplineNote);
+        }
+        if (knownCols.tashihScore >= 0) {
+          payload.target_tashih_score = str(knownCols.tashihScore);
+        }
+        if (knownCols.tashihNote >= 0) {
+          payload.target_tashih_note = str(knownCols.tashihNote);
+        }
+        if (customColPairs.length > 0) {
+          payload.custom_target_values = {};
+          for (const cp of customColPairs) {
+            payload.custom_target_values[cp.key] = str(cp.idx);
+          }
+        }
+      } else {
+        const hasViolation = ['YA', 'TRUE', '1'].includes(str(6).toUpperCase());
+        const resolved = !['TIDAK', 'FALSE', '0'].includes(str(7).toUpperCase());
+        payload = {
+          target_kitab_status: str(2) || 'LENGKAP',
+          target_kitab_note: str(3),
+          target_hafalan_progress: str(4),
+          target_hafalan_note: str(5),
+          target_security_has_violation: hasViolation,
+          target_security_resolved: hasViolation ? resolved : true,
+          target_security_note: str(8),
+          target_attendance_sakit: Math.max(0, Number(str(9)) || 0),
+          target_attendance_izin: Math.max(0, Number(str(10)) || 0),
+          target_attendance_alpa: Math.max(0, Number(str(11)) || 0),
+          target_discipline_note: str(12),
+          target_tashih_score: str(13),
+          target_tashih_note: str(14),
+        };
+      }
+    }
 
     preview.push({
       rowNumber: i + 1,
@@ -1228,23 +1431,7 @@ export async function parseTargetAspectsImportFile(
       studentName: st?.full_name ?? str(1),
       validToImport: errors.length === 0,
       errors,
-      payload: st
-        ? {
-            target_kitab_status: str(2) || 'LENGKAP',
-            target_kitab_note: str(3),
-            target_hafalan_progress: str(4),
-            target_hafalan_note: str(5),
-            target_security_has_violation: hasViolation,
-            target_security_resolved: hasViolation ? resolved : true,
-            target_security_note: str(8),
-            target_attendance_sakit: Math.max(0, Number(str(9)) || 0),
-            target_attendance_izin: Math.max(0, Number(str(10)) || 0),
-            target_attendance_alpa: Math.max(0, Number(str(11)) || 0),
-            target_discipline_note: str(12),
-            target_tashih_score: str(13),
-            target_tashih_note: str(14),
-          }
-        : undefined,
+      payload,
     });
   }
   return preview;

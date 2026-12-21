@@ -2226,13 +2226,282 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                 <strong>Aspek Nilai Target</strong> wajib diisi seragam di seluruh kelas (mengikuti urutan susunan di Layout Setting).
               </div>
 
-              <div className="space-y-4">
-                {filteredActiveStudents.length === 0 ? (
-                  <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
-                    Santri tidak ditemukan sesuai kata kunci pencarian.
-                  </div>
-                ) : (
-                  filteredActiveStudents.map((st, idx) => {
+              <datalist id="tashih-score-suggestions">
+                <option value="A+" />
+                <option value="A" />
+                <option value="A-" />
+                <option value="B+" />
+                <option value="B" />
+                <option value="B-" />
+                <option value="C+" />
+                <option value="C" />
+                <option value="C-" />
+                <option value="D" />
+              </datalist>
+
+              {filteredActiveStudents.length === 0 ? (
+                <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+                  Santri tidak ditemukan sesuai kata kunci pencarian.
+                </div>
+              ) : selectedTargetAspectKey !== 'ALL' ? (
+                (() => {
+                  const activeAspect = targetAspectOrder.find(
+                    (a) => a.visible && a.key === selectedTargetAspectKey
+                  );
+                  if (!activeAspect) return null;
+                  return (
+                    <div className="bg-white rounded-xl border border-emerald-100 shadow-xs divide-y divide-slate-100 overflow-hidden">
+                      <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs font-bold text-whi-dark">
+                        <span>{activeAspect.label}</span>
+                        <span className="text-[11px] font-medium text-slate-500">
+                          {filteredActiveStudents.length} santri
+                        </span>
+                      </div>
+                      {filteredActiveStudents.map((st, idx) => {
+                        const d = targetDrafts[st.id] ?? DEFAULT_TARGET_DRAFT;
+                        const updateField = <K extends keyof TargetDraft>(
+                          key: K,
+                          val: TargetDraft[K]
+                        ) => {
+                          markTabDirty('targets');
+                          setTargetDrafts((prev) => ({
+                            ...prev,
+                            [st.id]: { ...(prev[st.id] ?? DEFAULT_TARGET_DRAFT), [key]: val },
+                          }));
+                        };
+                        return (
+                          <div
+                            key={st.id}
+                            className="p-3 sm:px-4 sm:py-2.5 flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4 hover:bg-whi-soft/20"
+                          >
+                            <div className="lg:w-64 shrink-0 flex items-center justify-between lg:block gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="w-5 h-5 rounded-full bg-whi-soft text-whi-dark text-[11px] font-bold flex items-center justify-center shrink-0">
+                                  {idx + 1}
+                                </span>
+                                <span className="font-bold text-xs sm:text-sm text-slate-900 truncate">
+                                  {st.full_name}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5 lg:mt-0.5 shrink-0">
+                                <span className="font-mono text-[11px] text-slate-500">
+                                  {st.nis}
+                                </span>
+                                {showUncollectedCardLabel &&
+                                  !examCardTakenByStudentId.get(st.id) && (
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                      Belum Ambil Kartu
+                                    </span>
+                                  )}
+                              </div>
+                            </div>
+
+                            <div className="flex-1 min-w-0">
+                              {activeAspect.key === 'tashihul_qur_an' && (
+                                <div className="flex flex-col sm:flex-row gap-2">
+                                  <input
+                                    type="text"
+                                    list="tashih-score-suggestions"
+                                    value={d.target_tashih_score}
+                                    onChange={(e) =>
+                                      updateField('target_tashih_score', e.target.value)
+                                    }
+                                    placeholder="Nilai (A+, B-, 80...)"
+                                    className="w-full sm:w-32 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={d.target_tashih_note}
+                                    onChange={(e) =>
+                                      updateField('target_tashih_note', e.target.value)
+                                    }
+                                    placeholder="Catatan (misal: Tajwidnya perlu ditingkatkan lagi...)"
+                                    className="w-full sm:flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                  />
+                                </div>
+                              )}
+
+                              {activeAspect.key === 'kitab' && (
+                                <div className="flex flex-col sm:flex-row gap-2">
+                                  <select
+                                    value={d.target_kitab_status}
+                                    onChange={(e) =>
+                                      updateField('target_kitab_status', e.target.value)
+                                    }
+                                    className="w-full sm:w-44 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                                  >
+                                    <option value="LENGKAP">LENGKAP</option>
+                                    <option value="SEBAGIAN LENGKAP">SEBAGIAN LENGKAP</option>
+                                    <option value="BELUM LENGKAP">BELUM LENGKAP</option>
+                                  </select>
+                                  <input
+                                    type="text"
+                                    value={d.target_kitab_note}
+                                    onChange={(e) =>
+                                      updateField('target_kitab_note', e.target.value)
+                                    }
+                                    placeholder="Rincian kitab yang sudah/belum lengkap..."
+                                    className="w-full sm:flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                  />
+                                </div>
+                              )}
+
+                              {activeAspect.key === 'hafalan' && (
+                                <div className="flex flex-col sm:flex-row gap-2">
+                                  <input
+                                    type="text"
+                                    value={d.target_hafalan_progress}
+                                    onChange={(e) =>
+                                      updateField('target_hafalan_progress', e.target.value)
+                                    }
+                                    placeholder="Capaian hafalan (misal: Nadzom Imriti Bait 1-100)"
+                                    className="w-full sm:flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={d.target_hafalan_note}
+                                    onChange={(e) =>
+                                      updateField('target_hafalan_note', e.target.value)
+                                    }
+                                    placeholder="Keterangan tambahan..."
+                                    className="w-full sm:flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                  />
+                                </div>
+                              )}
+
+                              {activeAspect.key === 'keamanan' && (
+                                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                                  <div className="flex flex-wrap items-center gap-3 text-xs shrink-0">
+                                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        checked={d.target_security_has_violation}
+                                        onChange={(e) =>
+                                          updateField(
+                                            'target_security_has_violation',
+                                            e.target.checked
+                                          )
+                                        }
+                                        className="accent-whi-primary"
+                                      />
+                                      <span>Ada Pelanggaran</span>
+                                    </label>
+                                    {d.target_security_has_violation && (
+                                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                                        <input
+                                          type="checkbox"
+                                          checked={d.target_security_resolved}
+                                          onChange={(e) =>
+                                            updateField(
+                                              'target_security_resolved',
+                                              e.target.checked
+                                            )
+                                          }
+                                          className="accent-whi-primary"
+                                        />
+                                        <span>Selesai</span>
+                                      </label>
+                                    )}
+                                  </div>
+                                  <input
+                                    type="text"
+                                    value={d.target_security_note}
+                                    onChange={(e) =>
+                                      updateField('target_security_note', e.target.value)
+                                    }
+                                    placeholder="Catatan pelanggaran / status denda (jika ada)..."
+                                    className="w-full sm:flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                  />
+                                </div>
+                              )}
+
+                              {activeAspect.key === 'kehadiran' && (
+                                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                                  <div className="grid grid-cols-3 gap-1.5 shrink-0 sm:w-52">
+                                    <label className="flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] text-slate-600">
+                                      <span className="font-semibold">S</span>
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        value={d.target_attendance_sakit}
+                                        onChange={(e) =>
+                                          updateField(
+                                            'target_attendance_sakit',
+                                            Number(e.target.value)
+                                          )
+                                        }
+                                        className="w-full text-xs font-semibold text-slate-900 focus:outline-none"
+                                      />
+                                    </label>
+                                    <label className="flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] text-slate-600">
+                                      <span className="font-semibold">I</span>
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        value={d.target_attendance_izin}
+                                        onChange={(e) =>
+                                          updateField(
+                                            'target_attendance_izin',
+                                            Number(e.target.value)
+                                          )
+                                        }
+                                        className="w-full text-xs font-semibold text-slate-900 focus:outline-none"
+                                      />
+                                    </label>
+                                    <label className="flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] text-slate-600">
+                                      <span className="font-semibold">A</span>
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        value={d.target_attendance_alpa}
+                                        onChange={(e) =>
+                                          updateField(
+                                            'target_attendance_alpa',
+                                            Number(e.target.value)
+                                          )
+                                        }
+                                        className="w-full text-xs font-semibold text-slate-900 focus:outline-none"
+                                      />
+                                    </label>
+                                  </div>
+                                  <input
+                                    type="text"
+                                    value={d.target_discipline_note}
+                                    onChange={(e) =>
+                                      updateField('target_discipline_note', e.target.value)
+                                    }
+                                    placeholder="Catatan kedisiplinan & ketertiban..."
+                                    className="w-full sm:flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                  />
+                                </div>
+                              )}
+
+                              {!['tashihul_qur_an', 'kitab', 'hafalan', 'keamanan', 'kehadiran'].includes(
+                                activeAspect.key
+                              ) && (
+                                <input
+                                  type="text"
+                                  value={d.custom_target_values?.[activeAspect.key] ?? ''}
+                                  onChange={(e) =>
+                                    updateField('custom_target_values', {
+                                      ...(d.custom_target_values ?? {}),
+                                      [activeAspect.key]: e.target.value,
+                                    })
+                                  }
+                                  placeholder={`Isi capaian / keterangan ${activeAspect.label}...`}
+                                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                />
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()
+              ) : (
+                <div className="space-y-3">
+                  {filteredActiveStudents.map((st, idx) => {
                   const d = targetDrafts[st.id] ?? DEFAULT_TARGET_DRAFT;
                   const updateField = <K extends keyof TargetDraft>(key: K, val: TargetDraft[K]) => {
                     markTabDirty('targets');
@@ -2245,14 +2514,14 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                   return (
                     <div
                       key={st.id}
-                      className="bg-white rounded-xl border border-emerald-100 p-4 shadow-xs space-y-3"
+                      className="bg-white rounded-xl border border-emerald-100 p-3.5 shadow-xs space-y-2.5"
                     >
-                      <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                      <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
                         <div className="flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-full bg-whi-soft text-whi-dark text-xs font-bold flex items-center justify-center">
+                          <span className="w-5 h-5 rounded-full bg-whi-soft text-whi-dark text-[11px] font-bold flex items-center justify-center">
                             {idx + 1}
                           </span>
-                          <span className="font-bold text-slate-900">{st.full_name}</span>
+                          <span className="font-bold text-sm text-slate-900">{st.full_name}</span>
                           {showUncollectedCardLabel && !examCardTakenByStudentId.get(st.id) && (
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                               Belum Ambil Kartu
@@ -2262,26 +2531,15 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                         <span className="font-mono text-xs text-slate-500">NIS: {st.nis}</span>
                       </div>
 
-                      <div
-                        className={`grid gap-4 ${
-                          selectedTargetAspectKey === 'ALL'
-                            ? 'grid-cols-1 md:grid-cols-2'
-                            : 'grid-cols-1'
-                        }`}
-                      >
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                         {targetAspectOrder
-                          .filter(
-                            (a) =>
-                              a.visible &&
-                              (selectedTargetAspectKey === 'ALL' ||
-                                a.key === selectedTargetAspectKey)
-                          )
+                          .filter((a) => a.visible)
                           .map((aspect) => {
                             if (aspect.key === 'tashihul_qur_an') {
                               return (
                                 <div
                                   key={aspect.key}
-                                  className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2"
+                                  className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5"
                                 >
                                   <div className="flex items-center justify-between gap-2">
                                     <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
@@ -2291,9 +2549,6 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                   </div>
                                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                     <div>
-                                      <label className="block text-[11px] text-slate-600 mb-0.5">
-                                        Nilai
-                                      </label>
                                       <input
                                         type="text"
                                         list="tashih-score-suggestions"
@@ -2301,33 +2556,18 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                         onChange={(e) =>
                                           updateField('target_tashih_score', e.target.value)
                                         }
-                                        placeholder="A+, B-, 80, 70..."
+                                        placeholder="Nilai (A+, B-, 80...)"
                                         className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
                                       />
-                                      <datalist id="tashih-score-suggestions">
-                                        <option value="A+" />
-                                        <option value="A" />
-                                        <option value="A-" />
-                                        <option value="B+" />
-                                        <option value="B" />
-                                        <option value="B-" />
-                                        <option value="C+" />
-                                        <option value="C" />
-                                        <option value="C-" />
-                                        <option value="D" />
-                                      </datalist>
                                     </div>
                                     <div className="sm:col-span-2">
-                                      <label className="block text-[11px] text-slate-600 mb-0.5">
-                                        Catatan
-                                      </label>
                                       <input
                                         type="text"
                                         value={d.target_tashih_note}
                                         onChange={(e) =>
                                           updateField('target_tashih_note', e.target.value)
                                         }
-                                        placeholder="Misal: Tajwidnya perlu ditingkatkan lagi..."
+                                        placeholder="Catatan (Tajwidnya perlu ditingkatkan...)"
                                         className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                                       />
                                     </div>
@@ -2340,7 +2580,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                               return (
                                 <div
                                   key={aspect.key}
-                                  className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2"
+                                  className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5"
                                 >
                                   <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
                                   <select
@@ -2371,7 +2611,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                               return (
                                 <div
                                   key={aspect.key}
-                                  className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2"
+                                  className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5"
                                 >
                                   <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
                                   <input
@@ -2400,7 +2640,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                               return (
                                 <div
                                   key={aspect.key}
-                                  className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2"
+                                  className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5"
                                 >
                                   <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
                                   <div className="flex flex-wrap gap-3 text-xs">
@@ -2452,7 +2692,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                               return (
                                 <div
                                   key={aspect.key}
-                                  className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2"
+                                  className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5"
                                 >
                                   <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
                                   <div className="grid grid-cols-3 gap-2">
@@ -2525,7 +2765,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                             return (
                               <div
                                 key={aspect.key}
-                                className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2"
+                                className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5"
                               >
                                 <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
                                 <input
@@ -2546,9 +2786,9 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                       </div>
                     </div>
                   );
-                })
-                )}
-              </div>
+                })}
+                </div>
+              )}
             </div>
           )}
 

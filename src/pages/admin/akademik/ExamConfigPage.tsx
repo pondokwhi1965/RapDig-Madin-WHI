@@ -336,7 +336,8 @@ export const ExamConfigPage: React.FC = () => {
         });
       }
 
-      // Simpan susunan & label Aspek Target ke layoutSettings
+      // Simpan susunan & label Aspek Target ke layoutSettings hanya jika ada perubahan
+      let layoutChanged = false;
       if (layoutSettings) {
         const normalizedTargets = targetAspects
           .filter((t) => t.label.trim().length > 0)
@@ -345,12 +346,15 @@ export const ExamConfigPage: React.FC = () => {
             label: t.label.trim(),
             sort_order: idx + 1,
           }));
-        await dataRepository.update('layout_settings', layoutSettings.id, {
-          target_aspects_config: normalizedTargets,
-        });
+        if (JSON.stringify(normalizedTargets) !== JSON.stringify(layoutSettings.target_aspects_config ?? [])) {
+          await dataRepository.update('layout_settings', layoutSettings.id, {
+            target_aspects_config: normalizedTargets,
+          });
+          layoutChanged = true;
+        }
       }
 
-      // Hitung ulang nilai akhir yang sudah ada pada periode aktif agar sinkron
+      // Hitung ulang nilai akhir yang sudah ada pada periode aktif, hanya simpan yang berubah secara batch
       const periodGrades = subjectGrades.filter((g) => g.period_id === activePeriod.id);
       const cardTakenSet = new Set(
         reportRecords
@@ -358,7 +362,12 @@ export const ExamConfigPage: React.FC = () => {
           .map((r) => r.student_id)
       );
       const hideAllUncollected = uncollectedHiddenComponents.includes('ALL');
-      let recalculatedCount = 0;
+      const changedGrades: Array<{
+        id: string;
+        final_score: number | null;
+        predicate: string | null;
+        description: string | null;
+      }> = [];
       for (const g of periodGrades) {
         const mergedHidden: Record<string, boolean> = { ...(g.hidden_components ?? {}) };
         if (!cardTakenSet.has(g.student_id) && uncollectedHiddenComponents.length > 0) {
@@ -373,13 +382,24 @@ export const ExamConfigPage: React.FC = () => {
           hiddenCalculation: hiddenScoreCalculation,
         });
         const { predicate, description } = resolvePredicate(finalScore, normalizedRules);
-        await dataRepository.update('subject_grades', g.id, {
-          final_score: finalScore,
-          predicate,
-          description,
-        });
-        recalculatedCount += 1;
+        if (
+          g.final_score !== finalScore ||
+          (g.predicate ?? null) !== (predicate ?? null) ||
+          (g.description ?? null) !== (description ?? null)
+        ) {
+          changedGrades.push({
+            id: g.id,
+            final_score: finalScore,
+            predicate,
+            description,
+          });
+        }
       }
+
+      if (changedGrades.length > 0) {
+        await dataRepository.batchUpsert('subject_grades', changedGrades);
+      }
+      const recalculatedCount = changedGrades.length;
 
       await dataRepository.logActivity(
         'UPDATE_EXAM_SETTINGS',
@@ -391,7 +411,12 @@ export const ExamConfigPage: React.FC = () => {
           ? `Pengaturan ujian berhasil disimpan dan ${recalculatedCount} nilai santri telah dihitung ulang.`
           : 'Pengaturan ujian & predikat berhasil disimpan.'
       );
-      await refreshEntities(['exam_settings', 'layout_settings']);
+      const entitiesToRefresh: Array<'exam_settings' | 'layout_settings' | 'subject_grades'> = [
+        'exam_settings',
+      ];
+      if (layoutChanged) entitiesToRefresh.push('layout_settings');
+      if (recalculatedCount > 0) entitiesToRefresh.push('subject_grades');
+      await refreshEntities(entitiesToRefresh);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan ujian.');
     } finally {

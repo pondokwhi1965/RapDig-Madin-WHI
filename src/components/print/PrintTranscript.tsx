@@ -466,14 +466,18 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                 }
 
                 if (aspect.key === 'hafalan') {
+                  const hafalanScore = record?.target_hafalan_score?.trim() || '';
+                  const hafalanProgress = record?.target_hafalan_progress?.trim() || '';
                   return (
                     <tr key={aspect.key}>
                       <td className="py-2 px-3 w-56 font-semibold bg-slate-50 text-slate-700">
                         {aspect.label}
                       </td>
                       <td className="py-2 px-3 text-slate-800">
+                        {hafalanScore && <span className="font-bold">{hafalanScore}</span>}
+                        {hafalanScore && hafalanProgress && <span> — </span>}
                         <span className="font-semibold">
-                          {record?.target_hafalan_progress || '—'}
+                          {hafalanProgress || (!hafalanScore ? '—' : '')}
                         </span>
                         {record?.target_hafalan_note && (
                           <span className="text-slate-600"> ({record.target_hafalan_note})</span>

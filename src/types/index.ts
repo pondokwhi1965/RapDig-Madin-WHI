@@ -194,6 +194,7 @@ export interface StudentReportRecord extends BaseTimestamps {
   student_id: string;
   target_kitab_status: string | null;
   target_kitab_note: string | null;
+  target_hafalan_score?: string | null;
   target_hafalan_progress: string | null;
   target_hafalan_note: string | null;
   target_security_has_violation: boolean;

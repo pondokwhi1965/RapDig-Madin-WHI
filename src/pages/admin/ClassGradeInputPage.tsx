@@ -53,6 +53,7 @@ type GradeTab = 'grades' | 'targets' | 'homeroom' | 'decision';
 interface TargetDraft {
   target_kitab_status: string;
   target_kitab_note: string;
+  target_hafalan_score: string;
   target_hafalan_progress: string;
   target_hafalan_note: string;
   target_security_has_violation: boolean;
@@ -70,6 +71,7 @@ interface TargetDraft {
 const DEFAULT_TARGET_DRAFT: TargetDraft = {
   target_kitab_status: 'LENGKAP',
   target_kitab_note: '',
+  target_hafalan_score: '',
   target_hafalan_progress: '',
   target_hafalan_note: '',
   target_security_has_violation: false,
@@ -329,6 +331,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
       nextTargets[st.id] = {
         target_kitab_status: rec?.target_kitab_status ?? 'LENGKAP',
         target_kitab_note: rec?.target_kitab_note ?? '',
+        target_hafalan_score: rec?.target_hafalan_score ?? '',
         target_hafalan_progress: rec?.target_hafalan_progress ?? '',
         target_hafalan_note: rec?.target_hafalan_note ?? '',
         target_security_has_violation: rec?.target_security_has_violation ?? false,
@@ -881,6 +884,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           student_id: st.id,
           target_kitab_status: existing?.target_kitab_status ?? null,
           target_kitab_note: existing?.target_kitab_note ?? null,
+          target_hafalan_score: existing?.target_hafalan_score ?? null,
           target_hafalan_progress: existing?.target_hafalan_progress ?? null,
           target_hafalan_note: existing?.target_hafalan_note ?? null,
           target_security_has_violation: existing?.target_security_has_violation ?? false,
@@ -939,6 +943,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
         return {
           target_kitab_status: d.target_kitab_status.trim() || null,
           target_kitab_note: d.target_kitab_note.trim() || null,
+          target_hafalan_score: d.target_hafalan_score.trim() || null,
           target_hafalan_progress: d.target_hafalan_progress.trim() || null,
           target_hafalan_note: d.target_hafalan_note.trim() || null,
           target_security_has_violation: d.target_security_has_violation,
@@ -1062,6 +1067,7 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
           return {
             target_kitab_status: d.target_kitab_status.trim() || null,
             target_kitab_note: d.target_kitab_note.trim() || null,
+            target_hafalan_score: d.target_hafalan_score.trim() || null,
             target_hafalan_progress: d.target_hafalan_progress.trim() || null,
             target_hafalan_note: d.target_hafalan_note.trim() || null,
             target_security_has_violation: d.target_security_has_violation,
@@ -2427,6 +2433,16 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                 <div className="flex flex-col sm:flex-row gap-2">
                                   <input
                                     type="text"
+                                    list="tashih-score-suggestions"
+                                    value={d.target_hafalan_score}
+                                    onChange={(e) =>
+                                      updateField('target_hafalan_score', e.target.value)
+                                    }
+                                    placeholder="Nilai/Predikat (A+, B-, 80...)"
+                                    className="w-full sm:w-36 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                                  />
+                                  <input
+                                    type="text"
                                     value={d.target_hafalan_progress}
                                     onChange={(e) =>
                                       updateField('target_hafalan_progress', e.target.value)
@@ -2690,16 +2706,37 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                   key={aspect.key}
                                   className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5"
                                 >
-                                  <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
-                                  <input
-                                    type="text"
-                                    value={d.target_hafalan_progress}
-                                    onChange={(e) =>
-                                      updateField('target_hafalan_progress', e.target.value)
-                                    }
-                                    placeholder="Capaian hafalan (misal: Nadzom Imriti Bait 1-100)"
-                                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                                  />
+                                  <div className="flex items-center justify-between gap-2">
+                                    <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
+                                    <span className="text-[10px] text-slate-500">
+                                      Predikat / Angka &amp; Capaian
+                                    </span>
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                    <div>
+                                      <input
+                                        type="text"
+                                        list="tashih-score-suggestions"
+                                        value={d.target_hafalan_score}
+                                        onChange={(e) =>
+                                          updateField('target_hafalan_score', e.target.value)
+                                        }
+                                        placeholder="Nilai/Predikat (A+, B-...)"
+                                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                                      />
+                                    </div>
+                                    <div className="sm:col-span-2">
+                                      <input
+                                        type="text"
+                                        value={d.target_hafalan_progress}
+                                        onChange={(e) =>
+                                          updateField('target_hafalan_progress', e.target.value)
+                                        }
+                                        placeholder="Capaian hafalan (misal: Nadzom Imriti Bait 1-100)"
+                                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                      />
+                                    </div>
+                                  </div>
                                   <input
                                     type="text"
                                     value={d.target_hafalan_note}

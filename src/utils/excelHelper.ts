@@ -1100,11 +1100,13 @@ export const TARGET_ASPECT_HEADERS = [
   'Catatan Kedisiplinan',
   "Nilai Tashihul Qur'an",
   "Catatan Tashihul Qur'an",
+  'Nilai Setoran Hafalan',
 ];
 
 export interface TargetAspectDraftPayload {
   target_kitab_status: string;
   target_kitab_note: string;
+  target_hafalan_score: string;
   target_hafalan_progress: string;
   target_hafalan_note: string;
   target_security_has_violation: boolean;
@@ -1153,8 +1155,14 @@ function getAspectColumnsAndValues(
       };
     case 'hafalan':
       return {
-        headers: ['Progres Hafalan', 'Catatan Hafalan'],
-        values: isTemplate ? ['', ''] : [d?.target_hafalan_progress ?? '', d?.target_hafalan_note ?? ''],
+        headers: ['Nilai Setoran Hafalan', 'Progres Hafalan', 'Catatan Hafalan'],
+        values: isTemplate
+          ? ['', '', '']
+          : [
+              d?.target_hafalan_score ?? '',
+              d?.target_hafalan_progress ?? '',
+              d?.target_hafalan_note ?? '',
+            ],
       };
     case 'keamanan':
       return {
@@ -1240,6 +1248,7 @@ export function exportTargetAspectsToSpreadsheet(
         '',
         '',
         '',
+        '',
         ...customAspects.map(() => ''),
       ];
     }
@@ -1259,6 +1268,7 @@ export function exportTargetAspectsToSpreadsheet(
       d?.target_discipline_note ?? '',
       d?.target_tashih_score ?? '',
       d?.target_tashih_note ?? '',
+      d?.target_hafalan_score ?? '',
       ...customAspects.map((a) => d?.custom_target_values?.[a.key] ?? ''),
     ];
   });
@@ -1304,6 +1314,7 @@ export async function parseTargetAspectsImportFile(
   const knownCols = {
     kitabStatus: colIndex('Status Kitab'),
     kitabNote: colIndex('Catatan Kitab'),
+    hafalanScore: colIndex('Nilai Setoran Hafalan'),
     hafalanProgress: colIndex('Progres Hafalan'),
     hafalanNote: colIndex('Catatan Hafalan'),
     secViolation: colIndex('Pelanggaran Keamanan (YA/TIDAK)'),
@@ -1355,6 +1366,9 @@ export async function parseTargetAspectsImportFile(
         }
         if (knownCols.kitabNote >= 0) {
           payload.target_kitab_note = str(knownCols.kitabNote);
+        }
+        if (knownCols.hafalanScore >= 0) {
+          payload.target_hafalan_score = str(knownCols.hafalanScore);
         }
         if (knownCols.hafalanProgress >= 0) {
           payload.target_hafalan_progress = str(knownCols.hafalanProgress);

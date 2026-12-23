@@ -79,6 +79,7 @@ export function evaluateStudentReportCompleteness(
         rec.target_kitab_status ||
           rec.target_tashih_score?.trim() ||
           rec.target_tashih_note?.trim() ||
+          rec.target_hafalan_score?.trim() ||
           rec.target_hafalan_progress?.trim() ||
           rec.target_security_has_violation ||
           rec.target_security_note?.trim() ||
@@ -96,7 +97,11 @@ export function evaluateStudentReportCompleteness(
         case 'tashihul_qur_an':
           return Boolean(rec.target_tashih_score?.trim() || rec.target_tashih_note?.trim());
         case 'hafalan':
-          return Boolean(rec.target_hafalan_progress?.trim() || rec.target_hafalan_note?.trim());
+          return Boolean(
+            rec.target_hafalan_score?.trim() ||
+              rec.target_hafalan_progress?.trim() ||
+              rec.target_hafalan_note?.trim()
+          );
         case 'keamanan':
           return Boolean(rec.target_security_has_violation || rec.target_security_note?.trim());
         case 'kehadiran':

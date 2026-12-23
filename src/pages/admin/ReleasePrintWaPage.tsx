@@ -355,7 +355,7 @@ export const ReleasePrintWaPage: React.FC = () => {
   const handleSendWaToStudent = async (student: Student) => {
     if (!student.guardian_wa || !activePeriod) return;
     const rec = getRecordForStudent(student.id);
-    const code = rec?.release_status_code ?? 'TERBIT';
+    const code = normalizeReleaseCode(rec?.release_status_code);
     const stMaster = statusMap.get(code) ?? null;
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const deepLink = buildReportDeepLink(origin, student.class_id, student.nis);
@@ -670,7 +670,7 @@ export const ReleasePrintWaPage: React.FC = () => {
                         if (statusSortKey === 'gender') return st.gender;
                         if (statusSortKey === 'status') {
                           const rec = getRecordForStudent(st.id);
-                          const code = rec?.release_status_code ?? 'TERBIT';
+                          const code = normalizeReleaseCode(rec?.release_status_code);
                           return statusMap.get(code)?.title ?? code;
                         }
                         return st.full_name;
@@ -900,14 +900,14 @@ export const ReleasePrintWaPage: React.FC = () => {
                     if (waSortKey === 'gender') return st.gender;
                     if (waSortKey === 'guardian_wa') return st.guardian_wa ?? '';
                     if (waSortKey === 'status') {
-                      const code = rec?.release_status_code ?? 'TERBIT';
+                      const code = normalizeReleaseCode(rec?.release_status_code);
                       return statusMap.get(code)?.title ?? code;
                     }
                     if (waSortKey === 'wa_sent_at') return rec?.wa_sent_at ?? '';
                     return st.full_name;
                   }).map((st) => {
                     const rec = getRecordForStudent(st.id);
-                    const code = rec?.release_status_code ?? 'TERBIT';
+                    const code = normalizeReleaseCode(rec?.release_status_code);
                     const master = statusMap.get(code);
 
                     return (

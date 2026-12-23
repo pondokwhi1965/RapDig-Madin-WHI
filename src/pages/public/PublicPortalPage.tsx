@@ -55,7 +55,6 @@ export const PublicPortalPage: React.FC = () => {
     subjects,
     subjectGrades,
     reportRecords,
-    reportStatusMasters,
     layoutSettings,
     qrSigners,
     appSettings,
@@ -498,12 +497,11 @@ export const PublicPortalPage: React.FC = () => {
     };
   }, [verifiedStudent, selectedPaperSize, layoutSettings, verifiedRecord]);
 
-  const statusCode = verifiedRecord?.release_status_code ?? 'TERBIT';
+  const rawStatusCode = verifiedRecord?.release_status_code ?? 'TERBIT';
   const statusMaster =
-    INDIVIDUAL_RELEASE_STATUSES.find((m) => m.code === statusCode) ??
-    reportStatusMasters.find((m) => m.code === statusCode) ??
+    INDIVIDUAL_RELEASE_STATUSES.find((m) => m.code === rawStatusCode) ??
     INDIVIDUAL_RELEASE_STATUSES[0];
-    null;
+  const statusCode = statusMaster.code;
 
   const isVerifiedResidu = Boolean(verifiedStudent && residuIds.has(verifiedStudent.id));
   const isPublished =

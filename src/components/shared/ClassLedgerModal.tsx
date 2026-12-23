@@ -99,25 +99,25 @@ export const ClassLedgerModal: React.FC<ClassLedgerModalProps> = ({
         </div>
 
         <div className="flex-1 overflow-auto p-4">
-          <table className="w-full text-xs text-left border-collapse">
-            <thead className="bg-slate-100 text-slate-600 uppercase sticky top-0">
+          <table className="min-w-max w-full text-xs text-left border-collapse">
+            <thead className="bg-slate-100 text-slate-600 uppercase sticky top-0 z-10">
               <tr>
-                <th className="py-2.5 px-3 border-b border-slate-200 text-center w-14">
+                <th className="py-2.5 px-3 border-b border-slate-200 text-center whitespace-nowrap">
                   <SortableHeader label="Rank" active={sortKey === 'rank'} dir={sortDir} onClick={() => toggleSort('rank')} />
                 </th>
-                <th className="py-2.5 px-3 border-b border-slate-200 w-24">
+                <th className="py-2.5 px-3 border-b border-slate-200 whitespace-nowrap">
                   <SortableHeader label="NIS" active={sortKey === 'nis'} dir={sortDir} onClick={() => toggleSort('nis')} />
                 </th>
-                <th className="py-2.5 px-3 border-b border-slate-200 min-w-[160px]">
+                <th className="py-2.5 px-3 border-b border-slate-200 whitespace-nowrap">
                   <SortableHeader label="Nama Santri" active={sortKey === 'full_name'} dir={sortDir} onClick={() => toggleSort('full_name')} />
                 </th>
-                <th className="py-2.5 px-3 border-b border-slate-200 text-center w-14">
+                <th className="py-2.5 px-3 border-b border-slate-200 text-center whitespace-nowrap">
                   <SortableHeader label="L/P" active={sortKey === 'gender'} dir={sortDir} onClick={() => toggleSort('gender')} className="mx-auto" />
                 </th>
                 {activeSubjects.map((sub) => (
                   <th
                     key={sub.id}
-                    className="py-2.5 px-2.5 border-b border-slate-200 text-center min-w-[80px]"
+                    className="py-2.5 px-2.5 border-b border-slate-200 text-center whitespace-nowrap"
                     title={formatSubjectDisplayName(sub)}
                   >
                     <button
@@ -125,19 +125,19 @@ export const ClassLedgerModal: React.FC<ClassLedgerModalProps> = ({
                       onClick={() => toggleSort(`sub:${sub.id}`)}
                       className="w-full text-center hover:text-whi-dark cursor-pointer"
                     >
-                      <div className="truncate max-w-[100px] mx-auto">{sub.subject_name}</div>
+                      <div>{sub.subject_name}</div>
                       {sub.kitab_name && (
-                        <div className="text-[10px] font-normal text-slate-400 truncate max-w-[100px] mx-auto">
+                        <div className="text-[10px] font-normal text-slate-400">
                           {sub.kitab_name}
                         </div>
                       )}
                     </button>
                   </th>
                 ))}
-                <th className="py-2.5 px-3 border-b border-slate-200 text-center bg-whi-soft font-bold">
+                <th className="py-2.5 px-3 border-b border-slate-200 text-center bg-whi-soft font-bold whitespace-nowrap">
                   <SortableHeader label="Total" active={sortKey === 'total_score'} dir={sortDir} onClick={() => toggleSort('total_score')} />
                 </th>
-                <th className="py-2.5 px-3 border-b border-slate-200 text-center bg-whi-soft font-bold">
+                <th className="py-2.5 px-3 border-b border-slate-200 text-center bg-whi-soft font-bold whitespace-nowrap">
                   <SortableHeader label="Rata-Rata" active={sortKey === 'average_score'} dir={sortDir} onClick={() => toggleSort('average_score')} />
                 </th>
               </tr>
@@ -154,19 +154,23 @@ export const ClassLedgerModal: React.FC<ClassLedgerModalProps> = ({
                         : 'hover:bg-slate-50'
                     }
                   >
-                    <td className="py-2.5 px-3 text-center font-bold text-whi-dark">
+                    <td className="py-2.5 px-3 text-center font-bold text-whi-dark whitespace-nowrap">
                       #{row.rank}
                     </td>
-                    <td className="py-2.5 px-3 font-mono text-slate-600">{row.student.nis}</td>
-                    <td className="py-2.5 px-3 text-slate-900">
-                      <span>{row.student.full_name}</span>
-                      {isMine && (
-                        <span className="ml-2 px-1.5 py-0.5 rounded bg-whi-primary text-white text-[10px] font-bold">
-                          SANTRI ANDA
-                        </span>
-                      )}
+                    <td className="py-2.5 px-3 font-mono text-slate-600 whitespace-nowrap">
+                      {row.student.nis}
                     </td>
-                    <td className="py-2.5 px-3 text-center">
+                    <td className="py-2.5 px-3 text-slate-900 whitespace-nowrap">
+                      <div className="inline-flex items-center gap-2 whitespace-nowrap">
+                        <span>{row.student.full_name}</span>
+                        {isMine && (
+                          <span className="px-2 py-0.5 rounded bg-whi-primary text-white text-[10px] font-bold whitespace-nowrap shrink-0">
+                            SANTRI ANDA
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
                       <span
                         className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
                           row.student.gender === 'L'
@@ -183,7 +187,7 @@ export const ClassLedgerModal: React.FC<ClassLedgerModalProps> = ({
                       return (
                         <td
                           key={sub.id}
-                          className={`py-2.5 px-2.5 text-center ${
+                          className={`py-2.5 px-2.5 text-center whitespace-nowrap ${
                             isRed ? 'text-rose-600 font-bold' : ''
                           }`}
                         >
@@ -191,10 +195,10 @@ export const ClassLedgerModal: React.FC<ClassLedgerModalProps> = ({
                         </td>
                       );
                     })}
-                    <td className="py-2.5 px-3 text-center font-bold text-whi-dark bg-whi-soft/50">
+                    <td className="py-2.5 px-3 text-center font-bold text-whi-dark bg-whi-soft/50 whitespace-nowrap">
                       {row.total_score}
                     </td>
-                    <td className="py-2.5 px-3 text-center font-bold text-whi-primary bg-whi-soft/50">
+                    <td className="py-2.5 px-3 text-center font-bold text-whi-primary bg-whi-soft/50 whitespace-nowrap">
                       {row.average_score}
                     </td>
                   </tr>

@@ -2333,7 +2333,36 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                   );
                   if (!activeAspect) return null;
                   return (
-                    <div className="bg-white rounded-xl border border-emerald-100 shadow-xs divide-y divide-slate-100 overflow-hidden">
+                    <div
+                      onKeyDown={(e) => {
+                        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+                        const el = e.target as HTMLElement | null;
+                        if (!el) return;
+                        const rowAttr = el.getAttribute('data-target-row');
+                        const colAttr = el.getAttribute('data-target-col');
+                        if (rowAttr === null || !colAttr) return;
+                        const currentRow = Number(rowAttr);
+                        if (Number.isNaN(currentRow)) return;
+                        e.preventDefault();
+                        const delta = e.key === 'ArrowUp' ? -1 : 1;
+                        let nextRow = currentRow + delta;
+                        const container = e.currentTarget;
+                        while (nextRow >= 0 && nextRow < filteredActiveStudents.length) {
+                          const nextEl = container.querySelector<HTMLInputElement | HTMLSelectElement>(
+                            `[data-target-row="${nextRow}"][data-target-col="${colAttr}"]:not(:disabled)`
+                          );
+                          if (nextEl) {
+                            nextEl.focus();
+                            if ('select' in nextEl && typeof nextEl.select === 'function') {
+                              nextEl.select();
+                            }
+                            break;
+                          }
+                          nextRow += delta;
+                        }
+                      }}
+                      className="bg-white rounded-xl border border-emerald-100 shadow-xs divide-y divide-slate-100 overflow-hidden"
+                    >
                       <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs font-bold text-whi-dark">
                         <span>{activeAspect.label}</span>
                         <span className="text-[11px] font-medium text-slate-500">
@@ -2385,6 +2414,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                   <input
                                     type="text"
                                     list="tashih-score-suggestions"
+                                    data-target-row={idx}
+                                    data-target-col="tashih_score"
                                     value={d.target_tashih_score}
                                     onChange={(e) =>
                                       updateField('target_tashih_score', e.target.value)
@@ -2394,6 +2425,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                   />
                                   <input
                                     type="text"
+                                    data-target-row={idx}
+                                    data-target-col="tashih_note"
                                     value={d.target_tashih_note}
                                     onChange={(e) =>
                                       updateField('target_tashih_note', e.target.value)
@@ -2407,6 +2440,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                               {activeAspect.key === 'kitab' && (
                                 <div className="flex flex-col sm:flex-row gap-2">
                                   <select
+                                    data-target-row={idx}
+                                    data-target-col="kitab_status"
                                     value={d.target_kitab_status}
                                     onChange={(e) =>
                                       updateField('target_kitab_status', e.target.value)
@@ -2419,6 +2454,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                   </select>
                                   <input
                                     type="text"
+                                    data-target-row={idx}
+                                    data-target-col="kitab_note"
                                     value={d.target_kitab_note}
                                     onChange={(e) =>
                                       updateField('target_kitab_note', e.target.value)
@@ -2434,6 +2471,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                   <input
                                     type="text"
                                     list="tashih-score-suggestions"
+                                    data-target-row={idx}
+                                    data-target-col="hafalan_score"
                                     value={d.target_hafalan_score}
                                     onChange={(e) =>
                                       updateField('target_hafalan_score', e.target.value)
@@ -2443,6 +2482,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                   />
                                   <input
                                     type="text"
+                                    data-target-row={idx}
+                                    data-target-col="hafalan_progress"
                                     value={d.target_hafalan_progress}
                                     onChange={(e) =>
                                       updateField('target_hafalan_progress', e.target.value)
@@ -2452,6 +2493,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                   />
                                   <input
                                     type="text"
+                                    data-target-row={idx}
+                                    data-target-col="hafalan_note"
                                     value={d.target_hafalan_note}
                                     onChange={(e) =>
                                       updateField('target_hafalan_note', e.target.value)
@@ -2468,6 +2511,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                     <label className="inline-flex items-center gap-1.5 cursor-pointer">
                                       <input
                                         type="checkbox"
+                                        data-target-row={idx}
+                                        data-target-col="security_violation"
                                         checked={d.target_security_has_violation}
                                         onChange={(e) =>
                                           updateField(
@@ -2483,6 +2528,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                       <label className="inline-flex items-center gap-1.5 cursor-pointer">
                                         <input
                                           type="checkbox"
+                                          data-target-row={idx}
+                                          data-target-col="security_resolved"
                                           checked={d.target_security_resolved}
                                           onChange={(e) =>
                                             updateField(
@@ -2498,6 +2545,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                   </div>
                                   <input
                                     type="text"
+                                    data-target-row={idx}
+                                    data-target-col="security_note"
                                     value={d.target_security_note}
                                     onChange={(e) =>
                                       updateField('target_security_note', e.target.value)
@@ -2516,6 +2565,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                       <input
                                         type="number"
                                         min={0}
+                                        data-target-row={idx}
+                                        data-target-col="attendance_sakit"
                                         value={d.target_attendance_sakit}
                                         onChange={(e) =>
                                           updateField(
@@ -2531,6 +2582,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                       <input
                                         type="number"
                                         min={0}
+                                        data-target-row={idx}
+                                        data-target-col="attendance_izin"
                                         value={d.target_attendance_izin}
                                         onChange={(e) =>
                                           updateField(
@@ -2546,6 +2599,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                       <input
                                         type="number"
                                         min={0}
+                                        data-target-row={idx}
+                                        data-target-col="attendance_alpa"
                                         value={d.target_attendance_alpa}
                                         onChange={(e) =>
                                           updateField(
@@ -2559,6 +2614,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                   </div>
                                   <input
                                     type="text"
+                                    data-target-row={idx}
+                                    data-target-col="discipline_note"
                                     value={d.target_discipline_note}
                                     onChange={(e) =>
                                       updateField('target_discipline_note', e.target.value)
@@ -2574,6 +2631,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                               ) && (
                                 <input
                                   type="text"
+                                  data-target-row={idx}
+                                  data-target-col={`custom_${activeAspect.key}`}
                                   value={d.custom_target_values?.[activeAspect.key] ?? ''}
                                   onChange={(e) =>
                                     updateField('custom_target_values', {
@@ -2593,7 +2652,36 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                   );
                 })()
               ) : (
-                <div className="space-y-3">
+                <div
+                  onKeyDown={(e) => {
+                    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+                    const el = e.target as HTMLElement | null;
+                    if (!el) return;
+                    const rowAttr = el.getAttribute('data-target-row');
+                    const colAttr = el.getAttribute('data-target-col');
+                    if (rowAttr === null || !colAttr) return;
+                    const currentRow = Number(rowAttr);
+                    if (Number.isNaN(currentRow)) return;
+                    e.preventDefault();
+                    const delta = e.key === 'ArrowUp' ? -1 : 1;
+                    let nextRow = currentRow + delta;
+                    const container = e.currentTarget;
+                    while (nextRow >= 0 && nextRow < filteredActiveStudents.length) {
+                      const nextEl = container.querySelector<HTMLInputElement | HTMLSelectElement>(
+                        `[data-target-row="${nextRow}"][data-target-col="${colAttr}"]:not(:disabled)`
+                      );
+                      if (nextEl) {
+                        nextEl.focus();
+                        if ('select' in nextEl && typeof nextEl.select === 'function') {
+                          nextEl.select();
+                        }
+                        break;
+                      }
+                      nextRow += delta;
+                    }
+                  }}
+                  className="space-y-3"
+                >
                   {filteredActiveStudents.map((st, idx) => {
                   const d = targetDrafts[st.id] ?? DEFAULT_TARGET_DRAFT;
                   const updateField = <K extends keyof TargetDraft>(key: K, val: TargetDraft[K]) => {
@@ -2645,6 +2733,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                       <input
                                         type="text"
                                         list="tashih-score-suggestions"
+                                        data-target-row={idx}
+                                        data-target-col="tashih_score"
                                         value={d.target_tashih_score}
                                         onChange={(e) =>
                                           updateField('target_tashih_score', e.target.value)
@@ -2656,6 +2746,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                     <div className="sm:col-span-2">
                                       <input
                                         type="text"
+                                        data-target-row={idx}
+                                        data-target-col="tashih_note"
                                         value={d.target_tashih_note}
                                         onChange={(e) =>
                                           updateField('target_tashih_note', e.target.value)
@@ -2677,6 +2769,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                 >
                                   <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
                                   <select
+                                    data-target-row={idx}
+                                    data-target-col="kitab_status"
                                     value={d.target_kitab_status}
                                     onChange={(e) =>
                                       updateField('target_kitab_status', e.target.value)
@@ -2689,6 +2783,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                   </select>
                                   <input
                                     type="text"
+                                    data-target-row={idx}
+                                    data-target-col="kitab_note"
                                     value={d.target_kitab_note}
                                     onChange={(e) =>
                                       updateField('target_kitab_note', e.target.value)
@@ -2717,6 +2813,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                       <input
                                         type="text"
                                         list="tashih-score-suggestions"
+                                        data-target-row={idx}
+                                        data-target-col="hafalan_score"
                                         value={d.target_hafalan_score}
                                         onChange={(e) =>
                                           updateField('target_hafalan_score', e.target.value)
@@ -2728,6 +2826,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                     <div className="sm:col-span-2">
                                       <input
                                         type="text"
+                                        data-target-row={idx}
+                                        data-target-col="hafalan_progress"
                                         value={d.target_hafalan_progress}
                                         onChange={(e) =>
                                           updateField('target_hafalan_progress', e.target.value)
@@ -2739,6 +2839,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                   </div>
                                   <input
                                     type="text"
+                                    data-target-row={idx}
+                                    data-target-col="hafalan_note"
                                     value={d.target_hafalan_note}
                                     onChange={(e) =>
                                       updateField('target_hafalan_note', e.target.value)
@@ -2761,6 +2863,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                     <label className="inline-flex items-center gap-1.5">
                                       <input
                                         type="checkbox"
+                                        data-target-row={idx}
+                                        data-target-col="security_violation"
                                         checked={d.target_security_has_violation}
                                         onChange={(e) =>
                                           updateField(
@@ -2776,6 +2880,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                       <label className="inline-flex items-center gap-1.5">
                                         <input
                                           type="checkbox"
+                                          data-target-row={idx}
+                                          data-target-col="security_resolved"
                                           checked={d.target_security_resolved}
                                           onChange={(e) =>
                                             updateField(
@@ -2791,6 +2897,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                   </div>
                                   <input
                                     type="text"
+                                    data-target-row={idx}
+                                    data-target-col="security_note"
                                     value={d.target_security_note}
                                     onChange={(e) =>
                                       updateField('target_security_note', e.target.value)
@@ -2817,6 +2925,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                       <input
                                         type="number"
                                         min={0}
+                                        data-target-row={idx}
+                                        data-target-col="attendance_sakit"
                                         value={d.target_attendance_sakit}
                                         onChange={(e) =>
                                           updateField(
@@ -2834,6 +2944,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                       <input
                                         type="number"
                                         min={0}
+                                        data-target-row={idx}
+                                        data-target-col="attendance_izin"
                                         value={d.target_attendance_izin}
                                         onChange={(e) =>
                                           updateField(
@@ -2851,6 +2963,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                       <input
                                         type="number"
                                         min={0}
+                                        data-target-row={idx}
+                                        data-target-col="attendance_alpa"
                                         value={d.target_attendance_alpa}
                                         onChange={(e) =>
                                           updateField(
@@ -2864,6 +2978,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                   </div>
                                   <input
                                     type="text"
+                                    data-target-row={idx}
+                                    data-target-col="discipline_note"
                                     value={d.target_discipline_note}
                                     onChange={(e) =>
                                       updateField('target_discipline_note', e.target.value)
@@ -2884,6 +3000,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                                 <p className="text-xs font-bold text-whi-dark">{aspect.label}</p>
                                 <input
                                   type="text"
+                                  data-target-row={idx}
+                                  data-target-col={`custom_${aspect.key}`}
                                   value={customVal}
                                   onChange={(e) =>
                                     updateField('custom_target_values', {

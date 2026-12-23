@@ -1087,8 +1087,11 @@ export async function parseSubjectImportFile(
 export const TARGET_ASPECT_HEADERS = [
   'NIS',
   'Nama Santri',
+  "Nilai Tashihul Qur'an",
+  "Catatan Tashihul Qur'an",
   'Status Kitab',
   'Catatan Kitab',
+  'Nilai Setoran Hafalan',
   'Progres Hafalan',
   'Catatan Hafalan',
   'Pelanggaran Keamanan (YA/TIDAK)',
@@ -1098,9 +1101,6 @@ export const TARGET_ASPECT_HEADERS = [
   'Izin',
   'Alpa',
   'Catatan Kedisiplinan',
-  "Nilai Tashihul Qur'an",
-  "Catatan Tashihul Qur'an",
-  'Nilai Setoran Hafalan',
 ];
 
 export interface TargetAspectDraftPayload {
@@ -1206,74 +1206,46 @@ export function exportTargetAspectsToSpreadsheet(
   format: 'xlsx' | 'csv' = 'xlsx',
   isTemplate = false,
   aspectFilter?: { key: string; label?: string },
-  customAspects: { key: string; label: string }[] = []
+  customAspects: { key: string; label: string }[] = [],
+  orderedAspects?: { key: string; label: string }[]
 ): void {
   const aspectKey = aspectFilter?.key ?? 'ALL';
   const isSingleAspect = aspectKey !== 'ALL';
 
-  const customHeaders = customAspects.map((a) => a.label);
-  const singleHeaders = isSingleAspect
-    ? getAspectColumnsAndValues(aspectKey, aspectFilter?.label ?? aspectKey, undefined, true).headers
-    : [];
+  const defaultAspectsOrder: { key: string; label: string }[] = [
+    { key: 'tashihul_qur_an', label: "Tashihul Qur'an" },
+    { key: 'kitab', label: 'Kelengkapan Kitab' },
+    { key: 'hafalan', label: 'Setoran Hafalan' },
+    { key: 'keamanan', label: 'Keamanan' },
+    { key: 'kehadiran', label: 'Kehadiran' },
+    ...customAspects,
+  ];
+  const activeAspectsList = isSingleAspect
+    ? [{ key: aspectKey, label: aspectFilter?.label ?? aspectKey }]
+    : orderedAspects && orderedAspects.length > 0
+      ? orderedAspects
+      : defaultAspectsOrder;
 
-  const headers = isSingleAspect
-    ? ['NIS', 'Nama Santri', ...singleHeaders]
-    : [...TARGET_ASPECT_HEADERS, ...customHeaders];
+  const aspectHeaders = activeAspectsList.flatMap(
+    (asp) => getAspectColumnsAndValues(asp.key, asp.label, undefined, true).headers
+  );
+  const headers = ['NIS', 'Nama Santri', ...aspectHeaders];
 
   const rows = students.map((st) => {
     const d = drafts[st.id];
-    if (isSingleAspect) {
-      const { values } = getAspectColumnsAndValues(
-        aspectKey,
-        aspectFilter?.label ?? aspectKey,
-        d,
-        isTemplate
-      );
-      return [st.nis, st.full_name, ...values];
-    }
-    if (isTemplate) {
-      return [
-        st.nis,
-        st.full_name,
-        'LENGKAP',
-        '',
-        '',
-        '',
-        'TIDAK',
-        'YA',
-        '',
-        0,
-        0,
-        0,
-        '',
-        '',
-        '',
-        '',
-        ...customAspects.map(() => ''),
-      ];
-    }
-    return [
-      st.nis,
-      st.full_name,
-      d?.target_kitab_status ?? 'LENGKAP',
-      d?.target_kitab_note ?? '',
-      d?.target_hafalan_progress ?? '',
-      d?.target_hafalan_note ?? '',
-      d?.target_security_has_violation ? 'YA' : 'TIDAK',
-      d?.target_security_resolved ? 'YA' : 'TIDAK',
-      d?.target_security_note ?? '',
-      d?.target_attendance_sakit ?? 0,
-      d?.target_attendance_izin ?? 0,
-      d?.target_attendance_alpa ?? 0,
-      d?.target_discipline_note ?? '',
-      d?.target_tashih_score ?? '',
-      d?.target_tashih_note ?? '',
-      d?.target_hafalan_score ?? '',
-      ...customAspects.map((a) => d?.custom_target_values?.[a.key] ?? ''),
-    ];
+    const aspectValues = activeAspectsList.flatMap(
+      (asp) => getAspectColumnsAndValues(asp.key, asp.label, d, isTemplate).values
+    );
+    return [st.nis, st.full_name, ...aspectValues];
   });
 
   const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  ws['!cols'] = headers.map((h, idx) => {
+    if (idx === 0) return { wch: 14 };
+    if (idx === 1) return { wch: 28 };
+    if (/catatan|progres/i.test(h)) return { wch: 26 };
+    return { wch: Math.max(14, Math.min(24, h.length + 2)) };
+  });
   const wb = XLSX.utils.book_new();
   const sheetName = isSingleAspect
     ? sanitizeSheetName(aspectFilter?.label ?? aspectKey)

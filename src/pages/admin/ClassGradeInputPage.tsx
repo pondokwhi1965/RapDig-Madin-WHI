@@ -1383,15 +1383,15 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                   const slug = currentClass.name.replace(/\s+/g, '_').toLowerCase();
                   if (activeTab === 'targets') {
                     const chosen = targetAspectOrder.find((a) => a.key === exportTargetAspectKey);
-                    const customAspects = targetAspectOrder
-                      .filter(
-                        (a) =>
-                          a.visible &&
-                          !['tashihul_qur_an', 'kitab', 'hafalan', 'keamanan', 'kehadiran'].includes(
-                            a.key
-                          )
-                      )
+                    const visibleAspects = targetAspectOrder
+                      .filter((a) => a.visible)
                       .map((a) => ({ key: a.key, label: a.label }));
+                    const customAspects = visibleAspects.filter(
+                      (a) =>
+                        !['tashihul_qur_an', 'kitab', 'hafalan', 'keamanan', 'kehadiran'].includes(
+                          a.key
+                        )
+                    );
                     exportTargetAspectsToSpreadsheet(
                       activeStudents,
                       targetDrafts,
@@ -1401,7 +1401,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                       exportTargetAspectKey === 'ALL'
                         ? { key: 'ALL' }
                         : { key: exportTargetAspectKey, label: chosen?.label ?? exportTargetAspectKey },
-                      customAspects
+                      customAspects,
+                      visibleAspects
                     );
                   } else if (activeTab === 'homeroom') {
                     exportSimpleStudentTextSpreadsheet(activeStudents, noteDrafts, 'Catatan', `catatan_${slug}`, fmt, false);
@@ -1423,15 +1424,15 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                   const slug = currentClass.name.replace(/\s+/g, '_').toLowerCase();
                   if (activeTab === 'targets') {
                     const chosen = targetAspectOrder.find((a) => a.key === exportTargetAspectKey);
-                    const customAspects = targetAspectOrder
-                      .filter(
-                        (a) =>
-                          a.visible &&
-                          !['tashihul_qur_an', 'kitab', 'hafalan', 'keamanan', 'kehadiran'].includes(
-                            a.key
-                          )
-                      )
+                    const visibleAspects = targetAspectOrder
+                      .filter((a) => a.visible)
                       .map((a) => ({ key: a.key, label: a.label }));
+                    const customAspects = visibleAspects.filter(
+                      (a) =>
+                        !['tashihul_qur_an', 'kitab', 'hafalan', 'keamanan', 'kehadiran'].includes(
+                          a.key
+                        )
+                    );
                     exportTargetAspectsToSpreadsheet(
                       activeStudents,
                       targetDrafts,
@@ -1441,7 +1442,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                       exportTargetAspectKey === 'ALL'
                         ? { key: 'ALL' }
                         : { key: exportTargetAspectKey, label: chosen?.label ?? exportTargetAspectKey },
-                      customAspects
+                      customAspects,
+                      visibleAspects
                     );
                   } else if (activeTab === 'homeroom') {
                     exportSimpleStudentTextSpreadsheet(activeStudents, noteDrafts, 'Catatan', `template_catatan_${slug}`, fmt, true);
@@ -1488,24 +1490,57 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                     <tr>
                       <th className="py-2 px-3">NIS</th>
                       <th className="py-2 px-3">Nama Santri</th>
-                      <th className="py-2 px-3">Kitab</th>
-                      <th className="py-2 px-3">S / I / A</th>
+                      <th className="py-2 px-3">Ringkasan Data</th>
                       <th className="py-2 px-3">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {targetImportPreview.map((r) => (
+                    {targetImportPreview.map((r) => {
+                      const p = r.payload;
+                      const summaryParts: string[] = [];
+                      if (p) {
+                        if (p.target_tashih_score !== undefined || p.target_tashih_note !== undefined) {
+                          summaryParts.push(`Tashih: ${p.target_tashih_score || '—'}`);
+                        }
+                        if (p.target_kitab_status !== undefined) {
+                          summaryParts.push(`Kitab: ${p.target_kitab_status}`);
+                        }
+                        if (
+                          p.target_hafalan_score !== undefined ||
+                          p.target_hafalan_progress !== undefined
+                        ) {
+                          const hVal = [p.target_hafalan_score, p.target_hafalan_progress]
+                            .filter(Boolean)
+                            .join(' • ');
+                          summaryParts.push(`Hafalan: ${hVal || '—'}`);
+                        }
+                        if (p.target_security_has_violation !== undefined) {
+                          summaryParts.push(
+                            `Keamanan: ${p.target_security_has_violation ? 'Ada' : 'Tertib'}`
+                          );
+                        }
+                        if (
+                          p.target_attendance_sakit !== undefined ||
+                          p.target_attendance_izin !== undefined ||
+                          p.target_attendance_alpa !== undefined
+                        ) {
+                          summaryParts.push(
+                            `S/I/A: ${p.target_attendance_sakit ?? 0}/${p.target_attendance_izin ?? 0}/${p.target_attendance_alpa ?? 0}`
+                          );
+                        }
+                        if (p.custom_target_values) {
+                          for (const [k, v] of Object.entries(p.custom_target_values)) {
+                            const lbl = targetAspectOrder.find((a) => a.key === k)?.label ?? k;
+                            summaryParts.push(`${lbl}: ${v || '—'}`);
+                          }
+                        }
+                      }
+                      return (
                       <tr key={r.rowNumber} className={r.validToImport ? '' : 'bg-rose-50/60'}>
                         <td className="py-2 px-3 font-mono">{r.nis}</td>
                         <td className="py-2 px-3 font-semibold">{r.studentName}</td>
-                        <td className="py-2 px-3">{r.payload?.target_kitab_status ?? '—'}</td>
-                        <td className="py-2 px-3">
-                          {r.payload &&
-                          (r.payload.target_attendance_sakit !== undefined ||
-                            r.payload.target_attendance_izin !== undefined ||
-                            r.payload.target_attendance_alpa !== undefined)
-                            ? `${r.payload.target_attendance_sakit ?? 0}/${r.payload.target_attendance_izin ?? 0}/${r.payload.target_attendance_alpa ?? 0}`
-                            : '—'}
+                        <td className="py-2 px-3 text-slate-700">
+                          {summaryParts.length > 0 ? summaryParts.join(' | ') : '—'}
                         </td>
                         <td className="py-2 px-3">
                           {r.validToImport ? (
@@ -1515,7 +1550,8 @@ export const ClassGradeInputPage: React.FC<{ mode?: GradeTab }> = ({ mode }) => 
                           )}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

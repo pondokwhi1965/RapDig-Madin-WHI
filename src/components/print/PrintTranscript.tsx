@@ -440,8 +440,10 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                         {aspect.label}
                       </td>
                       <td className="py-2 px-3 text-slate-800">
-                        <span className="font-bold">{score || '—'}</span>
-                        {note && <span className="text-slate-600"> — {note}</span>}
+                        <div className="inline-flex flex-wrap items-baseline gap-x-6 gap-y-0.5">
+                          <span className="font-bold">{score || '—'}</span>
+                          {note && <span className="text-slate-600">{note}</span>}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -454,12 +456,14 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                         {aspect.label}
                       </td>
                       <td className="py-2 px-3 text-slate-800">
-                        <span className="font-bold">
-                          {record?.target_kitab_status ?? 'Belum dicatat'}
-                        </span>
-                        {record?.target_kitab_note && (
-                          <span className="text-slate-600"> — {record.target_kitab_note}</span>
-                        )}
+                        <div className="inline-flex flex-wrap items-baseline gap-x-6 gap-y-0.5">
+                          <span className="font-bold">
+                            {record?.target_kitab_status ?? 'Belum dicatat'}
+                          </span>
+                          {record?.target_kitab_note && (
+                            <span className="text-slate-600">{record.target_kitab_note}</span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -474,14 +478,23 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                         {aspect.label}
                       </td>
                       <td className="py-2 px-3 text-slate-800">
-                        {hafalanScore && <span className="font-bold">{hafalanScore}</span>}
-                        {hafalanScore && hafalanProgress && <span> — </span>}
-                        <span className="font-semibold">
-                          {hafalanProgress || (!hafalanScore ? '—' : '')}
-                        </span>
-                        {record?.target_hafalan_note && (
-                          <span className="text-slate-600"> ({record.target_hafalan_note})</span>
-                        )}
+                        <div className="inline-flex flex-wrap items-baseline gap-x-6 gap-y-0.5">
+                          {hafalanScore && <span className="font-bold">{hafalanScore}</span>}
+                          {(hafalanProgress || !hafalanScore) && (
+                            <span className="font-semibold">
+                              {hafalanProgress || '—'}
+                              {record?.target_hafalan_note && (
+                                <span className="font-normal text-slate-600">
+                                  {' '}
+                                  ({record.target_hafalan_note})
+                                </span>
+                              )}
+                            </span>
+                          )}
+                          {!hafalanProgress && hafalanScore && record?.target_hafalan_note && (
+                            <span className="text-slate-600">({record.target_hafalan_note})</span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -499,10 +512,12 @@ export const PrintTranscript: React.FC<PrintTranscriptProps> = ({
                         {aspect.label}
                       </td>
                       <td className="py-2 px-3 text-slate-800">
-                        <span className="font-semibold">{statusLabel}</span>
-                        {record?.target_security_note && (
-                          <span className="text-slate-600"> — {record.target_security_note}</span>
-                        )}
+                        <div className="inline-flex flex-wrap items-baseline gap-x-6 gap-y-0.5">
+                          <span className="font-semibold">{statusLabel}</span>
+                          {record?.target_security_note && (
+                            <span className="text-slate-600">{record.target_security_note}</span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

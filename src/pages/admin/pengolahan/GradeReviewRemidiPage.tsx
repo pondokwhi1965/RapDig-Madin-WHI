@@ -127,6 +127,7 @@ export const GradeReviewRemidiPage: React.FC = () => {
 
   const [prefs, setPrefs] = useState<ReviewRemidiPrefs>(loadReviewRemidiPrefs);
   const [showPrefsModal, setShowPrefsModal] = useState(false);
+  const [viewMode, setViewMode] = useState<'UJIAN' | 'HASIL'>('UJIAN');
 
   const updatePrefs = (patch: Partial<ReviewRemidiPrefs>) => {
     setPrefs((prev) => {
@@ -590,39 +591,46 @@ export const GradeReviewRemidiPage: React.FC = () => {
   const handleExportExcel = () => {
     if (!currentClass || activeSubjects.length === 0) return;
 
+    const isHasilOnly = viewMode === 'HASIL';
     const topHeaders: string[] = ['NO', 'NIS', 'NAMA SANTRI', 'L/P'];
     const subHeaders: string[] = ['', '', '', ''];
-    const merges: XLSX.Range[] = [
-      { s: { r: 0, c: 0 }, e: { r: 1, c: 0 } },
-      { s: { r: 0, c: 1 }, e: { r: 1, c: 1 } },
-      { s: { r: 0, c: 2 }, e: { r: 1, c: 2 } },
-      { s: { r: 0, c: 3 }, e: { r: 1, c: 3 } },
-    ];
+    const merges: XLSX.Range[] = isHasilOnly
+      ? []
+      : [
+          { s: { r: 0, c: 0 }, e: { r: 1, c: 0 } },
+          { s: { r: 0, c: 1 }, e: { r: 1, c: 1 } },
+          { s: { r: 0, c: 2 }, e: { r: 1, c: 2 } },
+          { s: { r: 0, c: 3 }, e: { r: 1, c: 3 } },
+        ];
 
     let colOffset = 4;
-    const colsPerSubject = activeComponents.length + 1;
+    const colsPerSubject = isHasilOnly ? 1 : activeComponents.length + 1;
     for (const sub of activeSubjects) {
       topHeaders.push(sub.subject_name.toUpperCase());
-      for (let i = 1; i < colsPerSubject; i++) {
-        topHeaders.push('');
+      if (!isHasilOnly) {
+        for (let i = 1; i < colsPerSubject; i++) {
+          topHeaders.push('');
+        }
+        merges.push({
+          s: { r: 0, c: colOffset },
+          e: { r: 0, c: colOffset + colsPerSubject - 1 },
+        });
+        for (const comp of activeComponents) {
+          subHeaders.push(shortCompLabel(comp.code, comp.label));
+        }
+        subHeaders.push('RATA');
       }
-      merges.push({
-        s: { r: 0, c: colOffset },
-        e: { r: 0, c: colOffset + colsPerSubject - 1 },
-      });
-      for (const comp of activeComponents) {
-        subHeaders.push(shortCompLabel(comp.code, comp.label));
-      }
-      subHeaders.push('RATA');
       colOffset += colsPerSubject;
     }
 
     topHeaders.push('RATA-RATA', 'RANK');
-    subHeaders.push('', '');
-    merges.push(
-      { s: { r: 0, c: colOffset }, e: { r: 1, c: colOffset } },
-      { s: { r: 0, c: colOffset + 1 }, e: { r: 1, c: colOffset + 1 } }
-    );
+    if (!isHasilOnly) {
+      subHeaders.push('', '');
+      merges.push(
+        { s: { r: 0, c: colOffset }, e: { r: 1, c: colOffset } },
+        { s: { r: 0, c: colOffset + 1 }, e: { r: 1, c: colOffset + 1 } }
+      );
+    }
 
     const dataRows = filteredRows.map((row, idx) => {
       const cells: (string | number)[] = [
@@ -633,9 +641,11 @@ export const GradeReviewRemidiPage: React.FC = () => {
       ];
       for (const sub of activeSubjects) {
         const cell = row.bySubject[sub.id];
-        for (const comp of activeComponents) {
-          const val = cell?.scores[comp.code];
-          cells.push(typeof val === 'number' ? val : '');
+        if (!isHasilOnly) {
+          for (const comp of activeComponents) {
+            const val = cell?.scores[comp.code];
+            cells.push(typeof val === 'number' ? val : '');
+          }
         }
         cells.push(typeof cell?.finalScore === 'number' ? cell.finalScore : '');
       }
@@ -644,17 +654,19 @@ export const GradeReviewRemidiPage: React.FC = () => {
       return cells;
     });
 
-    const ws = XLSX.utils.aoa_to_sheet([topHeaders, subHeaders, ...dataRows]);
-    ws['!merges'] = merges;
+    const sheetAoa = isHasilOnly
+      ? [topHeaders, ...dataRows]
+      : [topHeaders, subHeaders, ...dataRows];
+    const ws = XLSX.utils.aoa_to_sheet(sheetAoa);
+    if (merges.length > 0) ws['!merges'] = merges;
     ws['!cols'] = [
       { wch: 5 },
       { wch: 13 },
       { wch: 28 },
       { wch: 6 },
-      ...activeSubjects.flatMap(() => [
-        ...activeComponents.map(() => ({ wch: 7 })),
-        { wch: 8 },
-      ]),
+      ...activeSubjects.flatMap(() =>
+        isHasilOnly ? [{ wch: 12 }] : [...activeComponents.map(() => ({ wch: 7 })), { wch: 8 }]
+      ),
       { wch: 11 },
       { wch: 8 },
     ];
@@ -715,6 +727,36 @@ export const GradeReviewRemidiPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Saklar Tampilkan Ujian / Tampilkan Hasil */}
+            <div
+              className="inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50/70 p-0.5"
+              role="group"
+              aria-label="Mode tampilan nilai"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode('UJIAN')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  viewMode === 'UJIAN'
+                    ? 'bg-whi-dark text-white shadow-xs'
+                    : 'text-slate-600 hover:text-whi-dark'
+                }`}
+              >
+                Tampilkan Ujian
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('HASIL')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  viewMode === 'HASIL'
+                    ? 'bg-whi-dark text-white shadow-xs'
+                    : 'text-slate-600 hover:text-whi-dark'
+                }`}
+              >
+                Tampilkan Hasil
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => setShowPrefsModal(true)}
@@ -884,19 +926,19 @@ export const GradeReviewRemidiPage: React.FC = () => {
                 {/* Baris Header 1: Identitas + MATA PELAJARAN + RATA-RATA + RANK */}
                 <tr className="bg-amber-300 text-slate-900 font-extrabold uppercase tracking-wide">
                   <th
-                    rowSpan={3}
+                    rowSpan={viewMode === 'HASIL' ? 2 : 3}
                     className="md:sticky md:left-0 md:z-40 bg-amber-300 border-b border-r border-slate-300 px-2 py-2 text-center w-[44px] min-w-[44px]"
                   >
                     NO
                   </th>
                   <th
-                    rowSpan={3}
+                    rowSpan={viewMode === 'HASIL' ? 2 : 3}
                     className="md:sticky md:left-[44px] md:z-40 bg-amber-300 border-b border-r border-slate-300 px-2 py-2 text-center w-[96px] min-w-[96px]"
                   >
                     NIS
                   </th>
                   <th
-                    rowSpan={3}
+                    rowSpan={viewMode === 'HASIL' ? 2 : 3}
                     className={`sticky left-0 md:left-[140px] z-40 bg-amber-300 border-b border-r border-slate-300 px-3 py-2 text-left min-w-[150px] md:w-[200px] md:min-w-[200px] ${
                       prefs.freezeGenderCol
                         ? 'shadow-[2px_0_6px_-2px_rgba(0,0,0,0.15)] md:shadow-none'
@@ -906,7 +948,7 @@ export const GradeReviewRemidiPage: React.FC = () => {
                     NAMA SANTRI
                   </th>
                   <th
-                    rowSpan={3}
+                    rowSpan={viewMode === 'HASIL' ? 2 : 3}
                     className={`border-b border-r border-slate-300 px-2 py-2 text-center whitespace-nowrap bg-amber-300 w-[46px] min-w-[46px] ${
                       prefs.freezeGenderCol
                         ? 'md:sticky md:left-[340px] md:z-40 md:shadow-[2px_0_6px_-2px_rgba(0,0,0,0.15)]'
@@ -916,19 +958,23 @@ export const GradeReviewRemidiPage: React.FC = () => {
                     L/P
                   </th>
                   <th
-                    colSpan={activeSubjects.length * (activeComponents.length + 1)}
+                    colSpan={
+                      viewMode === 'HASIL'
+                        ? activeSubjects.length
+                        : activeSubjects.length * (activeComponents.length + 1)
+                    }
                     className="border-b border-r border-slate-300 px-3 py-1.5 text-center tracking-[0.25em] bg-amber-200"
                   >
                     MATA PELAJARAN
                   </th>
                   <th
-                    rowSpan={3}
+                    rowSpan={viewMode === 'HASIL' ? 2 : 3}
                     className="border-b border-r border-emerald-900 px-3 py-2 text-center bg-emerald-800 text-white whitespace-nowrap"
                   >
                     RATA-RATA
                   </th>
                   <th
-                    rowSpan={3}
+                    rowSpan={viewMode === 'HASIL' ? 2 : 3}
                     className="border-b border-emerald-950 px-3 py-2 text-center bg-emerald-900 text-amber-200 whitespace-nowrap"
                   >
                     RANK
@@ -940,8 +986,8 @@ export const GradeReviewRemidiPage: React.FC = () => {
                   {activeSubjects.map((sub, sIdx) => (
                     <th
                       key={sub.id}
-                      colSpan={activeComponents.length + 1}
-                      className={`border-b border-r border-slate-300 px-2 py-1.5 text-center whitespace-nowrap ${
+                      colSpan={viewMode === 'HASIL' ? 1 : activeComponents.length + 1}
+                      className={`border-b border-r border-slate-300 px-2.5 py-1.5 text-center whitespace-nowrap ${
                         sIdx % 2 === 0
                           ? 'bg-emerald-50 text-whi-dark'
                           : 'bg-slate-100 text-slate-800'
@@ -963,33 +1009,35 @@ export const GradeReviewRemidiPage: React.FC = () => {
                   ))}
                 </tr>
 
-                {/* Baris Header 3: Jenis Ujian (MUS, KAT, ...) + RATA */}
-                <tr>
-                  {activeSubjects.map((sub, sIdx) => (
-                    <React.Fragment key={`${sub.id}-comps`}>
-                      {activeComponents.map((comp) => (
+                {/* Baris Header 3: Jenis Ujian (MUS, KAT, ...) + RATA (hanya pada mode Tampilkan Ujian) */}
+                {viewMode === 'UJIAN' && (
+                  <tr>
+                    {activeSubjects.map((sub, sIdx) => (
+                      <React.Fragment key={`${sub.id}-comps`}>
+                        {activeComponents.map((comp) => (
+                          <th
+                            key={`${sub.id}-${comp.code}`}
+                            className={`border-b border-r border-slate-300 px-1.5 py-1 text-center text-[10px] font-bold whitespace-nowrap ${
+                              sIdx % 2 === 0 ? 'bg-emerald-50 text-slate-700' : 'bg-slate-50 text-slate-700'
+                            }`}
+                            title={comp.label}
+                          >
+                            {shortCompLabel(comp.code, comp.label)}
+                          </th>
+                        ))}
                         <th
-                          key={`${sub.id}-${comp.code}`}
-                          className={`border-b border-r border-slate-300 px-1.5 py-1 text-center text-[10px] font-bold whitespace-nowrap ${
-                            sIdx % 2 === 0 ? 'bg-emerald-50 text-slate-700' : 'bg-slate-50 text-slate-700'
+                          className={`border-b border-r border-slate-300 px-2 py-1 text-center text-[10px] font-extrabold whitespace-nowrap ${
+                            sIdx % 2 === 0
+                              ? 'bg-emerald-100 text-whi-dark'
+                              : 'bg-slate-200 text-slate-900'
                           }`}
-                          title={comp.label}
                         >
-                          {shortCompLabel(comp.code, comp.label)}
+                          RATA
                         </th>
-                      ))}
-                      <th
-                        className={`border-b border-r border-slate-300 px-2 py-1 text-center text-[10px] font-extrabold whitespace-nowrap ${
-                          sIdx % 2 === 0
-                            ? 'bg-emerald-100 text-whi-dark'
-                            : 'bg-slate-200 text-slate-900'
-                        }`}
-                      >
-                        RATA
-                      </th>
-                    </React.Fragment>
-                  ))}
-                </tr>
+                      </React.Fragment>
+                    ))}
+                  </tr>
+                )}
               </thead>
 
               <tbody onKeyDown={handleGridKeyDown}>
@@ -1071,51 +1119,52 @@ export const GradeReviewRemidiPage: React.FC = () => {
 
                         return (
                           <React.Fragment key={`${st.id}-${sub.id}`}>
-                            {activeComponents.map((comp) => {
-                              const val = cell?.scores[comp.code] ?? null;
-                              const isRed =
-                                redThreshold !== null && val !== null && val < redThreshold;
-                              const colKey = `${sub.id}__${comp.code}`;
-                              return (
-                                <td
-                                  key={`${st.id}-${sub.id}-${comp.code}`}
-                                  className={`border-b border-r border-slate-200 p-0.5 text-center ${
-                                    cell?.isDirty
-                                      ? 'bg-amber-200/80'
-                                      : hasRankColor
-                                        ? baseRowBg
-                                        : isRed
-                                          ? 'bg-rose-50'
-                                          : sIdx % 2 === 0
-                                            ? 'bg-white'
-                                            : 'bg-slate-50'
-                                  }`}
-                                >
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    max={100}
-                                    step="0.5"
-                                    disabled={isDisabled}
-                                    data-remidi-row={rowIdx}
-                                    data-remidi-col={colKey}
-                                    value={val ?? ''}
-                                    onChange={(e) =>
-                                      handleCellChange(st.id, sub.id, comp.code, e.target.value)
-                                    }
-                                    onWheel={(e) => e.currentTarget.blur()}
-                                    placeholder="-"
-                                    className={`no-spinner w-12 text-center rounded px-1 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-whi-primary disabled:opacity-60 disabled:cursor-not-allowed ${
-                                      isRed
-                                        ? 'text-rose-600 font-extrabold bg-transparent'
-                                        : 'text-slate-900 font-medium bg-transparent'
+                            {viewMode === 'UJIAN' &&
+                              activeComponents.map((comp) => {
+                                const val = cell?.scores[comp.code] ?? null;
+                                const isRed =
+                                  redThreshold !== null && val !== null && val < redThreshold;
+                                const colKey = `${sub.id}__${comp.code}`;
+                                return (
+                                  <td
+                                    key={`${st.id}-${sub.id}-${comp.code}`}
+                                    className={`border-b border-r border-slate-200 p-0.5 text-center ${
+                                      cell?.isDirty
+                                        ? 'bg-amber-200/80'
+                                        : hasRankColor
+                                          ? baseRowBg
+                                          : isRed
+                                            ? 'bg-rose-50'
+                                            : sIdx % 2 === 0
+                                              ? 'bg-white'
+                                              : 'bg-slate-50'
                                     }`}
-                                  />
-                                </td>
-                              );
-                            })}
+                                  >
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={100}
+                                      step="0.5"
+                                      disabled={isDisabled}
+                                      data-remidi-row={rowIdx}
+                                      data-remidi-col={colKey}
+                                      value={val ?? ''}
+                                      onChange={(e) =>
+                                        handleCellChange(st.id, sub.id, comp.code, e.target.value)
+                                      }
+                                      onWheel={(e) => e.currentTarget.blur()}
+                                      placeholder="-"
+                                      className={`no-spinner w-12 text-center rounded px-1 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-whi-primary disabled:opacity-60 disabled:cursor-not-allowed ${
+                                        isRed
+                                          ? 'text-rose-600 font-extrabold bg-transparent'
+                                          : 'text-slate-900 font-medium bg-transparent'
+                                      }`}
+                                    />
+                                  </td>
+                                );
+                              })}
                             <td
-                              className={`border-b border-r border-slate-200 px-2 py-1.5 text-center font-extrabold whitespace-nowrap ${
+                              className={`border-b border-r border-slate-200 px-2.5 py-1.5 text-center font-extrabold whitespace-nowrap ${
                                 hasRankColor
                                   ? `${baseRowBg} ${finalRed ? 'text-rose-700' : 'text-slate-900'}`
                                   : finalRed
@@ -1185,17 +1234,18 @@ export const GradeReviewRemidiPage: React.FC = () => {
                   </td>
                   {activeSubjects.map((sub) => (
                     <React.Fragment key={`foot-${sub.id}`}>
-                      {activeComponents.map((comp) => {
-                        const avg = columnAverages.compAvg[sub.id]?.[comp.code];
-                        return (
-                          <td
-                            key={`foot-${sub.id}-${comp.code}`}
-                            className="border-t border-r border-emerald-800 px-1.5 py-2 text-center text-emerald-100"
-                          >
-                            {avg !== null && avg !== undefined ? avg : '—'}
-                          </td>
-                        );
-                      })}
+                      {viewMode === 'UJIAN' &&
+                        activeComponents.map((comp) => {
+                          const avg = columnAverages.compAvg[sub.id]?.[comp.code];
+                          return (
+                            <td
+                              key={`foot-${sub.id}-${comp.code}`}
+                              className="border-t border-r border-emerald-800 px-1.5 py-2 text-center text-emerald-100"
+                            >
+                              {avg !== null && avg !== undefined ? avg : '—'}
+                            </td>
+                          );
+                        })}
                       <td className="border-t border-r border-emerald-800 px-2 py-2 text-center bg-emerald-800 text-amber-200">
                         {columnAverages.subjAvg[sub.id] !== null &&
                         columnAverages.subjAvg[sub.id] !== undefined

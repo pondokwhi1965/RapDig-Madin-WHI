@@ -59,6 +59,11 @@ const ClassGradeInputPage = lazy(() =>
 const GradeRecapPage = lazy(() =>
   import('./pages/admin/pengolahan/GradeRecapPage').then((m) => ({ default: m.GradeRecapPage }))
 );
+const GradeReviewRemidiPage = lazy(() =>
+  import('./pages/admin/pengolahan/GradeReviewRemidiPage').then((m) => ({
+    default: m.GradeReviewRemidiPage,
+  }))
+);
 const ReportValidationPage = lazy(() =>
   import('./pages/admin/pengolahan/ReportValidationPage').then((m) => ({
     default: m.ReportValidationPage,
@@ -294,6 +299,7 @@ export const App: React.FC = () => {
 
                 {/* Pengolahan & Rilis */}
                 <Route path="pengolahan/persetujuan" element={<ApprovalRequestsPage />} />
+                <Route path="pengolahan/review-remidi" element={<GradeReviewRemidiPage />} />
                 <Route path="pengolahan/rekap" element={<GradeRecapPage />} />
                 <Route path="pengolahan/validasi" element={<ReportValidationPage />} />
                 <Route path="rilis-cetak" element={<ReleasePrintWaPage />} />

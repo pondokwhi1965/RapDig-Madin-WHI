@@ -16,6 +16,7 @@ import {
   FileSpreadsheet,
   GraduationCap,
   LayoutDashboard,
+  ListChecks,
   MessageSquareText,
   Palette,
   Printer,
@@ -294,6 +295,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen, onCloseM
           <GuardedNavLink to="/admin/pengolahan/rekap" className={linkClass} onClick={onCloseMobile}>
             <FileSpreadsheet className="w-4 h-4 shrink-0" />
             <span>Rekap & Progres</span>
+          </GuardedNavLink>
+          <GuardedNavLink to="/admin/pengolahan/review-remidi" className={linkClass} onClick={onCloseMobile}>
+            <ListChecks className="w-4 h-4 shrink-0" />
+            <span>Review dan Remidi Nilai</span>
           </GuardedNavLink>
           <GuardedNavLink to="/admin/pengolahan/validasi" className={linkClass} onClick={onCloseMobile}>
             <ClipboardCheck className="w-4 h-4 shrink-0" />

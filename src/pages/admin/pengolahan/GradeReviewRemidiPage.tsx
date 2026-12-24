@@ -297,6 +297,7 @@ export const GradeReviewRemidiPage: React.FC = () => {
         hasRedScore,
         hasIncomplete,
         overallAverage,
+        rank: null as number | null,
         bySubject,
       };
     });
@@ -317,9 +318,31 @@ export const GradeReviewRemidiPage: React.FC = () => {
     hideAllUncollected,
   ]);
 
+  // Hitung peringkat (standard competition ranking 1, 2, 2, 4) berdasarkan overallAverage
+  const rankedStudentRows = useMemo(() => {
+    const scored = studentRows
+      .filter((r) => typeof r.overallAverage === 'number')
+      .sort((a, b) => (b.overallAverage ?? 0) - (a.overallAverage ?? 0));
+    const rankMap = new Map<string, number>();
+    let currentRank = 0;
+    let lastAvg: number | null = null;
+    for (let i = 0; i < scored.length; i++) {
+      const avg = scored[i].overallAverage!;
+      if (lastAvg === null || avg !== lastAvg) {
+        currentRank = i + 1;
+        lastAvg = avg;
+      }
+      rankMap.set(scored[i].student.id, currentRank);
+    }
+    return studentRows.map((r) => ({
+      ...r,
+      rank: rankMap.get(r.student.id) ?? null,
+    }));
+  }, [studentRows]);
+
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return studentRows.filter((row) => {
+    return rankedStudentRows.filter((row) => {
       if (q) {
         const match =
           row.student.full_name.toLowerCase().includes(q) ||
@@ -330,7 +353,7 @@ export const GradeReviewRemidiPage: React.FC = () => {
       if (quickFilter === 'INCOMPLETE') return row.hasIncomplete;
       return true;
     });
-  }, [studentRows, searchQuery, quickFilter]);
+  }, [rankedStudentRows, searchQuery, quickFilter]);
 
   const summaryStats = useMemo(() => {
     const remediCount = studentRows.filter((r) => r.hasRedScore).length;
@@ -462,7 +485,7 @@ export const GradeReviewRemidiPage: React.FC = () => {
   const handleExportExcel = () => {
     if (!currentClass || activeSubjects.length === 0) return;
 
-    const topHeaders: string[] = ['NO', 'NIS', 'NAMA SANTRI', 'JENIS KELAMIN'];
+    const topHeaders: string[] = ['NO', 'NIS', 'NAMA SANTRI', 'L/P'];
     const subHeaders: string[] = ['', '', '', ''];
     const merges: XLSX.Range[] = [
       { s: { r: 0, c: 0 }, e: { r: 1, c: 0 } },
@@ -489,16 +512,19 @@ export const GradeReviewRemidiPage: React.FC = () => {
       colOffset += colsPerSubject;
     }
 
-    topHeaders.push('RATA-RATA');
-    subHeaders.push('');
-    merges.push({ s: { r: 0, c: colOffset }, e: { r: 1, c: colOffset } });
+    topHeaders.push('RATA-RATA', 'RANK');
+    subHeaders.push('', '');
+    merges.push(
+      { s: { r: 0, c: colOffset }, e: { r: 1, c: colOffset } },
+      { s: { r: 0, c: colOffset + 1 }, e: { r: 1, c: colOffset + 1 } }
+    );
 
     const dataRows = filteredRows.map((row, idx) => {
       const cells: (string | number)[] = [
         idx + 1,
         row.student.nis,
         row.student.full_name,
-        row.student.gender === 'L' ? 'LAKI-LAKI' : 'PEREMPUAN',
+        row.student.gender,
       ];
       for (const sub of activeSubjects) {
         const cell = row.bySubject[sub.id];
@@ -509,6 +535,7 @@ export const GradeReviewRemidiPage: React.FC = () => {
         cells.push(typeof cell?.finalScore === 'number' ? cell.finalScore : '');
       }
       cells.push(typeof row.overallAverage === 'number' ? row.overallAverage : '');
+      cells.push(row.rank !== null ? row.rank : '');
       return cells;
     });
 
@@ -518,12 +545,13 @@ export const GradeReviewRemidiPage: React.FC = () => {
       { wch: 5 },
       { wch: 13 },
       { wch: 28 },
-      { wch: 13 },
+      { wch: 6 },
       ...activeSubjects.flatMap(() => [
         ...activeComponents.map(() => ({ wch: 7 })),
         { wch: 8 },
       ]),
       { wch: 11 },
+      { wch: 8 },
     ];
 
     const wb = XLSX.utils.book_new();
@@ -735,46 +763,52 @@ export const GradeReviewRemidiPage: React.FC = () => {
             Tidak ada santri yang sesuai dengan filter atau pencarian.
           </div>
         ) : (
-          <div className="overflow-auto max-h-[72vh]">
-            <table className="min-w-max w-full text-xs border-collapse">
-              <thead className="sticky top-0 z-20">
-                {/* Baris Header 1: Identitas + MATA PELAJARAN + RATA-RATA */}
+          <div className="overflow-auto max-h-[72vh] relative">
+            <table className="min-w-max w-full text-xs border-separate border-spacing-0">
+              <thead className="sticky top-0 z-30">
+                {/* Baris Header 1: Identitas + MATA PELAJARAN + RATA-RATA + RANK */}
                 <tr className="bg-amber-300 text-slate-900 font-extrabold uppercase tracking-wide">
                   <th
                     rowSpan={3}
-                    className="sticky left-0 z-30 bg-amber-300 border border-slate-300 px-2.5 py-2 text-center w-10"
+                    className="md:sticky md:left-0 md:z-40 bg-amber-300 border-b border-r border-slate-300 px-2 py-2 text-center w-[44px] min-w-[44px]"
                   >
                     NO
                   </th>
                   <th
                     rowSpan={3}
-                    className="sticky left-10 z-30 bg-amber-300 border border-slate-300 px-2.5 py-2 text-center w-24"
+                    className="md:sticky md:left-[44px] md:z-40 bg-amber-300 border-b border-r border-slate-300 px-2 py-2 text-center w-[96px] min-w-[96px]"
                   >
                     NIS
                   </th>
                   <th
                     rowSpan={3}
-                    className="sticky left-[136px] z-30 bg-amber-300 border border-slate-300 px-3 py-2 text-left min-w-[200px]"
+                    className="sticky left-0 md:left-[140px] z-40 bg-amber-300 border-b border-r border-slate-300 px-3 py-2 text-left min-w-[150px] sm:min-w-[200px] shadow-[2px_0_6px_-2px_rgba(0,0,0,0.15)]"
                   >
                     NAMA SANTRI
                   </th>
                   <th
                     rowSpan={3}
-                    className="border border-slate-300 px-2.5 py-2 text-center whitespace-nowrap"
+                    className="border-b border-r border-slate-300 px-2.5 py-2 text-center whitespace-nowrap bg-amber-300"
                   >
-                    L / P
+                    L/P
                   </th>
                   <th
                     colSpan={activeSubjects.length * (activeComponents.length + 1)}
-                    className="border border-slate-300 px-3 py-1.5 text-center tracking-[0.25em] bg-amber-200"
+                    className="border-b border-r border-slate-300 px-3 py-1.5 text-center tracking-[0.25em] bg-amber-200"
                   >
                     MATA PELAJARAN
                   </th>
                   <th
                     rowSpan={3}
-                    className="border border-slate-300 px-3 py-2 text-center bg-emerald-800 text-white whitespace-nowrap"
+                    className="border-b border-r border-emerald-900 px-3 py-2 text-center bg-emerald-800 text-white whitespace-nowrap"
                   >
                     RATA-RATA
+                  </th>
+                  <th
+                    rowSpan={3}
+                    className="border-b border-emerald-950 px-3 py-2 text-center bg-emerald-900 text-amber-200 whitespace-nowrap"
+                  >
+                    RANK
                   </th>
                 </tr>
 
@@ -784,7 +818,7 @@ export const GradeReviewRemidiPage: React.FC = () => {
                     <th
                       key={sub.id}
                       colSpan={activeComponents.length + 1}
-                      className={`border border-slate-300 px-2 py-1.5 text-center whitespace-nowrap ${
+                      className={`border-b border-r border-slate-300 px-2 py-1.5 text-center whitespace-nowrap ${
                         sIdx % 2 === 0
                           ? 'bg-emerald-50 text-whi-dark'
                           : 'bg-slate-100 text-slate-800'
@@ -813,8 +847,8 @@ export const GradeReviewRemidiPage: React.FC = () => {
                       {activeComponents.map((comp) => (
                         <th
                           key={`${sub.id}-${comp.code}`}
-                          className={`border border-slate-300 px-1.5 py-1 text-center text-[10px] font-bold whitespace-nowrap ${
-                            sIdx % 2 === 0 ? 'bg-emerald-50/70 text-slate-700' : 'bg-slate-50 text-slate-700'
+                          className={`border-b border-r border-slate-300 px-1.5 py-1 text-center text-[10px] font-bold whitespace-nowrap ${
+                            sIdx % 2 === 0 ? 'bg-emerald-50 text-slate-700' : 'bg-slate-50 text-slate-700'
                           }`}
                           title={comp.label}
                         >
@@ -822,10 +856,10 @@ export const GradeReviewRemidiPage: React.FC = () => {
                         </th>
                       ))}
                       <th
-                        className={`border border-slate-300 px-2 py-1 text-center text-[10px] font-extrabold whitespace-nowrap ${
+                        className={`border-b border-r border-slate-300 px-2 py-1 text-center text-[10px] font-extrabold whitespace-nowrap ${
                           sIdx % 2 === 0
                             ? 'bg-emerald-100 text-whi-dark'
-                            : 'bg-slate-200/80 text-slate-900'
+                            : 'bg-slate-200 text-slate-900'
                         }`}
                       >
                         RATA
@@ -835,41 +869,51 @@ export const GradeReviewRemidiPage: React.FC = () => {
                 </tr>
               </thead>
 
-              <tbody onKeyDown={handleGridKeyDown} className="divide-y divide-slate-200">
+              <tbody onKeyDown={handleGridKeyDown}>
                 {filteredRows.map((row, rowIdx) => {
                   const st = row.student;
+                  const stickyRowBg =
+                    rowIdx % 2 === 0
+                      ? 'bg-white group-hover:bg-emerald-50'
+                      : 'bg-slate-50 group-hover:bg-emerald-50';
                   return (
                     <tr
                       key={st.id}
-                      className={`group ${
-                        rowIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'
-                      } hover:bg-emerald-50/50 transition-colors`}
+                      className={`group transition-colors ${
+                        rowIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50'
+                      } hover:bg-emerald-50`}
                     >
-                      <td className="sticky left-0 z-10 bg-inherit border border-slate-200 px-2 py-1.5 text-center font-semibold text-slate-500 whitespace-nowrap">
+                      <td
+                        className={`md:sticky md:left-0 md:z-10 ${stickyRowBg} border-b border-r border-slate-200 px-2 py-1.5 text-center font-semibold text-slate-500 whitespace-nowrap w-[44px] min-w-[44px]`}
+                      >
                         {rowIdx + 1}
                       </td>
-                      <td className="sticky left-10 z-10 bg-inherit border border-slate-200 px-2 py-1.5 font-mono text-slate-600 text-center whitespace-nowrap">
+                      <td
+                        className={`md:sticky md:left-[44px] md:z-10 ${stickyRowBg} border-b border-r border-slate-200 px-2 py-1.5 font-mono text-slate-600 text-center whitespace-nowrap w-[96px] min-w-[96px]`}
+                      >
                         {st.nis}
                       </td>
-                      <td className="sticky left-[136px] z-10 bg-inherit border border-slate-200 px-3 py-1.5 font-semibold text-slate-900 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          <span>{st.full_name}</span>
+                      <td
+                        className={`sticky left-0 md:left-[140px] z-20 ${stickyRowBg} border-b border-r border-slate-200 px-2.5 sm:px-3 py-1.5 font-semibold text-slate-900 min-w-[150px] sm:min-w-[200px] shadow-[2px_0_6px_-2px_rgba(0,0,0,0.12)]`}
+                      >
+                        <div className="flex items-center gap-1.5 whitespace-nowrap">
+                          <span className="truncate max-w-[135px] sm:max-w-none">{st.full_name}</span>
                           {row.isResidu && (
-                            <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold">
+                            <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold shrink-0">
                               RESIDU
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="border border-slate-200 px-2 py-1.5 text-center whitespace-nowrap">
+                      <td className="border-b border-r border-slate-200 px-2 py-1.5 text-center whitespace-nowrap">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
+                          className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
                             st.gender === 'L'
                               ? 'bg-sky-50 text-sky-700'
                               : 'bg-pink-50 text-pink-700'
                           }`}
                         >
-                          {st.gender === 'L' ? 'LAKI-LAKI' : 'PEREMPUAN'}
+                          {st.gender}
                         </span>
                       </td>
 
@@ -890,14 +934,14 @@ export const GradeReviewRemidiPage: React.FC = () => {
                               return (
                                 <td
                                   key={`${st.id}-${sub.id}-${comp.code}`}
-                                  className={`border border-slate-200 p-0.5 text-center ${
+                                  className={`border-b border-r border-slate-200 p-0.5 text-center ${
                                     cell?.isDirty
                                       ? 'bg-amber-50'
                                       : isRed
-                                        ? 'bg-rose-50/50'
+                                        ? 'bg-rose-50'
                                         : sIdx % 2 === 0
-                                          ? 'bg-white/70'
-                                          : 'bg-slate-50/30'
+                                          ? 'bg-white'
+                                          : 'bg-slate-50'
                                   }`}
                                 >
                                   <input
@@ -924,12 +968,12 @@ export const GradeReviewRemidiPage: React.FC = () => {
                               );
                             })}
                             <td
-                              className={`border border-slate-200 px-2 py-1.5 text-center font-extrabold whitespace-nowrap ${
+                              className={`border-b border-r border-slate-200 px-2 py-1.5 text-center font-extrabold whitespace-nowrap ${
                                 finalRed
-                                  ? 'text-rose-600 bg-rose-50/60'
+                                  ? 'text-rose-600 bg-rose-50'
                                   : sIdx % 2 === 0
-                                    ? 'text-whi-dark bg-emerald-50/50'
-                                    : 'text-slate-900 bg-slate-100/70'
+                                    ? 'text-whi-dark bg-emerald-50'
+                                    : 'text-slate-900 bg-slate-100'
                               }`}
                             >
                               {finalVal !== null ? finalVal : '—'}
@@ -939,7 +983,7 @@ export const GradeReviewRemidiPage: React.FC = () => {
                       })}
 
                       <td
-                        className={`border border-slate-200 px-3 py-1.5 text-center font-extrabold whitespace-nowrap ${
+                        className={`border-b border-r border-slate-200 px-3 py-1.5 text-center font-extrabold whitespace-nowrap ${
                           redThreshold !== null &&
                           row.overallAverage !== null &&
                           row.overallAverage < redThreshold
@@ -949,17 +993,20 @@ export const GradeReviewRemidiPage: React.FC = () => {
                       >
                         {row.overallAverage !== null ? row.overallAverage : '—'}
                       </td>
+                      <td className="border-b border-slate-200 px-3 py-1.5 text-center font-extrabold whitespace-nowrap bg-amber-50/70 text-whi-dark">
+                        {row.rank !== null ? `#${row.rank}` : '—'}
+                      </td>
                     </tr>
                   );
                 })}
               </tbody>
 
               {/* Footer Rata-rata Kelas per Kolom */}
-              <tfoot className="sticky bottom-0 z-20 bg-emerald-900 text-white font-bold text-xs">
+              <tfoot className="sticky bottom-0 z-30 bg-emerald-900 text-white font-bold text-xs">
                 <tr>
                   <td
                     colSpan={4}
-                    className="sticky left-0 z-30 bg-emerald-900 border border-emerald-800 px-3 py-2 text-right uppercase tracking-wider"
+                    className="md:sticky md:left-0 md:z-40 bg-emerald-900 border-t border-r border-emerald-800 px-3 py-2 text-right uppercase tracking-wider whitespace-nowrap"
                   >
                     Rata-Rata Kelas
                   </td>
@@ -970,13 +1017,13 @@ export const GradeReviewRemidiPage: React.FC = () => {
                         return (
                           <td
                             key={`foot-${sub.id}-${comp.code}`}
-                            className="border border-emerald-800 px-1.5 py-2 text-center text-emerald-100"
+                            className="border-t border-r border-emerald-800 px-1.5 py-2 text-center text-emerald-100"
                           >
                             {avg !== null && avg !== undefined ? avg : '—'}
                           </td>
                         );
                       })}
-                      <td className="border border-emerald-800 px-2 py-2 text-center bg-emerald-800 text-amber-200">
+                      <td className="border-t border-r border-emerald-800 px-2 py-2 text-center bg-emerald-800 text-amber-200">
                         {columnAverages.subjAvg[sub.id] !== null &&
                         columnAverages.subjAvg[sub.id] !== undefined
                           ? columnAverages.subjAvg[sub.id]
@@ -984,8 +1031,11 @@ export const GradeReviewRemidiPage: React.FC = () => {
                       </td>
                     </React.Fragment>
                   ))}
-                  <td className="border border-emerald-800 px-3 py-2 text-center bg-emerald-950 text-amber-300">
+                  <td className="border-t border-r border-emerald-800 px-3 py-2 text-center bg-emerald-950 text-amber-300">
                     {columnAverages.overall !== null ? columnAverages.overall : '—'}
+                  </td>
+                  <td className="border-t border-emerald-800 px-3 py-2 text-center bg-emerald-950 text-emerald-200">
+                    —
                   </td>
                 </tr>
               </tfoot>

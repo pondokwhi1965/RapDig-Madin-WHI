@@ -426,7 +426,13 @@ export const GradeReviewRemidiPage: React.FC = () => {
         if (lockedSubjectIds.has(subjectId)) continue;
 
         const existing = gradeByPair.get(pairKey);
-        const scores = draftScores[pairKey] ?? {};
+        const scores = {
+          ...(existing?.component_scores ?? {}),
+          ...(draftScores[pairKey] ?? {}),
+        };
+        if ('KATABAH' in scores && 'KITABAH' in scores) {
+          delete scores['KITABAH'];
+        }
         const hiddenMap = getEffectiveHiddenMap(studentId, existing);
         const hasAny = hasFilledSubjectGrade({ component_scores: scores, final_score: null });
         const finalScore = hasAny
@@ -461,7 +467,6 @@ export const GradeReviewRemidiPage: React.FC = () => {
       await dataRepository.batchUpsert('subject_grades', payloads, (ex, inc) =>
         Boolean(
           ex.period_id === inc.period_id &&
-            ex.class_id === inc.class_id &&
             ex.student_id === inc.student_id &&
             ex.subject_id === inc.subject_id
         )

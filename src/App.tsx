@@ -299,7 +299,14 @@ export const App: React.FC = () => {
 
                 {/* Pengolahan & Rilis */}
                 <Route path="pengolahan/persetujuan" element={<ApprovalRequestsPage />} />
-                <Route path="pengolahan/review-remidi" element={<GradeReviewRemidiPage />} />
+                <Route
+                  path="pengolahan/review-remidi"
+                  element={
+                    <RequireUnitApprover>
+                      <GradeReviewRemidiPage />
+                    </RequireUnitApprover>
+                  }
+                />
                 <Route path="pengolahan/rekap" element={<GradeRecapPage />} />
                 <Route path="pengolahan/validasi" element={<ReportValidationPage />} />
                 <Route path="rilis-cetak" element={<ReleasePrintWaPage />} />

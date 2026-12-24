@@ -25,7 +25,7 @@ type LogTab = 'admin' | 'public';
 
 export const ActivityLogPage: React.FC = () => {
   const { role } = useAuth();
-  const { activityLogs, users, refresh } = useAppData();
+  const { activityLogs, users, refreshEntities } = useAppData();
   const isSuperAdmin = role === 'SUPER_ADMIN';
 
   const [activeTab, setActiveTab] = useState<LogTab>('admin');
@@ -83,10 +83,11 @@ export const ActivityLogPage: React.FC = () => {
     return Array.from(map.entries()).map(([id, label]) => ({ id, label }));
   }, [users, adminLogs]);
 
+  const tabLogs = activeTab === 'public' ? publicLogs : adminLogs;
+
   const filteredLogs = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const base = activeTab === 'public' ? publicLogs : adminLogs;
-    return base.filter((l) => {
+    return tabLogs.filter((l) => {
       if (activeTab === 'admin') {
         if (selectedUserFilter !== 'ALL') {
           if (selectedUserFilter === 'SYSTEM_ANON') {
@@ -158,7 +159,7 @@ export const ActivityLogPage: React.FC = () => {
 
   const handleConfirmBulkDelete = async () => {
     if (!isSuperAdmin || !confirmMode) return;
-    const targets = selectedLogs;
+    const targets = confirmMode === 'all' ? tabLogs : selectedLogs;
     if (targets.length === 0) {
       setConfirmMode(null);
       return;
@@ -190,7 +191,7 @@ export const ActivityLogPage: React.FC = () => {
         setDeleteProgress((p) => ({ ...p, current: done }));
       }
       setSelectedIds(new Set());
-      await refresh();
+      await refreshEntities(['activity_logs']);
     } finally {
       setDeleting(false);
       setDeleteProgress({ open: false, current: 0, total: 0, label: '', cancelling: false });
@@ -282,6 +283,18 @@ export const ActivityLogPage: React.FC = () => {
             >
               <Trash2 className="w-4 h-4" />
               <span>Hapus Terpilih ({selectedLogs.length})</span>
+            </button>
+          )}
+          {isSuperAdmin && tabLogs.length > 0 && (
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setConfirmMode('all')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold disabled:opacity-50"
+              title={`Reset seluruh riwayat log pada tab ${activeTab === 'admin' ? 'Aktivitas Admin' : 'Cek Publik'}`}
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Reset Log ({tabLogs.length})</span>
             </button>
           )}
         </div>
@@ -631,14 +644,32 @@ export const ActivityLogPage: React.FC = () => {
       <EcoModal
         open={Boolean(confirmMode)}
         onClose={() => setConfirmMode(null)}
-        title="Hapus Log Terpilih"
-        subtitle={`${selectedLogs.length} catatan log terpilih akan dihapus`}
+        title={confirmMode === 'all' ? 'Reset Riwayat Log Aktivitas' : 'Hapus Log Terpilih'}
+        subtitle={
+          confirmMode === 'all'
+            ? `${tabLogs.length} catatan log pada tab ${
+                activeTab === 'admin' ? 'Aktivitas Admin' : 'Cek Publik'
+              } akan dihapus`
+            : `${selectedLogs.length} catatan log terpilih akan dihapus`
+        }
         icon={<Trash2 className="w-5 h-5 text-[#a6f94b] shrink-0" />}
         maxWidthClass="max-w-md"
       >
         <div className="space-y-4">
           <p className="text-sm text-slate-700 leading-relaxed">
-            Apakah Anda yakin ingin menghapus <strong>{selectedLogs.length}</strong> catatan log aktivitas terpilih? Tindakan ini tidak dapat dibatalkan.
+            {confirmMode === 'all' ? (
+              <>
+                Apakah Anda yakin ingin mereset/menghapus seluruh{' '}
+                <strong>{tabLogs.length}</strong> catatan log pada tab{' '}
+                <strong>{activeTab === 'admin' ? 'Aktivitas Admin' : 'Cek Publik'}</strong>?
+                Tindakan ini tidak dapat dibatalkan.
+              </>
+            ) : (
+              <>
+                Apakah Anda yakin ingin menghapus <strong>{selectedLogs.length}</strong> catatan log
+                aktivitas terpilih? Tindakan ini tidak dapat dibatalkan.
+              </>
+            )}
           </p>
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
             <button
@@ -654,7 +685,11 @@ export const ActivityLogPage: React.FC = () => {
               onClick={handleConfirmBulkDelete}
               className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-60"
             >
-              {deleting ? 'Menghapus...' : 'Ya, Hapus Sekaligus'}
+              {deleting
+                ? 'Menghapus...'
+                : confirmMode === 'all'
+                  ? 'Ya, Reset Semua'
+                  : 'Ya, Hapus Sekaligus'}
             </button>
           </div>
         </div>

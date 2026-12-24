@@ -52,6 +52,7 @@ interface AppDataContextValue {
   secretariatLogoDataUrl: string | null;
   refresh: () => Promise<void>;
   refreshEntities: (entities: EntityName[]) => Promise<void>;
+  mergeSubjectGrades: (items: Array<Partial<SubjectGrade> & { period_id: string; student_id: string; subject_id: string }>) => void;
 }
 
 const AppDataContext = createContext<AppDataContextValue | undefined>(undefined);
@@ -350,6 +351,47 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
   }, [refresh]);
 
+  const mergeSubjectGrades = useCallback(
+    (
+      items: Array<
+        Partial<SubjectGrade> & { period_id: string; student_id: string; subject_id: string }
+      >
+    ) => {
+      if (items.length === 0) return;
+      const nowIso = new Date().toISOString();
+      setSubjectGrades((prev) => {
+        const next = [...prev];
+        for (const inc of items) {
+          const idx = next.findIndex(
+            (ex) =>
+              (inc.id && ex.id === inc.id) ||
+              (ex.period_id === inc.period_id &&
+                ex.student_id === inc.student_id &&
+                ex.subject_id === inc.subject_id)
+          );
+          if (idx >= 0) {
+            next[idx] = { ...next[idx], ...inc, updated_at: nowIso };
+          } else {
+            next.push({
+              id: inc.id ?? `${inc.period_id}_${inc.student_id}_${inc.subject_id}`,
+              class_id: inc.class_id ?? '',
+              component_scores: inc.component_scores ?? {},
+              final_score: inc.final_score ?? null,
+              predicate: inc.predicate ?? null,
+              description: inc.description ?? null,
+              updated_by: inc.updated_by ?? null,
+              created_at: nowIso,
+              updated_at: nowIso,
+              ...inc,
+            } as SubjectGrade);
+          }
+        }
+        return next;
+      });
+    },
+    []
+  );
+
   const activePeriod = periods.find((p) => p.is_active) ?? periods[0] ?? null;
   const examSettings =
     allExamSettings.find((e) => e.period_id === activePeriod?.id) ?? allExamSettings[0] ?? null;
@@ -385,6 +427,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         secretariatLogoDataUrl,
         refresh: () => refresh(false),
         refreshEntities,
+        mergeSubjectGrades,
       }}
     >
       {children}

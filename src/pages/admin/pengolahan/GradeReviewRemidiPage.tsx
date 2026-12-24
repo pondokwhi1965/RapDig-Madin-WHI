@@ -10,7 +10,9 @@ import {
   RotateCcw,
   Save,
   Search,
+  Settings,
 } from 'lucide-react';
+import { EcoModal } from '../../../components/shared/EcoModal';
 import { DEFAULT_EXAM_COMPONENTS, DEFAULT_PREDICATE_RULES } from '../../../constants';
 import { useAuth } from '../../../context/AuthContext';
 import { useAppData } from '../../../context/AppDataContext';
@@ -23,6 +25,83 @@ import {
 } from '../../../utils/gradeCalculator';
 
 type QuickFilter = 'ALL' | 'REMEDI' | 'INCOMPLETE';
+type RankColorKey = 'blue' | 'green' | 'yellow' | 'purple' | 'pink' | 'none';
+
+interface ReviewRemidiPrefs {
+  enableRankColors: boolean;
+  rank1Color: RankColorKey;
+  rank2Color: RankColorKey;
+  rank3Color: RankColorKey;
+  freezeGenderCol: boolean;
+}
+
+const DEFAULT_REVIEW_REMIDI_PREFS: ReviewRemidiPrefs = {
+  enableRankColors: true,
+  rank1Color: 'blue',
+  rank2Color: 'green',
+  rank3Color: 'yellow',
+  freezeGenderCol: true,
+};
+
+const PREFS_STORAGE_KEY = 'rapdig_review_remidi_prefs';
+
+const RANK_COLOR_PRESETS: Record<
+  RankColorKey,
+  { label: string; rowBg: string; hoverBg: string; badge: string; previewDot: string }
+> = {
+  blue: {
+    label: 'Biru',
+    rowBg: 'bg-sky-100',
+    hoverBg: 'group-hover:bg-sky-200',
+    badge: 'bg-sky-600 text-white',
+    previewDot: 'bg-sky-400',
+  },
+  green: {
+    label: 'Hijau',
+    rowBg: 'bg-emerald-100',
+    hoverBg: 'group-hover:bg-emerald-200',
+    badge: 'bg-emerald-600 text-white',
+    previewDot: 'bg-emerald-400',
+  },
+  yellow: {
+    label: 'Kuning',
+    rowBg: 'bg-amber-100',
+    hoverBg: 'group-hover:bg-amber-200',
+    badge: 'bg-amber-500 text-slate-950',
+    previewDot: 'bg-amber-400',
+  },
+  purple: {
+    label: 'Ungu',
+    rowBg: 'bg-purple-100',
+    hoverBg: 'group-hover:bg-purple-200',
+    badge: 'bg-purple-600 text-white',
+    previewDot: 'bg-purple-400',
+  },
+  pink: {
+    label: 'Merah Muda',
+    rowBg: 'bg-rose-100',
+    hoverBg: 'group-hover:bg-rose-200',
+    badge: 'bg-rose-600 text-white',
+    previewDot: 'bg-rose-400',
+  },
+  none: {
+    label: 'Tanpa Warna',
+    rowBg: '',
+    hoverBg: '',
+    badge: 'bg-slate-200 text-slate-800',
+    previewDot: 'bg-slate-200',
+  },
+};
+
+function loadReviewRemidiPrefs(): ReviewRemidiPrefs {
+  try {
+    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+    if (!raw) return DEFAULT_REVIEW_REMIDI_PREFS;
+    return { ...DEFAULT_REVIEW_REMIDI_PREFS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_REVIEW_REMIDI_PREFS;
+  }
+}
 
 function shortCompLabel(code: string, label: string): string {
   const clean = (label || code).trim().toUpperCase();
@@ -43,8 +122,23 @@ export const GradeReviewRemidiPage: React.FC = () => {
     reportRecords,
     examSettings,
     gradeLocks,
-    refreshEntities,
+    mergeSubjectGrades,
   } = useAppData();
+
+  const [prefs, setPrefs] = useState<ReviewRemidiPrefs>(loadReviewRemidiPrefs);
+  const [showPrefsModal, setShowPrefsModal] = useState(false);
+
+  const updatePrefs = (patch: Partial<ReviewRemidiPrefs>) => {
+    setPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+  };
 
   const visibleClasses = useMemo(
     () => classes.filter((c) => c.is_active && canAccessClass(c.id)),
@@ -417,7 +511,9 @@ export const GradeReviewRemidiPage: React.FC = () => {
     setError(null);
     setSuccessMsg(null);
     try {
-      const payloads: Array<Partial<SubjectGrade> & { id?: string }> = [];
+      const payloads: Array<
+        Partial<SubjectGrade> & { period_id: string; student_id: string; subject_id: string }
+      > = [];
 
       for (const pairKey of dirtyKeys) {
         const [studentId, subjectId] = pairKey.split('::');
@@ -472,14 +568,18 @@ export const GradeReviewRemidiPage: React.FC = () => {
         )
       );
 
-      await dataRepository.logActivity(
-        'REMIDI_GRADES',
-        `Review & Remidi Nilai kelas ${currentClass?.name ?? ''} (${payloads.length} entri nilai diperbarui).`
-      );
-
-      await refreshEntities(['subject_grades']);
+      // Langsung sinkronkan ke memori aplikasi agar tampilan & Input Nilai langsung berubah tanpa menunggu reload
+      mergeSubjectGrades(payloads);
       setDirtyKeys(new Set());
       setSuccessMsg(`Berhasil menyimpan ${payloads.length} perubahan nilai remidi/review.`);
+
+      // Catat log aktivitas di latar belakang agar tidak memperlambat UI
+      void dataRepository
+        .logActivity(
+          'REMIDI_GRADES',
+          `Review & Remidi Nilai kelas ${currentClass?.name ?? ''} (${payloads.length} entri nilai diperbarui).`
+        )
+        .catch(() => {});
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan perubahan nilai.');
     } finally {
@@ -615,6 +715,16 @@ export const GradeReviewRemidiPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowPrefsModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors"
+              title="Pengaturan Tampilan Peringkat & Kolom Beku"
+            >
+              <Settings className="w-4 h-4 text-slate-600" />
+              <span>Setting</span>
+            </button>
+
             <button
               type="button"
               onClick={handleExportExcel}
@@ -787,13 +897,21 @@ export const GradeReviewRemidiPage: React.FC = () => {
                   </th>
                   <th
                     rowSpan={3}
-                    className="sticky left-0 md:left-[140px] z-40 bg-amber-300 border-b border-r border-slate-300 px-3 py-2 text-left min-w-[150px] sm:min-w-[200px] shadow-[2px_0_6px_-2px_rgba(0,0,0,0.15)]"
+                    className={`sticky left-0 md:left-[140px] z-40 bg-amber-300 border-b border-r border-slate-300 px-3 py-2 text-left min-w-[150px] md:w-[200px] md:min-w-[200px] ${
+                      prefs.freezeGenderCol
+                        ? 'shadow-[2px_0_6px_-2px_rgba(0,0,0,0.15)] md:shadow-none'
+                        : 'shadow-[2px_0_6px_-2px_rgba(0,0,0,0.15)]'
+                    }`}
                   >
                     NAMA SANTRI
                   </th>
                   <th
                     rowSpan={3}
-                    className="border-b border-r border-slate-300 px-2.5 py-2 text-center whitespace-nowrap bg-amber-300"
+                    className={`border-b border-r border-slate-300 px-2 py-2 text-center whitespace-nowrap bg-amber-300 w-[46px] min-w-[46px] ${
+                      prefs.freezeGenderCol
+                        ? 'md:sticky md:left-[340px] md:z-40 md:shadow-[2px_0_6px_-2px_rgba(0,0,0,0.15)]'
+                        : ''
+                    }`}
                   >
                     L/P
                   </th>
@@ -877,32 +995,48 @@ export const GradeReviewRemidiPage: React.FC = () => {
               <tbody onKeyDown={handleGridKeyDown}>
                 {filteredRows.map((row, rowIdx) => {
                   const st = row.student;
-                  const stickyRowBg =
-                    rowIdx % 2 === 0
-                      ? 'bg-white group-hover:bg-emerald-50'
-                      : 'bg-slate-50 group-hover:bg-emerald-50';
+                  const rankPreset =
+                    prefs.enableRankColors && row.rank === 1
+                      ? RANK_COLOR_PRESETS[prefs.rank1Color]
+                      : prefs.enableRankColors && row.rank === 2
+                        ? RANK_COLOR_PRESETS[prefs.rank2Color]
+                        : prefs.enableRankColors && row.rank === 3
+                          ? RANK_COLOR_PRESETS[prefs.rank3Color]
+                          : null;
+                  const hasRankColor = Boolean(rankPreset && rankPreset.rowBg);
+                  const baseRowBg = hasRankColor
+                    ? rankPreset!.rowBg
+                    : rowIdx % 2 === 0
+                      ? 'bg-white'
+                      : 'bg-slate-50';
+                  const hoverRowBg = hasRankColor ? rankPreset!.hoverBg : 'group-hover:bg-emerald-50';
+                  const stickyRowBg = `${baseRowBg} ${hoverRowBg}`;
                   return (
                     <tr
                       key={st.id}
-                      className={`group transition-colors ${
-                        rowIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50'
-                      } hover:bg-emerald-50`}
+                      className={`group transition-colors ${baseRowBg} ${
+                        hasRankColor ? '' : 'hover:bg-emerald-50'
+                      }`}
                     >
                       <td
-                        className={`md:sticky md:left-0 md:z-10 ${stickyRowBg} border-b border-r border-slate-200 px-2 py-1.5 text-center font-semibold text-slate-500 whitespace-nowrap w-[44px] min-w-[44px]`}
+                        className={`md:sticky md:left-0 md:z-10 ${stickyRowBg} border-b border-r border-slate-200 px-2 py-1.5 text-center font-semibold text-slate-600 whitespace-nowrap w-[44px] min-w-[44px]`}
                       >
                         {rowIdx + 1}
                       </td>
                       <td
-                        className={`md:sticky md:left-[44px] md:z-10 ${stickyRowBg} border-b border-r border-slate-200 px-2 py-1.5 font-mono text-slate-600 text-center whitespace-nowrap w-[96px] min-w-[96px]`}
+                        className={`md:sticky md:left-[44px] md:z-10 ${stickyRowBg} border-b border-r border-slate-200 px-2 py-1.5 font-mono text-slate-700 text-center whitespace-nowrap w-[96px] min-w-[96px]`}
                       >
                         {st.nis}
                       </td>
                       <td
-                        className={`sticky left-0 md:left-[140px] z-20 ${stickyRowBg} border-b border-r border-slate-200 px-2.5 sm:px-3 py-1.5 font-semibold text-slate-900 min-w-[150px] sm:min-w-[200px] shadow-[2px_0_6px_-2px_rgba(0,0,0,0.12)]`}
+                        className={`sticky left-0 md:left-[140px] z-20 ${stickyRowBg} border-b border-r border-slate-200 px-2.5 sm:px-3 py-1.5 font-semibold text-slate-900 min-w-[150px] md:w-[200px] md:min-w-[200px] ${
+                          prefs.freezeGenderCol
+                            ? 'shadow-[2px_0_6px_-2px_rgba(0,0,0,0.12)] md:shadow-none'
+                            : 'shadow-[2px_0_6px_-2px_rgba(0,0,0,0.12)]'
+                        }`}
                       >
                         <div className="flex items-center gap-1.5 whitespace-nowrap">
-                          <span className="truncate max-w-[135px] sm:max-w-none">{st.full_name}</span>
+                          <span className="truncate max-w-[135px] sm:max-w-[178px]">{st.full_name}</span>
                           {row.isResidu && (
                             <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold shrink-0">
                               RESIDU
@@ -910,12 +1044,18 @@ export const GradeReviewRemidiPage: React.FC = () => {
                           )}
                         </div>
                       </td>
-                      <td className="border-b border-r border-slate-200 px-2 py-1.5 text-center whitespace-nowrap">
+                      <td
+                        className={`${
+                          prefs.freezeGenderCol
+                            ? `md:sticky md:left-[340px] md:z-20 ${stickyRowBg} md:shadow-[2px_0_6px_-2px_rgba(0,0,0,0.12)]`
+                            : stickyRowBg
+                        } border-b border-r border-slate-200 px-2 py-1.5 text-center whitespace-nowrap w-[46px] min-w-[46px]`}
+                      >
                         <span
                           className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
                             st.gender === 'L'
-                              ? 'bg-sky-50 text-sky-700'
-                              : 'bg-pink-50 text-pink-700'
+                              ? 'bg-sky-50 text-sky-700 border border-sky-200/70'
+                              : 'bg-pink-50 text-pink-700 border border-pink-200/70'
                           }`}
                         >
                           {st.gender}
@@ -941,12 +1081,14 @@ export const GradeReviewRemidiPage: React.FC = () => {
                                   key={`${st.id}-${sub.id}-${comp.code}`}
                                   className={`border-b border-r border-slate-200 p-0.5 text-center ${
                                     cell?.isDirty
-                                      ? 'bg-amber-50'
-                                      : isRed
-                                        ? 'bg-rose-50'
-                                        : sIdx % 2 === 0
-                                          ? 'bg-white'
-                                          : 'bg-slate-50'
+                                      ? 'bg-amber-200/80'
+                                      : hasRankColor
+                                        ? baseRowBg
+                                        : isRed
+                                          ? 'bg-rose-50'
+                                          : sIdx % 2 === 0
+                                            ? 'bg-white'
+                                            : 'bg-slate-50'
                                   }`}
                                 >
                                   <input
@@ -966,7 +1108,7 @@ export const GradeReviewRemidiPage: React.FC = () => {
                                     className={`no-spinner w-12 text-center rounded px-1 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-whi-primary disabled:opacity-60 disabled:cursor-not-allowed ${
                                       isRed
                                         ? 'text-rose-600 font-extrabold bg-transparent'
-                                        : 'text-slate-800 font-medium bg-transparent'
+                                        : 'text-slate-900 font-medium bg-transparent'
                                     }`}
                                   />
                                 </td>
@@ -974,11 +1116,13 @@ export const GradeReviewRemidiPage: React.FC = () => {
                             })}
                             <td
                               className={`border-b border-r border-slate-200 px-2 py-1.5 text-center font-extrabold whitespace-nowrap ${
-                                finalRed
-                                  ? 'text-rose-600 bg-rose-50'
-                                  : sIdx % 2 === 0
-                                    ? 'text-whi-dark bg-emerald-50'
-                                    : 'text-slate-900 bg-slate-100'
+                                hasRankColor
+                                  ? `${baseRowBg} ${finalRed ? 'text-rose-700' : 'text-slate-900'}`
+                                  : finalRed
+                                    ? 'text-rose-600 bg-rose-50'
+                                    : sIdx % 2 === 0
+                                      ? 'text-whi-dark bg-emerald-50'
+                                      : 'text-slate-900 bg-slate-100'
                               }`}
                             >
                               {finalVal !== null ? finalVal : '—'}
@@ -989,17 +1133,41 @@ export const GradeReviewRemidiPage: React.FC = () => {
 
                       <td
                         className={`border-b border-r border-slate-200 px-3 py-1.5 text-center font-extrabold whitespace-nowrap ${
-                          redThreshold !== null &&
-                          row.overallAverage !== null &&
-                          row.overallAverage < redThreshold
-                            ? 'text-rose-600 bg-rose-50'
-                            : 'text-emerald-900 bg-emerald-50'
+                          hasRankColor
+                            ? `${baseRowBg} ${
+                                redThreshold !== null &&
+                                row.overallAverage !== null &&
+                                row.overallAverage < redThreshold
+                                  ? 'text-rose-700'
+                                  : 'text-slate-900'
+                              }`
+                            : redThreshold !== null &&
+                                row.overallAverage !== null &&
+                                row.overallAverage < redThreshold
+                              ? 'text-rose-600 bg-rose-50'
+                              : 'text-emerald-900 bg-emerald-50'
                         }`}
                       >
                         {row.overallAverage !== null ? row.overallAverage : '—'}
                       </td>
-                      <td className="border-b border-slate-200 px-3 py-1.5 text-center font-extrabold whitespace-nowrap bg-amber-50/70 text-whi-dark">
-                        {row.rank !== null ? `#${row.rank}` : '—'}
+                      <td
+                        className={`border-b border-slate-200 px-3 py-1.5 text-center font-extrabold whitespace-nowrap ${
+                          hasRankColor ? baseRowBg : 'bg-amber-50/70'
+                        }`}
+                      >
+                        {row.rank !== null ? (
+                          hasRankColor ? (
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-extrabold ${rankPreset!.badge}`}
+                            >
+                              #{row.rank}
+                            </span>
+                          ) : (
+                            <span className="text-whi-dark">#{row.rank}</span>
+                          )
+                        ) : (
+                          '—'
+                        )}
                       </td>
                     </tr>
                   );
@@ -1048,6 +1216,105 @@ export const GradeReviewRemidiPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Modal Setting Tampilan Review & Remidi */}
+      <EcoModal
+        open={showPrefsModal}
+        onClose={() => setShowPrefsModal(false)}
+        title="Pengaturan Tampilan Review & Remidi"
+        subtitle="Atur warna baris peringkat (Rank 1, 2, 3) dan kolom beku."
+        icon={<Settings className="w-5 h-5 text-[#a6f94b] shrink-0" />}
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4">
+          <div className="rounded-xl bg-[#f6fbf6] border border-[#d5e8d8] p-3.5 space-y-3">
+            <label className="flex items-center justify-between gap-3 cursor-pointer">
+              <div>
+                <p className="text-xs font-bold text-[#0f4624]">Aktifkan Warna Baris Peringkat</p>
+                <p className="text-[11px] text-slate-600">
+                  Sorot seluruh baris untuk Rank 1, 2, dan 3 agar mudah dikenali.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={prefs.enableRankColors}
+                onChange={(e) => updatePrefs({ enableRankColors: e.target.checked })}
+                className="w-4 h-4 accent-[#1b7e3c]"
+              />
+            </label>
+
+            {prefs.enableRankColors && (
+              <div className="grid grid-cols-1 gap-2.5 pt-2 border-t border-[#d5e8d8]">
+                {(
+                  [
+                    { field: 'rank1Color', label: 'Warna Peringkat 1 (Rank 1)' },
+                    { field: 'rank2Color', label: 'Warna Peringkat 2 (Rank 2)' },
+                    { field: 'rank3Color', label: 'Warna Peringkat 3 (Rank 3)' },
+                  ] as const
+                ).map(({ field, label }) => (
+                  <div key={field} className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-700">{label}</span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`w-4 h-4 rounded-full border border-slate-300 ${
+                          RANK_COLOR_PRESETS[prefs[field]].previewDot
+                        }`}
+                      />
+                      <select
+                        value={prefs[field]}
+                        onChange={(e) =>
+                          updatePrefs({ [field]: e.target.value as RankColorKey })
+                        }
+                        className="px-2.5 py-1.5 rounded-lg border border-[#d5e8d8] bg-white text-xs font-semibold text-slate-800"
+                      >
+                        {(Object.keys(RANK_COLOR_PRESETS) as RankColorKey[]).map((k) => (
+                          <option key={k} value={k}>
+                            {RANK_COLOR_PRESETS[k].label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-xl bg-[#f6fbf6] border border-[#d5e8d8] p-3.5">
+            <label className="flex items-center justify-between gap-3 cursor-pointer">
+              <div>
+                <p className="text-xs font-bold text-[#0f4624]">Bekukan Kolom L/P (Desktop)</p>
+                <p className="text-[11px] text-slate-600">
+                  Kolom L/P ikut tetap terlihat bersama NO, NIS, dan Nama saat digeser ke kanan.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={prefs.freezeGenderCol}
+                onChange={(e) => updatePrefs({ freezeGenderCol: e.target.checked })}
+                className="w-4 h-4 accent-[#1b7e3c]"
+              />
+            </label>
+          </div>
+
+          <div className="flex items-center justify-between pt-1">
+            <button
+              type="button"
+              onClick={() => updatePrefs(DEFAULT_REVIEW_REMIDI_PREFS)}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-800 underline"
+            >
+              Reset Default
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPrefsModal(false)}
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#0b4722] via-[#116430] to-[#1b7e3c] text-white text-xs font-semibold"
+            >
+              Selesai
+            </button>
+          </div>
+        </div>
+      </EcoModal>
     </div>
   );
 };

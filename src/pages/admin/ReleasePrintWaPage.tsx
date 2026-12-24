@@ -502,15 +502,15 @@ export const ReleasePrintWaPage: React.FC = () => {
         <div className="space-y-6 no-print">
           {/* Penerapan Massal & Pengaturan Portal */}
           <div className="bg-white rounded-xl border border-emerald-100 p-4 sm:p-5 shadow-xs space-y-3.5">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3.5 border-b border-slate-100">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-slate-600 shrink-0">
+            <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 pb-3.5 border-b border-slate-100">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
                   Terapkan Massal ({currentClass?.name ?? '-'}):
                 </span>
                 <select
                   value={bulkStatusCode}
                   onChange={(e) => setBulkStatusCode(e.target.value)}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium min-w-[210px] max-w-xs"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:text-sm font-medium min-w-[170px] max-w-[240px]"
                 >
                   {activeStatuses.map((st) => (
                     <option key={st.code} value={st.code}>
@@ -522,7 +522,7 @@ export const ReleasePrintWaPage: React.FC = () => {
                   type="button"
                   disabled={saving || activeStudents.length === 0}
                   onClick={handleApplyBulkStatus}
-                  className="px-3.5 py-1.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold disabled:opacity-50 shrink-0"
+                  className="px-3 py-1.5 rounded-lg bg-whi-primary hover:bg-whi-dark text-white text-xs sm:text-sm font-semibold disabled:opacity-50 whitespace-nowrap shrink-0"
                 >
                   Terapkan ke Kelas Ini
                 </button>
@@ -531,16 +531,16 @@ export const ReleasePrintWaPage: React.FC = () => {
                     type="button"
                     disabled={saving}
                     onClick={handleApplyBulkStatusAllClasses}
-                    className="px-3.5 py-1.5 rounded-lg bg-whi-soft hover:bg-emerald-100 text-whi-dark border border-emerald-300 text-xs sm:text-sm font-semibold disabled:opacity-50 shrink-0"
-                    title={`Terapkan ke seluruh santri aktif di ${visibleClasses.length} kelas`}
+                    className="px-3 py-1.5 rounded-lg bg-whi-soft hover:bg-emerald-100 text-whi-dark border border-emerald-300 text-xs sm:text-sm font-semibold disabled:opacity-50 whitespace-nowrap shrink-0"
+                    title={`Terapkan status terpilih ke seluruh santri aktif di ${visibleClasses.length} kelas`}
                   >
-                    Set Terbit Semua Kelas ({visibleClasses.length})
+                    Terapkan Semua Kelas ({visibleClasses.length})
                   </button>
                 )}
               </div>
 
               {/* Cari nama / NIS santri manual */}
-              <div className="relative w-full lg:w-72 shrink-0">
+              <div className="relative w-full xl:w-64 shrink-0">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
